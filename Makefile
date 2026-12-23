@@ -420,7 +420,7 @@ help::
 # and anything else the lists might miss.  The sub-make is a no-op when there
 # is nothing to do.
 
-.PHONY: ad iad ad.exe iad.exe libiad.dll
+.PHONY: ad iad mc_lost ad.exe iad.exe libiad.dll
 
 .PHONY: clean realclean clean-generated-dry-run clean-generated \
         clean-generated-all-dry-run clean-generated-all scratch-build \

@@ -179,15 +179,21 @@ Python notebook helper
 ~~~~~~~~~~~~~~~~~~~~~~
 
 ``iadplus`` is a Python command-line helper that runs ``iad`` on an ``.rxt`` file,
-plots the results, and assembles the output into a Jupyter notebook.
+plots the results, and assembles the output into a PDF report. Options for ``iad``
+can be given directly.
 
 .. code-block:: bash
 
-    ./iadplus -options '-i 8 -X' file.rxt
+    ./iadplus -i 8 -X file.rxt
 
-This creates ``file-notebook/file.ipynb`` plus the ``.svg`` plots used by the
-notebook. The companion ``iadsum`` script summarizes results from multiple
-``iad`` output files.
+This creates ``file_pdf/file.pdf``, which needs ``pdflatex``. Use ``--notebook`` or
+``--html`` for a Jupyter notebook or a web page instead. The companion ``iadsum``
+script summarizes the reports in a directory.
+
+Both scripts also work with ``iadp``, the Python version of ``iad`` in the
+`iadpython <https://github.com/scottprahl/iadpython>`_ package. Use
+``--engine iadp`` to choose it. That package includes exact copies of these scripts,
+so change them only here.
 
 License
 -------

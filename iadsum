@@ -21,6 +21,10 @@ Examples:
     Summarize reports produced in the current directory tree::
 
         ./iadsum .
+
+The iadpython package has an exact copy of this script, which must not import
+iadpython.  Make changes in the iad repository, and then run ``make sync-iadplus``
+in the iadpython repository.
 """
 
 # pylint: disable=invalid-name
@@ -96,6 +100,8 @@ class Column(Enum):
         obj._value_ = value
         obj.position = position
         return obj
+
+IADPYTHON_URL = 'https://github.com/scottprahl/iadpython'
 
 REPORT_EXTENSIONS = {'.ipynb': 'notebook', '.html': 'html', '.pdf': 'pdf'}
 PLOT_SUFFIXES = (
@@ -341,16 +347,54 @@ def git_worktree_is_clean():
         return False
 
 
-def github_version_links(version):
-    """Return provenance links for the ``iad`` and ``iadsum`` versions used.
+def output_version(output_filename):
+    """Return the program and version that wrote an output file.
+
+    The first line is one of::
+
+        # Inverse Adding-Doubling 3-15-2 (8 Mar 2024)
+        # Inverse Adding-Doubling iad 4-0-0 (29 Jul 2026)
+        # Inverse Adding-Doubling iadp 0.7.0
 
     Args:
-        version: Version string parsed from the ``iad`` output header.
+        output_filename: Path to the generated ``.txt`` output file.
+
+    Returns:
+        A ``(engine, version)`` tuple, where engine is ``'iad'`` or ``'iadp'``.
+
+    Raises:
+        ValueError: If the output file does not contain the expected version
+            header.
+    """
+    with open(output_filename, 'r', encoding='utf-8') as file:
+        first_line = file.readline()
+
+    match = re.search(r'Inverse Adding-Doubling iadp (\S+)', first_line)
+    if match:
+        return 'iadp', match.group(1)
+
+    match = re.search(r'(\d+-\d+-\d+) \((\d+ \w+ \d+)\)', first_line)
+    if match:
+        return 'iad', match.group(1)
+
+    raise ValueError('File %s contains bad contents' % output_filename)
+
+
+def github_version_links(engine, version):
+    """Return provenance links for the program and ``iadsum`` versions used.
+
+    Args:
+        engine: Program that wrote the output file, ``'iad'`` or ``'iadp'``.
+        version: Version string parsed from the output header.
 
     Returns:
         List of ``(name, url)`` tuples. Tagged clean releases link to the release
-        page; other checkouts link to the current commit when available.
+        page; other checkouts link to the current commit when available.  An
+        installed ``iadp`` has no checkout, so it links to its repository.
     """
+    if engine == 'iadp':
+        return [('iadp %s' % version, IADPYTHON_URL), ('iadsum', IADPYTHON_URL)]
+
     base_url = get_github_base_url()
     tag = version_to_tag(version)
 
@@ -664,31 +708,22 @@ def summary_metadata(txts, report_links):
         report_links: Iterable of ``(display_path, href_path)`` report links.
 
     Returns:
-        A ``(commands, report_links, version, build)`` tuple.
+        A ``(commands, report_links, engine, version)`` tuple.
 
     Raises:
         ValueError: If an output file does not contain the expected version
             header.
     """
-    # Inverse Adding-Doubling 3-15-2 (8 Mar 2024)
-    # iad -M 0 -o /Users/prahl/Documents/Code/git/iad/test/basic_B.txt test/basic_B.rxt
-
     commands = []
-    first_line = ''
     for txt in txts:
         with open(txt, 'r', encoding='utf-8') as file:
-            first_line = file.readline()
+            file.readline()
             second_line = file.readline()
             cmd = re.sub(r'^# ', '', second_line)
             commands.append('    ' + cmd + '\n')
 
-    pattern = r'(\d+-\d+-\d+) \((\d+ \w+ \d+)\)'
-    match = re.search(pattern, first_line)
-    if not match:
-        raise ValueError('File %s contains bad contents' % txts[0])
-    version = match.group(1)
-    build = match.group(2)
-    return commands, report_links, version, build
+    engine, version = output_version(txts[-1])
+    return commands, report_links, engine, version
 
 
 def append_header(nb, commands, links, summary_command, version_links):
@@ -945,9 +980,9 @@ def main():
     ]
     graph_items = [item for group in graph_groups for item in group]
 
-    commands, links, version, _ = summary_metadata(abs_txts, report_links)
+    commands, links, engine, version = summary_metadata(abs_txts, report_links)
     summary_command = iadsum_command_line()
-    version_links = github_version_links(version)
+    version_links = github_version_links(engine, version)
 
     if output_mode == 'notebook':
         nb = new_notebook()

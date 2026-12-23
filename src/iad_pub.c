@@ -143,7 +143,7 @@ void Inverse_RT(struct measure_type m, struct invert_type *r)
 
 int measure_OK(struct measure_type m, struct invert_type r, int flag_bad)
 {
-    double ru, tu, mr_limit, mt_limit, distance;
+    double ru, tu, mr_limit, mt_limit, mt_scattered, distance;
     struct measure_type old_mm;
     struct invert_type old_rr;
 
@@ -159,8 +159,12 @@ int measure_OK(struct measure_type m, struct invert_type r, int flag_bad)
             r.slab.b_top_slide, 0, r.slab.b_bottom_slide, r.slab.cos_angle, &ru, &tu);
         Get_Calc_State(&old_mm, &old_rr);
         Set_Calc_State(m, r);
-        Calculate_Distance_With_Corrections(ru, tu, ru, tu, 0, 0, &mr_limit, &mt_limit, &distance);
+        Calculate_Distance_With_Corrections(ru, tu, ru, tu, 1, 0, &mr_limit, &mt_limit, &distance);
+        Calculate_Distance_With_Corrections(0, tu, 0, 0, 1, 0, &mr_limit, &mt_scattered, &distance);
         Set_Calc_State(old_mm, old_rr);
+
+        if (mt_scattered > mt_limit)
+            mt_limit = mt_scattered;
 
         if (m.m_t > mt_limit)
             return IAD_MT_TOO_BIG;

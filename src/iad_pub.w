@@ -253,7 +253,7 @@ or transmission alone.
 @<Definition for |measure_OK|@>=
 @<Prototype for |measure_OK|@>
 {
-    double ru, tu, mr_limit, mt_limit, distance;
+    double ru, tu, mr_limit, mt_limit, mt_scattered, distance;
     struct measure_type old_mm;
     struct invert_type old_rr;
 
@@ -323,10 +323,24 @@ no need to check \.{MR} because it is ignored.
 
 @ The transmittance is also constrained by the index of refraction of the
 material.  The minimum transmittance is zero, but the maximum measured
-transmittance cannot exceed the light that would be collected when there is no
-scattering or absorption.  This is calculated by assuming an infinitely thin slab
-(to eliminate any scattering or absorption effects) and then applying the same
-unscattered-light collection fraction used for the measurement.
+transmittance cannot exceed the light that would be collected when nothing is
+absorbed.  The most light that can get through the sample is found by assuming an
+infinitely thin slab, which eliminates any scattering or absorption effects.
+
+How much of that light is measured depends on whether it was scattered.  Only the
+fraction given by \.{-C} of the unscattered light is collected, but all of the
+scattered light is.  The measurement is a weighted sum of the two, so its
+largest value is found at one of the extremes: all the transmitted light is
+unscattered, or all of it is scattered.  Both are calculated and the larger is
+the limit.  Using the unscattered light alone is wrong because a strongly
+forward-scattering sample transmits nearly as much as a clear one, yet hardly any
+of it is unscattered.  With \.{-C 0} that limit was zero and every measurement
+was rejected.
+
+The gain of a sphere increases with the diffuse reflectance of the sample, which
+is not known here.  It cannot be larger than one, so one is used.  This matters
+only when there is a sphere, and then the limit may exceed one.  The simple
+test that \.{M\_T} is not larger than one still applies.
 
 There is a problem when two spheres are present.  The estimated values
 for the transmittance using |Sp_mu_RT| are not actually limiting cases.
@@ -345,9 +359,14 @@ when two spheres are used.
              r.slab.b_top_slide, 0, r.slab.b_bottom_slide, r.slab.cos_angle, &ru, &tu);
     Get_Calc_State(&old_mm, &old_rr);
     Set_Calc_State(m, r);
-    Calculate_Distance_With_Corrections(ru, tu, ru, tu, 0, 0,
+    Calculate_Distance_With_Corrections(ru, tu, ru, tu, 1, 0,
              &mr_limit, &mt_limit, &distance);
+    Calculate_Distance_With_Corrections(0, tu, 0, 0, 1, 0,
+             &mr_limit, &mt_scattered, &distance);
     Set_Calc_State(old_mm, old_rr);
+
+    if (mt_scattered > mt_limit)
+        mt_limit = mt_scattered;
 
     if (m.m_t > mt_limit)
         return IAD_MT_TOO_BIG;

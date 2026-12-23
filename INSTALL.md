@@ -40,4 +40,4 @@ and the binary executable files (`iad` and `ad`) will be created and placed in
 `$(DESTDIR)/bin`.
 
 The Python helper scripts `iadplus` and `iadsum` are installed by copying them
-somewhere on your `PATH`; they need `python3` with `numpy` and `matplotlib`.
+somewhere on your `PATH`; they need `python3` with `numpy`, `scipy`, `matplotlib`, and `nbformat`.

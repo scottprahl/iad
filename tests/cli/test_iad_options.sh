@@ -229,6 +229,24 @@ assert_contains "$mismatch" "the two spheres disagree about the sample port"
 [ "$(ports_status_n 2 -1 '203.2 25.4 12.7 1 0.97' -2 '101.6 12.7 0 1 0.97')" = "P" ] || \
     fail "two spheres at once: mismatched sample ports were accepted"
 
+# The largest possible M_T includes scattered light, all of which is collected
+# whatever -C is.  These are the values that iad -z gives for a=1, b=4, g=0.9,
+# n=1.4: 0.7522 of the light is scattered and 0.0173 is not.
+mt_status() {
+    "$IAD_EXECUTABLE" -M 0 "$@" 2>/dev/null | grep -v '^#' | grep '[0-9]' | tail -1 | awk '{print $NF}'
+}
+[ "$(mt_status -n 1.4 -g 0.9 -r 0.2305 -t 0.7522 -C 0)" = "*" ] || \
+    fail "-C 0 rejected scattered transmission"
+[ "$(mt_status -n 1.4 -g 0.9 -r 0.2305 -t 0.7608 -C 0.5)" = "*" ] || \
+    fail "-C 0.5 rejected scattered transmission"
+[ "$(mt_status -n 1.4 -g 0.9 -r 0.2305 -t 0.7695 -C 1)" = "*" ] || \
+    fail "-C 1 rejected a valid transmission"
+# a clear slab with n=1.4 transmits 0.9459, so nothing can transmit more
+for fraction in 0 0.5 1; do
+    [ "$(mt_status -n 1.4 -r 0.03 -t 0.96 -C $fraction)" = "T" ] || \
+        fail "-C $fraction accepted more light than a clear slab transmits"
+done
+
 # The transmission sphere's exit port may be any size including none.  Closed
 # over, the direct beam lands on the sphere wall.  Open but narrower than the
 # beam cannot work, since only part of the direct beam would reach the

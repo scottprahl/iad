@@ -25,10 +25,17 @@ Examples:
 
         ./iadplus --force -M 0 -q 8 tests/rxt/0_sphere/basic_B.rxt
 
+    Analyze with ``iadp``, the Python version of ``iad``::
+
+        ./iadplus --engine iadp --html tests/rxt/0_sphere/basic_B.rxt
+
     Fit scattering to a power law in the default PDF report::
 
         ./iadplus --fit -c 0 tests/rxt/1_sphere/ville1.rxt
 
+The iadpython package has an exact copy of this script, which must not import
+iadpython.  Make changes in the iad repository, and then run ``make sync-iadplus``
+in the iadpython repository.
 """
 
 # pylint: disable=invalid-name
@@ -68,6 +75,8 @@ warnings.filterwarnings(
 IAD_OPTIONS_WITH_VALUES = set('12aAbBcCdDeEfFgGHijlLMnNopqrRsStTuVwWx')
 IAD_OPTIONS_WITHOUT_VALUES = set('JhXv')
 
+IADPYTHON_URL = 'https://github.com/scottprahl/iadpython'
+
 skyblue = '#00bfff'
 yellow = '#FFEA00'
 ocean= '#009dc4'
@@ -75,8 +84,10 @@ azure = '#1520a6'
 axis_label_size = 12
 
 GRID_HEADER = 'Derived Values Correlation'
+# used when the grid file has no correlation column, as when made by iadp
+PLAIN_GRID_HEADER = 'Possible Measurements'
 
-GRID_EXPLANATION = (
+PLAIN_GRID_EXPLANATION = (
     "Every point in the graph is a possible pair of measurements $M_R$ and $M_T$. "
     "The shaded region holds every pair that a sample could produce with this "
     "measurement setup, so the measured values (blue dots) and their fits "
@@ -87,7 +98,11 @@ GRID_EXPLANATION = (
     "not collected.  Yellow along the horizontal axis occurs when unscattered "
     "transmittance is not included (or very thick samples with extremely low "
     "absorption).  Yellow along the diagonal boundary arises when lost light "
-    "effects are included.\n\n"
+    "effects are included."
+)
+
+GRID_EXPLANATION = PLAIN_GRID_EXPLANATION + (
+    "\n\n"
     "The shading is the Cramér–Rao lower bound (CRLB) correlation between the "
     "$\\mu_a$ and $\\mu_s'$ recovered from $M_R$ and $M_T$.  Near zero (gray) "
     "the two measurements pin down $\\mu_a$ and $\\mu_s'$ independently; near "
@@ -96,6 +111,8 @@ GRID_EXPLANATION = (
     "fitted perfectly and still give poorly determined $\\mu_a$ and $\\mu_s'$, "
     "because small errors in $M_R$ or $M_T$ move both coefficients together."
 )
+
+GRID_EXPLANATIONS = {GRID_HEADER: GRID_EXPLANATION, PLAIN_GRID_HEADER: PLAIN_GRID_EXPLANATION}
 
 # contour values drawn on the grid graph; ``iad -J`` samples a finer grid
 # that contains these so that the CRLB correlation can be shaded
@@ -268,6 +285,24 @@ def plot_crlb_density(a, b, mr, mt, rho):
     cbar.set_label(r"CRLB correlation $\rho(\mu_a, \mu_s')$",
                    fontsize=axis_label_size)
     cbar.set_ticks([-1, -0.5, 0, 0.5, 1])
+
+def grid_header(filename_base):
+    """Return the heading for the grid graph.
+
+    Args:
+        filename_base: Output filename without extension.
+
+    Returns:
+        ``GRID_HEADER`` if the grid file has the correlation column that is
+        shaded in the graph, otherwise ``PLAIN_GRID_HEADER``.
+    """
+    gridname = filename_base + '.grid'
+    if os.path.exists(gridname):
+        with open(gridname, 'r', encoding='utf-8') as file:
+            for line in file:
+                if not line.startswith('#'):
+                    return GRID_HEADER if line.count(',') >= 5 else PLAIN_GRID_HEADER
+    return PLAIN_GRID_HEADER
 
 def plot_gridlines(filename_base):
     """Draw grid contours from an ``iad`` ``.grid`` file.
@@ -690,8 +725,8 @@ def append_graph_cell(nb, header, graph):
     cell_text = ''
     if header and header.strip('# '):
         cell_text = header + "\n"
-        if header.strip('# ') == GRID_HEADER:
-            cell_text += "\n" + GRID_EXPLANATION + "\n\n"
+        if header.strip('# ') in GRID_EXPLANATIONS:
+            cell_text += "\n" + GRID_EXPLANATIONS[header.strip('# ')] + "\n\n"
     url_encoded_filename = urllib.parse.quote(graph)
     cell_text += "<center>\n"
     cell_text += '    <img src="' + url_encoded_filename + '" width="80%" />\n'
@@ -896,14 +931,17 @@ def html_escape(text):
     return html.escape(str(text), quote=True)
 
 
-def html_citations():
+def html_citations(engine):
     """Return the citation section as HTML.
+
+    Args:
+        engine: Program that did the analysis, ``'iad'`` or ``'iadp'``.
 
     Returns:
         HTML ordered list of citations with linked URLs.
     """
     lines = ['<h2>Cite as</h2>', '<ol>']
-    for citation in CITATIONS:
+    for citation in citations(engine):
         parts = re.split(r'(https?://\S+)', citation)
         item = ''
         for part in parts:
@@ -1091,16 +1129,54 @@ def git_worktree_is_clean():
         return False
 
 
-def github_version_links(version):
-    """Return provenance links for the ``iad`` and ``iadplus`` versions used.
+def output_version(output_filename):
+    """Return the program and version that wrote an output file.
+
+    The first line is one of::
+
+        # Inverse Adding-Doubling 3-15-2 (8 Mar 2024)
+        # Inverse Adding-Doubling iad 4-0-0 (29 Jul 2026)
+        # Inverse Adding-Doubling iadp 0.7.0
 
     Args:
-        version: Version string parsed from the ``iad`` output header.
+        output_filename: Path to the generated ``.txt`` output file.
+
+    Returns:
+        A ``(engine, version)`` tuple, where engine is ``'iad'`` or ``'iadp'``.
+
+    Raises:
+        ValueError: If the output file does not contain the expected version
+            header.
+    """
+    with open(output_filename, 'r', encoding='utf-8') as file:
+        first_line = file.readline()
+
+    match = re.search(r'Inverse Adding-Doubling iadp (\S+)', first_line)
+    if match:
+        return 'iadp', match.group(1)
+
+    match = re.search(r'(\d+-\d+-\d+) \((\d+ \w+ \d+)\)', first_line)
+    if match:
+        return 'iad', match.group(1)
+
+    raise ValueError('File %s contains bad contents' % output_filename)
+
+
+def github_version_links(engine, version):
+    """Return provenance links for the program and ``iadplus`` versions used.
+
+    Args:
+        engine: Program that wrote the output file, ``'iad'`` or ``'iadp'``.
+        version: Version string parsed from the output header.
 
     Returns:
         List of ``(name, url)`` tuples. Tagged clean releases link to the release
-        page; other checkouts link to the current commit when available.
+        page; other checkouts link to the current commit when available.  An
+        installed ``iadp`` has no checkout, so it links to its repository.
     """
+    if engine == 'iadp':
+        return [('iadp %s' % version, IADPYTHON_URL), ('iadplus', IADPYTHON_URL)]
+
     base_url = get_github_base_url()
     tag = version_to_tag(version)
 
@@ -1144,10 +1220,11 @@ def display_input_path(input_name):
     return input_name
 
 
-def iad_command_line(input_name, iad_args):
+def iad_command_line(engine, input_name, iad_args):
     """Return the user-facing ``iad`` command used for an input file.
 
     Args:
+        engine: Program that does the analysis, ``'iad'`` or ``'iadp'``.
         input_name: Input ``.rxt`` filename, with or without the extension.
         iad_args: Arguments that will be passed through to ``iad``.
 
@@ -1158,39 +1235,57 @@ def iad_command_line(input_name, iad_args):
     if not os.path.exists(display_name) and not display_name.endswith('.rxt'):
         display_name += '.rxt'
 
-    command = ['./iad']
+    command = ['./iad' if engine == 'iad' else engine]
     command.extend(iad_args)
     command.extend(['-J', display_input_path(display_name)])
     return ' '.join(shlex.quote(arg) for arg in command)
 
 
-def iad_executable():
-    """Return the ``iad`` executable to use for subprocess execution.
+def iad_executable(engine):
+    """Return the ``iad`` or ``iadp`` executable to use for subprocess execution.
+
+    Args:
+        engine: Program that does the analysis, ``'iad'`` or ``'iadp'``.
 
     Returns:
-        ``./iad`` when the local checkout binary exists and is executable,
-        otherwise ``iad`` so installations on ``PATH`` continue to work.
+        For ``iadp``, the one installed with the Python that is running this
+        script, or else the one on ``PATH``.  For ``iad``, ``./iad`` when the
+        local checkout binary exists and is executable, otherwise ``iad`` so
+        installations on ``PATH`` continue to work.
     """
+    if engine == 'iadp':
+        local_iadp = shutil.which('iadp', path=os.path.dirname(sys.executable))
+        return local_iadp or shutil.which('iadp') or 'iadp'
+
     local_iad = './iad'
     if os.path.isfile(local_iad) and os.access(local_iad, os.X_OK):
         return local_iad
     return 'iad'
 
 
-def print_iad_not_found_error(executable):
+def print_iad_not_found_error(engine, executable):
     """Print a clear error when the ``iad`` executable cannot be found.
 
     Args:
+        engine: Program that does the analysis, ``'iad'`` or ``'iadp'``.
         executable: Command name or path that failed to execute.
     """
     print("Sorry, executable '%s' was not found." % executable)
-    print("Build it with 'make iad' or install iad so it is on PATH.")
+    if engine == 'iadp':
+        print("Install it with 'pip install iadpython'.")
+    else:
+        print("Build it with 'make iad' or install iad so it is on PATH.")
 
+
+PROGRAM_CITATIONS = {
+    'iad': ('Prahl, S. iad: C code for Forward and Inverse Radiative Transport '
+            'using the Adding-Doubling method [Computer software]. '
+            'https://doi.org/10.5281/zenodo.102147394'),
+    'iadp': ('Prahl, S. iadpython: a python module implementation of adding-doubling '
+             '[Computer software]. https://doi.org/10.5281/zenodo.8361414'),
+}
 
 CITATIONS = [
-    ('Prahl, S. iad: C code for Forward and Inverse Radiative Transport '
-     'using the Adding-Doubling method [Computer software]. '
-     'https://doi.org/10.5281/zenodo.102147394'),
     ('Pickering, J. W., Prahl, S. A., van Wieringen, N., Beek, J. F., '
      'Sterenborg, H. J. C. M., and van Gemert, M. J. C. '
      '"Double-Integrating-Sphere System for Measuring the Optical '
@@ -1203,14 +1298,29 @@ CITATIONS = [
 ]
 
 
-def markdown_citations():
+def citations(engine):
+    """Return the program used for the analysis followed by the papers.
+
+    Args:
+        engine: Program that did the analysis, ``'iad'`` or ``'iadp'``.
+
+    Returns:
+        List of citation strings.
+    """
+    return [PROGRAM_CITATIONS[engine]] + CITATIONS
+
+
+def markdown_citations(engine):
     """Return the citation section for a notebook.
+
+    Args:
+        engine: Program that did the analysis, ``'iad'`` or ``'iadp'``.
 
     Returns:
         Markdown citation text with URLs linked inline.
     """
     lines = ['Cite as:', '']
-    for index, citation in enumerate(CITATIONS, start=1):
+    for index, citation in enumerate(citations(engine), start=1):
         citation = re.sub(r'(https?://\S+)', r'[\1](\1)', citation)
         lines.append('%d. %s' % (index, citation))
         lines.append('')
@@ -1230,14 +1340,17 @@ def latex_url(url):
     return r'\href{%s}{\textcolor{blue}{\uline{%s}}}' % (escaped_url, escaped_url)
 
 
-def latex_citations():
+def latex_citations(engine):
     """Return the citation section for the PDF report.
+
+    Args:
+        engine: Program that did the analysis, ``'iad'`` or ``'iadp'``.
 
     Returns:
         LaTeX text containing an enumerated citation list.
     """
     lines = ['Cite as:', '', r'\begin{enumerate}']
-    for citation in CITATIONS:
+    for citation in citations(engine):
         parts = re.split(r'(https?://\S+)', citation)
         latex_parts = []
         for part in parts:
@@ -1409,17 +1522,7 @@ def append_header(nb, input_filename, output_filename, iadplus_command, iad_comm
         ValueError: If the output file does not contain the expected version
             header.
     """
-    # Inverse Adding-Doubling 3-15-2 (8 Mar 2024)
-    # iad -M 0 -o /Users/prahl/Documents/Code/git/iad/test/basic_B.txt test/basic_B.rxt
-    with open(output_filename, 'r', encoding='utf-8') as file:
-        first_line = file.readline()
-        file.readline()
-
-    pattern = r'(\d+-\d+-\d+) \((\d+ \w+ \d+)\)'
-    match = re.search(pattern, first_line)
-    if not match:
-        raise ValueError('File %s contains bad contents' % output_filename)
-    version = match.group(1)
+    engine, version = output_version(output_filename)
 
     today = datetime.today()
     formatted_date = '%d %s' % (today.day, today.strftime('%b %Y'))
@@ -1431,9 +1534,9 @@ def append_header(nb, input_filename, output_filename, iadplus_command, iad_comm
     cell_text += "`%s`\n\n\n" % iadplus_command
     cell_text += "`%s`\n\n" % iad_command
     cell_text += "Software version used:\n\n"
-    for name, url in github_version_links(version):
+    for name, url in github_version_links(engine, version):
         cell_text += "- %s: [%s](%s)\n\n" % (name, url, url)
-    cell_text += markdown_citations()
+    cell_text += markdown_citations(engine)
     nb.cells.append(new_markdown_cell(cell_text))
 
 def write_verbatim_file(file, filename, replace_tabs=False):
@@ -1604,8 +1707,8 @@ def write_latex_graph_group(file, graph_group):
     for header, graph in graph_group:
         if header:
             file.write(r'\section*{%s}' % latex_escape(header) + '\n')
-            if header == GRID_HEADER:
-                file.write(GRID_EXPLANATION+ '\n\n')
+            if header in GRID_EXPLANATIONS:
+                file.write(GRID_EXPLANATIONS[header] + '\n\n')
         file.write(r'\begin{figure}[H]' + '\n')
         file.write(r'\centering' + '\n')
         file.write(r'\includegraphics[width=\linewidth]{%s}' % graph + '\n')
@@ -1628,15 +1731,7 @@ def write_latex_report(tex_path, input_filename, output_filename, graph_groups, 
         ValueError: If the output file does not contain the expected version
             header.
     """
-    with open(output_filename, 'r', encoding='utf-8') as file:
-        first_line = file.readline()
-        file.readline()
-
-    pattern = r'(\d+-\d+-\d+) \((\d+ \w+ \d+)\)'
-    match = re.search(pattern, first_line)
-    if not match:
-        raise ValueError('File %s contains bad contents' % output_filename)
-    version = match.group(1)
+    engine, version = output_version(output_filename)
 
     today = datetime.today()
     formatted_date = '%d %s' % (today.day, today.strftime('%b %Y'))
@@ -1667,10 +1762,10 @@ def write_latex_report(tex_path, input_filename, output_filename, graph_groups, 
         file.write(r'\texttt{%s}\\' % latex_straight_quotes(latex_escape(iadplus_command)) + '\n')
         file.write(r'\texttt{%s}' % latex_straight_quotes(latex_escape(iad_command)) + '\n\n')
         file.write('Software version used:\n\n')
-        for name, url in github_version_links(version):
+        for name, url in github_version_links(engine, version):
             file.write('%s: ' % latex_escape(name))
             file.write(latex_url(url) + r'\\' + '\n')
-        file.write('\n' + latex_citations() + '\n')
+        file.write('\n' + latex_citations(engine) + '\n')
         write_latex_graph_group(file, graph_groups[0])
         file.write(r'\clearpage' + '\n\n')
         write_latex_header_table(file, output_filename)
@@ -1710,15 +1805,7 @@ def write_html_report(html_path, input_filename, output_filename, graph_groups, 
         ValueError: If the output file does not contain the expected version
             header.
     """
-    with open(output_filename, 'r', encoding='utf-8') as file:
-        first_line = file.readline()
-        file.readline()
-
-    pattern = r'(\d+-\d+-\d+) \((\d+ \w+ \d+)\)'
-    match = re.search(pattern, first_line)
-    if not match:
-        raise ValueError('File %s contains bad contents' % output_filename)
-    version = match.group(1)
+    engine, version = output_version(output_filename)
 
     today = datetime.today()
     formatted_date = '%d %s' % (today.day, today.strftime('%b %Y'))
@@ -1743,19 +1830,19 @@ def write_html_report(html_path, input_filename, output_filename, graph_groups, 
         file.write('<p><code>%s</code></p>\n' % html_escape(iadplus_command))
         file.write('<p><code>%s</code></p>\n' % html_escape(iad_command))
         file.write('<h2>Software version used</h2>\n<ul>\n')
-        for name, url in github_version_links(version):
+        for name, url in github_version_links(engine, version):
             file.write('<li>%s: <a href="%s">%s</a></li>\n' %
                        (html_escape(name), html_escape(url), html_escape(url)))
         file.write('</ul>\n')
-        file.write(html_citations() + '\n')
+        file.write(html_citations(engine) + '\n')
 
         for graph_group in graph_groups:
             for header, graph in graph_group:
                 if header:
                     file.write('<h2>%s</h2>\n' % html_escape(header))
-                    if header == GRID_HEADER:
+                    if header in GRID_EXPLANATIONS:
                         file.write('<p>%s</p>\n' %
-                                   html_escape(GRID_EXPLANATION).replace('\n\n', '</p>\n<p>'))
+                                   html_escape(GRID_EXPLANATIONS[header]).replace('\n\n', '</p>\n<p>'))
                 quoted_graph = urllib.parse.quote(graph)
                 file.write('<img src="%s" alt="%s">\n' %
                            (quoted_graph, html_escape(header or 'Reflection and transmission')))
@@ -1910,7 +1997,7 @@ def split_iadplus_arguments(argv, parser):
     iadplus_argv = []
     iad_args = []
     input_files = []
-    iadplus_options_with_values = {'--dir', '--sdir'}
+    iadplus_options_with_values = {'--dir', '--sdir', '--engine'}
     index = 0
 
     while index < len(argv):
@@ -1969,12 +2056,16 @@ def split_iadplus_arguments(argv, parser):
 
     return iadplus_argv, iad_args, input_files
 
-def main():
+def main(engine='iad'):
     """Run the ``iadplus`` command-line interface.
 
     Parses wrapper and forwarded ``iad`` options, creates output directories,
     runs ``iad`` when needed, generates plots, and writes PDF, notebook, or HTML
     reports for all requested input files.
+
+    Args:
+        engine: Program to use when ``--engine`` is not given.  The iadpython
+            package passes ``'iadp'``.
     """
     desc = """Create a plotted report for one or more iad .rxt input files.
 
@@ -2005,6 +2096,9 @@ Examples:
                         help='write output for one input into DIRECTORY')
     parser.add_argument('--sdir',  metavar='SUBDIRECTORY', default=None,
                         help='write each input to SUBDIRECTORY/INPUT; useful with *.rxt')
+    parser.add_argument('--engine', choices=['iad', 'iadp'], default=engine,
+                        help='program that does the analysis: iad is written in C and '
+                             'iadp is part of iadpython (default: %(default)s)')
     parser.add_argument('--force', action='store_true',
                         help='Force reanalysis of files')
     parser.add_argument('--fit', action='store_true',
@@ -2036,7 +2130,7 @@ Examples:
         base, base_path = create_output_directory(file_name, args.dir, args.sdir, suffix)
         if base_path == '':
             continue
-        iad_command = iad_command_line(file_name, args.iad_args)
+        iad_command = iad_command_line(args.engine, file_name, args.iad_args)
 
         artifact_base_path = base_path
         if args.output_mode == 'pdf':
@@ -2045,7 +2139,7 @@ Examples:
 
         # doing the iad analysis can be slow, avoid if possible
         txt_path = base_path + '.txt'
-        command = [iad_executable()]
+        command = [iad_executable(args.engine)]
         command.extend(args.iad_args)
         command.append('-J')
         command.append(base_path + '.rxt')
@@ -2058,10 +2152,10 @@ Examples:
                 subprocess.run(command, shell=False, check=True)
                 ran_iad = True
             except FileNotFoundError:
-                print_iad_not_found_error(command[0])
+                print_iad_not_found_error(args.engine, command[0])
                 continue
             except subprocess.CalledProcessError:
-                print("Sorry, iad failed.  check header maybe?")
+                print("Sorry, %s failed.  check header maybe?" % args.engine)
                 continue
         else:
             print('Using existing %s' % txt_path)
@@ -2075,10 +2169,10 @@ Examples:
             try:
                 subprocess.run(command, shell=False, check=True)
             except FileNotFoundError:
-                print_iad_not_found_error(command[0])
+                print_iad_not_found_error(args.engine, command[0])
                 continue
             except subprocess.CalledProcessError:
-                print("Sorry, iad failed.  check header maybe?")
+                print("Sorry, %s failed.  check header maybe?" % args.engine)
                 continue
             result = np.loadtxt(txt_path, skiprows=44, usecols=range(8), delimiter='\t')
         lam, mr, cr, mt, ct, mua, musp, g = result.T
@@ -2130,7 +2224,7 @@ Examples:
              ('Scattering Anisotropy', g_graph)],
             [('Single Scattering Albedo', a_graph), ('Optical Thickness', b_graph)],
             [('Measured Total', rtsum_graph), ('Unaccounted Light', rtmissing_graph)],
-            [(GRID_HEADER, grid_graph)],
+            [(grid_header(artifact_base_path), grid_graph)],
         ]
 
         if args.output_mode == 'pdf':

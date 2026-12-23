@@ -102,6 +102,9 @@ Fixes
     that fails if it is ever called from code where slide absorption is set
 *   single-sphere command-line fixes
 *   improve M_T calculation
+*   fix valid measurements being rejected because M_T is too big.  The limit
+    ignored scattered light, so ``-C 0`` rejected every M_T, and other values of
+    ``-C`` and one-sphere measurements had limits that were too low
 *   improve lost-light and sphere debug output
 
 Documentation
@@ -130,6 +133,8 @@ Python helpers
 *   improve the notebooks and plots that ``iadplus`` creates
 *   report a clear error when the ``iad`` executable cannot be found
 *   improve ``iadsum``
+*   add ``--engine iadp`` to ``iadplus`` to use the Python version of ``iad``, and
+    let ``iadsum`` summarize its results
 
 v3.16.3 (15 May 2024)
 ---------------------
