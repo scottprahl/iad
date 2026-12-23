@@ -36,7 +36,7 @@ The last of these processes the file `tests/rxt/1_sphere/vio_A.rxt` to create
 
     sudo make install
 
-and the binary executable files (`iad` and `ad`) will be created and placed in 
+and the binary executable files (`iad`, `ad`, and `mc_lost`) will be created and placed in 
 `$(DESTDIR)/bin`.
 
 The Python helper scripts `iadplus` and `iadsum` are installed by copying them

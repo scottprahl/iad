@@ -117,6 +117,8 @@ Documentation
 Build, source, and tests
 ~~~~~~~~~~~~~~~~~~~~~~~~
 *   fix all compiler warnings
+*   ``make install`` also installs ``mc_lost``, which ``iadp`` uses
+*   ``make mc_lost`` always checks whether ``mc_lost`` is out of date
 *   convert ``mc_lost.c`` to a CWEB ``mc_lost.w`` source
 *   rewrite C-style comments in the ``.w`` files in CWEB style
 *   rename source files so that no filename contains a hyphen

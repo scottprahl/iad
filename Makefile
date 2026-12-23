@@ -132,12 +132,14 @@ lib :
 	cd src ; make libiad$(LIB_EXT)
 	cp src/libiad$(LIB_EXT) .
 
-install: ad iad
+install: ad iad mc_lost
 	mkdir -p $(BIN_INSTALL)
 	rm -f $(BIN_INSTALL)/ad
 	cp ad  $(BIN_INSTALL)
 	rm -f $(BIN_INSTALL)/iad
 	cp -f iad $(BIN_INSTALL)
+	rm -f $(BIN_INSTALL)/mc_lost
+	cp -f mc_lost $(BIN_INSTALL)
 
 install-lib: lib libiad$(LIB_EXT) libiad.h
 	mkdir -p $(LIB_INSTALL)

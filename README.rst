@@ -60,7 +60,8 @@ On Linux or macOS, build the command-line programs from the repository root:
 
     make
 
-This creates ``./ad`` and ``./iad``. To install them under ``/usr/local/bin``:
+This creates ``./ad`` and ``./iad``. To install them and ``mc_lost``, the Monte Carlo
+program that the Python version of ``iad`` needs, under ``/usr/local/bin``:
 
 .. code-block:: bash
 

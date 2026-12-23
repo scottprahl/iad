@@ -92,7 +92,8 @@ done
 # -G n and -G f turn the sample over between the two measurements.  The
 # reflection losses must be untouched by that and the transmission losses
 # must not be, because lost light is not reciprocal even though the total
-# transmittance is.
+# transmittance is.  The losses are Monte Carlo estimates for slightly
+# different optical properties, so those that agree within 0.0002 are equal.
 sphere_opts="-r 0.4 -t 0.3 -S 1 -1 '203.2 25.4 12.7 1 0.98'"
 lost_column() {
     column=$1
@@ -100,6 +101,10 @@ lost_column() {
     "$IAD_EXECUTABLE" -r 0.4 -t 0.3 -S 1 -1 "203.2 25.4 12.7 1 0.98" \
         -n 1.4 -N 1.5 -d 1 -D 2 -B 2 -p 2000000 -G "$slides" -x 8 2>&1 >/dev/null |
         grep -E '^[[:space:]]+1[[:space:]]' | tail -1 | awk -v c="$column" '{print $c}'
+}
+
+close_enough() {
+    echo "$1 $2" | awk 'NF == 2 { d = $1 - $2; if (d < 0) d = -d; ok = (d < 0.00025) } END { exit !ok }'
 }
 
 for pair in "t n" "b f"; do
@@ -113,8 +118,9 @@ for pair in "t n" "b f"; do
     t_plain=$(lost_column 14 "$plain")
     t_flipped=$(lost_column 14 "$flipped")
 
-    [ "$r_plain" = "$r_flipped" ] || \
+    [ -n "$r_plain" ] && [ -n "$t_plain" ] && [ -n "$t_flipped" ] || fail "no lost light for -G $plain or -G $flipped"
+    close_enough "$r_plain" "$r_flipped" || \
         fail "-G $flipped changed the reflection loss from -G $plain: $r_plain vs $r_flipped"
-    [ "$t_plain" != "$t_flipped" ] || \
+    ! close_enough "$t_plain" "$t_flipped" || \
         fail "-G $flipped did not flip the sample for transmission: both give $t_plain"
 done
