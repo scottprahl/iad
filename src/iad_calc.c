@@ -88,6 +88,13 @@ double Gain(int sphere, struct measure_type m, double uru_sample, double uru_thi
     return 1.0 / inv_gain;
 }
 
+static double First_Bounce(int sphere, struct measure_type m)
+{
+    if (sphere == REFLECTION_SPHERE)
+        return m.baffle_r ? (1 - m.at_r) * m.rw_r : 1.0;
+    return m.baffle_t ? (1 - m.at_t) * m.rw_t : 1.0;
+}
+
 double Gain_11(struct measure_type m, double URU, double URU_t, double tdiffuse)
 {
     double G, GP, G11;
@@ -95,8 +102,8 @@ double Gain_11(struct measure_type m, double URU, double URU_t, double tdiffuse)
     G = Gain(REFLECTION_SPHERE, m, URU, 0);
     GP = Gain(TRANSMISSION_SPHERE, m, URU_t, 0);
 
-    G11 = G / (1 - m.as_r * m.as_t * m.aw_r * m.aw_t * (1 - m.at_r) * (1 - m.at_t)
-        * G * GP * tdiffuse * tdiffuse);
+    G11 = G / (1 - m.as_r * First_Bounce(REFLECTION_SPHERE, m) * G * tdiffuse
+        * m.as_t * First_Bounce(TRANSMISSION_SPHERE, m) * GP * tdiffuse);
 
     return G11;
 }
@@ -108,28 +115,33 @@ double Gain_22(struct measure_type m, double URU, double URU_t, double tdiffuse)
     G = Gain(REFLECTION_SPHERE, m, URU, 0);
     GP = Gain(TRANSMISSION_SPHERE, m, URU_t, 0);
 
-    G22 = GP / (1 - m.as_r * m.as_t * m.aw_r * m.aw_t * (1 - m.at_r) * (1 - m.at_t)
-        * G * GP * tdiffuse * tdiffuse);
+    G22 = GP / (1 - m.as_r * First_Bounce(REFLECTION_SPHERE, m) * G * tdiffuse
+        * m.as_t * First_Bounce(TRANSMISSION_SPHERE, m) * GP * tdiffuse);
 
     return G22;
 }
 
 double Two_Sphere_R(struct measure_type m, double UR1, double URU, double URU_t, double UT1, double UTU)
 {
-    double x, GP;
+    double x, GP, r_first, r_first_t;
     GP = Gain(TRANSMISSION_SPHERE, m, URU_t, 0);
+    r_first = First_Bounce(REFLECTION_SPHERE, m);
+    r_first_t = First_Bounce(TRANSMISSION_SPHERE, m);
 
-    x = m.ad_r * (1 - m.at_r) * m.rw_r * Gain_11(m, URU, URU_t, UTU);
-    x *= (1 - m.f_r) * UR1 + m.rw_r * m.f_r + (1 - m.f_r) * m.as_t * (1 - m.at_t) * m.rw_t * UT1 * UTU * GP;
+    x = m.ad_r * r_first * Gain_11(m, URU, URU_t, UTU);
+    x *= (1 - m.f_r) * UR1 + m.rw_r * m.f_r + (1 - m.f_r) * m.as_t * r_first_t * UT1 * UTU * GP;
     return x;
 }
 
 double Two_Sphere_T(struct measure_type m, double UR1, double URU, double URU_t, double UT1, double UTU)
 {
-    double x, G;
+    double x, G, r_first, r_first_t;
     G = Gain(REFLECTION_SPHERE, m, URU, 0);
-    x = m.ad_t * (1 - m.at_t) * m.rw_t * Gain_22(m, URU, URU_t, UTU);
-    x *= (1 - m.f_r) * UT1 + (1 - m.at_r) * m.rw_r * m.as_r * UTU * (m.f_r * m.rw_r + (1 - m.f_r) * UR1) * G;
+    r_first = First_Bounce(REFLECTION_SPHERE, m);
+    r_first_t = First_Bounce(TRANSMISSION_SPHERE, m);
+
+    x = m.ad_t * r_first_t * Gain_22(m, URU, URU_t, UTU);
+    x *= (1 - m.f_r) * UT1 + r_first * m.as_r * UTU * (m.f_r * m.rw_r + (1 - m.f_r) * UR1) * G;
     return x;
 }
 
@@ -181,10 +193,7 @@ void Calculate_Distance_With_Corrections(double UR1, double UT1,
         else {
 
             double P_std, P, P_0, G, G_0, G_std, r_first, P_ss, P_su;
-            r_first = 1;
-
-            if (MM.baffle_r)
-                r_first = MM.rw_r * (1 - MM.at_r);
+            r_first = First_Bounce(REFLECTION_SPHERE, MM);
 
             UR1_calc = UR1 - Ru - MM.lost_r.direct;
             if (!SKIP_DISTANCE_CLAMP && UR1_calc < 0)
@@ -194,8 +203,8 @@ void Calculate_Distance_With_Corrections(double UR1, double UT1,
             G = Gain(REFLECTION_SPHERE, MM, URU_calc, 0.0);
             G_std = Gain(REFLECTION_SPHERE, MM, MM.rstd_r, 0.0);
 
-            P_std = G_std * (MM.rstd_r * (1 - MM.f_r) + MM.f_r * MM.rw_r);
-            P_0 = G_0 * (MM.f_r * MM.rw_r);
+            P_std = G_std * r_first * (MM.rstd_r * (1 - MM.f_r) + MM.f_r * MM.rw_r);
+            P_0 = G_0 * r_first * (MM.f_r * MM.rw_r);
             P_ss = r_first * (UR1_calc * (1 - MM.f_r) + MM.f_r * MM.rw_r);
             P_su = MM.rw_r * (1 - MM.f_r) * MM.fraction_of_ru_in_mr * Ru;
             P = G * (P_ss + P_su);
@@ -225,7 +234,7 @@ void Calculate_Distance_With_Corrections(double UR1, double UT1,
             }
 
             {
-                double r_cal, r_third, P_su, P_ss;
+                double r_cal, r_third, P_su, P_ss, P_cal;
                 double r_first = 1;
 
                 if (MM.at_t == 0) {
@@ -254,13 +263,14 @@ void Calculate_Distance_With_Corrections(double UR1, double UT1,
                 P_su = r_third * Tu * MM.fraction_of_tu_in_mt;
                 P_ss = r_first * UT1_calc;
 
-                *M_T = (P_su + P_ss) * G / G_std;
+                P_cal = r_cal * G_std;
+                *M_T = (P_su + P_ss) * G / P_cal;
 
                 if (Debug(DEBUG_SPHERE_GAIN) && !CALCULATING_GRID) {
                     double G_none, P_none, M_none;
                     G_none = Gain(TRANSMISSION_SPHERE, MM, URU, 0.0);
                     P_none = (P_ss + P_su);
-                    M_none = (P_su + P_ss) * G_none / G_std;
+                    M_none = (P_su + P_ss) * G_none / P_cal;
                     fprintf(stderr, "SPHERE: TRANSMISSION\n");
                     fprintf(stderr, "SPHERE:       baffle = %d\n", MM.baffle_t);
                     fprintf(stderr, "SPHERE:       T_u collected = %5.1f%%\n", MM.fraction_of_tu_in_mt * 100);
@@ -271,7 +281,7 @@ void Calculate_Distance_With_Corrections(double UR1, double UT1,
                     fprintf(stderr, "SPHERE:         G = %7.3f          P = %7.3f\n", G, P_su + P_ss);
                     if (MM.lost_r.diffuse > 0)
                         fprintf(stderr, "SPHERE: G_no_lost = %7.3f  P_no_lost = %7.3f\n", G_none, P_none);
-                    fprintf(stderr, "SPHERE:     G_cal = %7.3f      P_cal = %7.3f\n", G_std, 1.0);
+                    fprintf(stderr, "SPHERE:     G_cal = %7.3f      P_cal = %7.3f\n", G_std, P_cal);
                     fprintf(stderr, "SPHERE:   r_third = %7.3f      r_cal = %7.3f\n", r_third, r_cal);
                     fprintf(stderr, "SPHERE:   r_first = %7.3f\n", r_first);
                     fprintf(stderr, "SPHERE:       Psu = %7.3f        Pss = %7.3f\n", P_su, P_ss);

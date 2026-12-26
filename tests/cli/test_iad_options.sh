@@ -41,6 +41,17 @@ assert_fails "$IAD_EXECUTABLE" -r 0.2 -t 0.01 -S 2 -1 "100 15 13 2 0.95" -2 "100
 run_iad_numeric options_search_debug -V 0 -r 0.2 -t 0.01 -M 0 -S 1 -s 2 -H 3 -x 0 \
     -1 "100 15 13 2 0.95" -2 "100 15 13 2 0.95"
 
+# A sample with very little absorption.  The search used to get stuck at a=1 and
+# report 'x', or '*' with no absorption when the poor fit was within the tolerance.
+# All of these measurements can be matched exactly, so M_R and M_T must be too.
+low_mu_a() {
+    "$IAD_EXECUTABLE" -M 0 -r "$1" -t 0.26 -n 1.365 -N 1.5875 -d 2 -D 1.075 -B 6.5 -S 1 \
+        -1 '203.2 44.45 6.5 1 0.97' -2 '203.2 44.45 0 1 0.97' > "$TEST_TMP/low_mu_a.out" 2>&1
+    assert_matches "$TEST_TMP/low_mu_a.out" "$2.*\*"
+}
+low_mu_a 0.70 "0\.7000.0\.7000.0\.2600.0\.2600.0\.0049"
+low_mu_a 0.74 "0\.7400.0\.7400.0\.2600.0\.2600.0\.0007"
+
 agrid_bag="$TEST_TMP/agrid_bag.out"
 "$IAD_EXECUTABLE" -V 0 -x 2 -r 0.4 -t 0.1 -F 30 > "$agrid_bag" 2>&1
 assert_contains "$agrid_bag" "AGRID: Filling BaG grid"
@@ -72,8 +83,15 @@ assert_matches "$lossless" "0\.4000.*0\.6000.*\*"
 
 # a search that stops early is 'x', not the old misleading "too many iterations"
 stalled="$TEST_TMP/iad_stalled.out"
-"$IAD_EXECUTABLE" -r 0.9 -t 0.05 -n 1.5 > "$stalled" 2>&1
-assert_matches "$stalled" "0\.9000.*0\.0500.*x"
+# (even a sample without absorption cannot give an M_R this large with this M_T)
+"$IAD_EXECUTABLE" -M 0 -r 0.80 -t 0.26 -n 1.365 -N 1.5875 -d 2 -D 1.075 -B 6.5 -S 1 \
+    -1 '203.2 44.45 6.5 1 0.97' -2 '203.2 44.45 0 1 0.97' > "$stalled" 2>&1
+assert_matches "$stalled" "0\.8000.*0\.2600.*x"
+
+# this one used to stall although it can be matched exactly
+strong="$TEST_TMP/iad_strong.out"
+"$IAD_EXECUTABLE" -r 0.9 -t 0.05 -n 1.5 > "$strong" 2>&1
+assert_matches "$strong" "0\.9000.0\.9000.0\.0500.0\.0500.*\*"
 assert_contains "$stalled" "stopped early without matching the measurements"
 
 # When the lost-light estimate leaves the measurements beyond anything the
@@ -82,14 +100,14 @@ assert_contains "$stalled" "stopped early without matching the measurements"
 # entrance port -- and the measurements are already at the no-absorption edge
 # without any correction at all, so subtracting lost light puts them past it.
 unreachable="$TEST_TMP/iad_unreachable.out"
-"$IAD_EXECUTABLE" -r 0.72 -t 0.26 -n 1.365 -N 1.5875 -d 2 -D 1.075 -B 6.5 -S 1 \
+"$IAD_EXECUTABLE" -r 0.752 -t 0.26 -n 1.365 -N 1.5875 -d 2 -D 1.075 -B 6.5 -S 1 \
     -1 '203.2 44.45 6.5 1 0.97' -2 '203.2 44.45 0 1 0.97' > "$unreachable" 2>&1
-assert_matches "$unreachable" "0\.7200.*0\.2600.*L"
+assert_matches "$unreachable" "0\.7520.*0\.2600.*L"
 assert_contains "$unreachable" "lost light puts the data out of reach"
 
 # the shortfall is reported so it can be collected across many files
 unreachable_x8="$TEST_TMP/iad_unreachable_x8.out"
-"$IAD_EXECUTABLE" -r 0.72 -t 0.26 -n 1.365 -N 1.5875 -d 2 -D 1.075 -B 6.5 -S 1 \
+"$IAD_EXECUTABLE" -r 0.752 -t 0.26 -n 1.365 -N 1.5875 -d 2 -D 1.075 -B 6.5 -S 1 \
     -1 '203.2 44.45 6.5 1 0.97' -2 '203.2 44.45 0 1 0.97' -x 8 > "$unreachable_x8" 2>&1
 assert_contains "$unreachable_x8" "short by"
 
@@ -97,9 +115,9 @@ assert_contains "$unreachable_x8" "short by"
 # which is the whole point: 'L' says the data and the correction disagree, not
 # that the data is bad.
 no_mc="$TEST_TMP/iad_unreachable_nomc.out"
-"$IAD_EXECUTABLE" -M 0 -r 0.72 -t 0.26 -n 1.365 -N 1.5875 -d 2 -D 1.075 -B 6.5 -S 1 \
+"$IAD_EXECUTABLE" -M 0 -r 0.752 -t 0.26 -n 1.365 -N 1.5875 -d 2 -D 1.075 -B 6.5 -S 1 \
     -1 '203.2 44.45 6.5 1 0.97' -2 '203.2 44.45 0 1 0.97' > "$no_mc" 2>&1
-assert_matches "$no_mc" "0\.7200.*0\.2600.*\*"
+assert_matches "$no_mc" "0\.7520.*0\.2600.*\*"
 
 # A failed row keeps the last fit that worked rather than reporting zeros.
 # The lost-light loop gives up on its first pass here, so the optical

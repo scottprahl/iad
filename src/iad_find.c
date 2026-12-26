@@ -15,6 +15,8 @@
 #include "iad_find.h"
 
 #define NUMBER_OF_GUESSES 10
+#define NUMBER_OF_RESTARTS 3
+#define CLOSE_MATCH 1e-8
 
 guess_type guess[NUMBER_OF_GUESSES];
 
@@ -40,6 +42,80 @@ int compare_guesses(const void *p1, const void *p2)
         return 0;
     else
         return 1;
+}
+
+static double (*Folded_fn)(double[]);
+static double *Folded_lo, *Folded_hi;
+
+static double fold(double x, double lo, double hi)
+{
+    if (x > hi)
+        x = 2 * hi - x;
+    if (x < lo)
+        x = 2 * lo - x;
+    return (x > hi) ? hi : x;
+}
+
+static double evaluate_folded(double x[])
+{
+    double xx[3];
+
+    xx[1] = fold(x[1], Folded_lo[1], Folded_hi[1]);
+    xx[2] = fold(x[2], Folded_lo[2], Folded_hi[2]);
+    return (*Folded_fn) (xx);
+}
+
+static int best_node(double *y)
+{
+    int i, best = 1;
+
+    for (i = 2; i <= 3; i++)
+        if (y[i] < y[best])
+            best = i;
+    return best;
+}
+
+static void search_with_restarts(double **p, double *y, double tolerance,
+    double (*fn)(double[]), int *iterations, double *lo, double *hi)
+{
+    int i, j, k, best, on_boundary;
+    double x_best[3], y_best;
+    double scale = 1.0;
+
+    amoeba(p, y, 2, tolerance, fn, iterations, lo, hi);
+
+    Folded_fn = fn;
+    Folded_lo = lo;
+    Folded_hi = hi;
+
+    for (k = 0; k < NUMBER_OF_RESTARTS; k++) {
+        best = best_node(y);
+        y_best = y[best];
+        on_boundary = 0;
+        for (j = 1; j <= 2; j++) {
+            x_best[j] = p[best][j];
+            if (x_best[j] <= lo[j] || x_best[j] >= hi[j])
+                on_boundary = 1;
+        }
+        if (y_best < (on_boundary ? CLOSE_MATCH : tolerance))
+            return;
+
+        for (i = 1; i <= 3; i++) {
+            for (j = 1; j <= 2; j++)
+                p[i][j] = x_best[j];
+            if (i > 1)
+                p[i][i - 1] += 0.01 * scale * ((x_best[i - 1] > 1) ? x_best[i - 1] : 1);
+            y[i] = evaluate_folded(p[i]);
+        }
+
+        amoeba(p, y, 2, tolerance * scale, evaluate_folded, iterations, NULL, NULL);
+
+        for (i = 1; i <= 3; i++)
+            for (j = 1; j <= 2; j++)
+                p[i][j] = fold(p[i][j], lo[j], hi[j]);
+
+        scale /= 10;
+    }
 }
 
 void U_Find_Ba(struct measure_type m, struct invert_type *r)
@@ -377,7 +453,7 @@ void U_Find_AG(struct measure_type m, struct invert_type *r)
         hi[1] = 1.0;
         lo[2] = -MAX_ABS_G;
         hi[2] = MAX_ABS_G;
-        amoeba(p, y, 2, r->tolerance, Find_AG_fn, &r->AD_iterations, lo, hi);
+        search_with_restarts(p, y, r->tolerance, Find_AG_fn, &r->AD_iterations, lo, hi);
     }
 
     r->final_distance = 10;
@@ -518,7 +594,7 @@ void U_Find_AB(struct measure_type m, struct invert_type *r)
         hi[1] = 1.0;
         lo[2] = 0.0;
         hi[2] = 1e10;
-        amoeba(p, y, 2, r->tolerance, Find_AB_fn, &r->AD_iterations, lo, hi);
+        search_with_restarts(p, y, r->tolerance, Find_AB_fn, &r->AD_iterations, lo, hi);
     }
 
     r->final_distance = 10;
@@ -650,7 +726,7 @@ void U_Find_BG(struct measure_type m, struct invert_type *r)
         hi[1] = 1e10;
         lo[2] = -MAX_ABS_G;
         hi[2] = MAX_ABS_G;
-        amoeba(p, y, 2, r->tolerance, Find_BG_fn, &r->AD_iterations, lo, hi);
+        search_with_restarts(p, y, r->tolerance, Find_BG_fn, &r->AD_iterations, lo, hi);
     }
 
     r->final_distance = 10;

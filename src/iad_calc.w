@@ -54,6 +54,7 @@ static double scaled_l2_component(double calculated, double measured)
 
     @<Definition for |RT_Flip|@>@;
     @<Definition for |Gain|@>@;
+    @<Definition for |First_Bounce|@>@;
     @<Definition for |Gain_11|@>@;
     @<Definition for |Gain_22|@>@;
     @<Definition for |Two_Sphere_R|@>@;
@@ -171,16 +172,36 @@ if (sphere == REFLECTION_SPHERE) {
 return 1.0 / inv_gain;
 }
 
+@ Light leaving the sample must bounce once before it can reach the detector or
+return to the sample when there is a baffle between them.  Some of it leaves through
+the open third port instead, so the fraction that starts the multiple reflections is
+$$
+r_\first = (1-a_t) r_w
+$$
+Without a baffle no bounce is needed and $r_\first=1$.  Every use of |Gain| for light
+that comes from the sample must be multiplied by this factor, whether the light is on
+its way to the detector or back to the sample.
+
+@<Definition for |First_Bounce|@>=
+static double First_Bounce(int sphere, struct measure_type m)
+{
+    if (sphere == REFLECTION_SPHERE)
+        return m.baffle_r ? (1 - m.at_r) * m.rw_r : 1.0;
+    return m.baffle_t ? (1 - m.at_t) * m.rw_t : 1.0;
+}
+
 @ The gain for light on the detector in the first sphere for diffuse light starting
 in that same sphere is defined as
 $$
 G_{1\rightarrow1}(r_s,t_s) \equiv
 {P_{1\rightarrow1}(r_s,t_s)/A_d\over P/A}
 $$
-then the full expression for the gain is
+Light passes through the sample into the second sphere, bounces there, and comes back
+through the sample.  Each pass multiplies it by $a_s r_\first G t_s$ for the sphere that
+it is leaving, so the full expression for the gain is
 $$
 G_{1\rightarrow1}(r_s,t_s) =
-{G(r_s) \over 1-a_s a_s' r_w r_w' (1-a_t)(1-a_t') G(r_s) G'(r_s)t_s^2  }
+{G(r_s) \over 1-a_s a_s' r_\first r_\first' G(r_s) G'(r_s)t_s^2  }
 $$
 
 
@@ -195,8 +216,8 @@ double Gain_11(struct measure_type m, double URU, double URU_t, double tdiffuse)
     G        = Gain(REFLECTION_SPHERE, m, URU, 0);
     GP       = Gain(TRANSMISSION_SPHERE, m, URU_t, 0);
 
-    G11 = G / (1-m.as_r * m.as_t * m.aw_r * m.aw_t * (1-m.at_r) * (1-m.at_t)
-               * G * GP * tdiffuse * tdiffuse);
+    G11 = G / (1-m.as_r * First_Bounce(REFLECTION_SPHERE, m) * G * tdiffuse
+                * m.as_t * First_Bounce(TRANSMISSION_SPHERE, m) * GP * tdiffuse);
 
     return G11;
 }
@@ -205,8 +226,8 @@ double Gain_11(struct measure_type m, double URU, double URU_t, double tdiffuse)
 on the detector in the second sphere $G_{2\rightarrow2}$ is found by switching
 all primed variables to unprimed.  Thus $G_{2\rightarrow1}(r_s,t_s)$ is
 $$
-G_{2\rightarrow2}(r_s,t_s) = {G'(r_s) \over 1-a_s a_s' r_w r_w'
-                              (1-a_t)(1-a_t') G(r_s) G'(r_s)t_s^2  }
+G_{2\rightarrow2}(r_s,t_s) = {G'(r_s) \over 1-a_s a_s' r_\first r_\first'
+                              G(r_s) G'(r_s)t_s^2  }
 $$
 
 @<Prototype for |Gain_22|@>=
@@ -220,8 +241,8 @@ double Gain_22(struct measure_type m, double URU, double URU_t, double tdiffuse)
     G        = Gain(REFLECTION_SPHERE, m, URU, 0);
     GP       = Gain(TRANSMISSION_SPHERE, m, URU_t, 0);
 
-    G22 = GP / (1-m.as_r * m.as_t * m.aw_r * m.aw_t * (1-m.at_r) * (1-m.at_t)
-               * G * GP * tdiffuse * tdiffuse);
+    G22 = GP / (1-m.as_r * First_Bounce(REFLECTION_SPHERE, m) * G * tdiffuse
+                * m.as_t * First_Bounce(TRANSMISSION_SPHERE, m) * GP * tdiffuse);
 
     return G22;
 }
@@ -231,27 +252,19 @@ double Gain_22(struct measure_type m, double URU, double URU_t, double tdiffuse)
 
 The light
 on the detector in the reflection (first) sphere arises from three
-sources: the fraction of light directly reflected off the sphere wall $f
-r_w^2 (1-a_t) P$, the fraction of light reflected by the sample $(1-f)
-\rdirect r_w^2 (1-a_t) P$, and the light transmitted through the sample
-$(1-f) \tdirect r_w' (1-a_t') P$,
+sources: the fraction of light that hits the sphere wall first, $f r_w P$,
+the light reflected by the sample, $(1-f)\rdirect P$, and the light transmitted
+through the sample into the second sphere, $(1-f) \tdirect P$.  All of it starts next
+to the sample, so with a baffle it must bounce before reaching the detector,
 $$
 \eqalign{
 R(\rdirect,\rdiffuse,\tdirect,\tdiffuse)
-&= G_{1\rightarrow1}(\rdiffuse,\tdiffuse) \cdot a_d (1-a_t) r_w^2 f  P \cr
-&+ G_{1\rightarrow1}(\rdiffuse,\tdiffuse) \cdot a_d (1-a_t) r_w (1-f) \rdirect  P \cr
-&+ G_{2\rightarrow1}(\rdiffuse,\tdiffuse) \cdot a_d (1-a_t') r_w' (1-f) \tdirect  P \cr
-}
-$$
-which simplifies slightly to
-$$
-\eqalign{
-R(\rdirect,\rdiffuse,\tdirect,\tdiffuse)
-&= a_d (1-a_t) r_w P \cdot G_{1\rightarrow1}(\rdiffuse,\tdiffuse) \cr
+&= a_d r_\first P \cdot G_{1\rightarrow1}(\rdiffuse,\tdiffuse) \cr
 &\times \bigg[(1-f)\rdirect + f r_w +
-(1-f)a_s'(1-a_t')r_w'\tdirect\tdiffuse G'(\rdiffuse)\bigg] \cr
+(1-f)a_s' r_\first'\tdirect\tdiffuse G'(\rdiffuse)\bigg] \cr
 }
 $$
+With a baffle $r_\first=(1-a_t)r_w$, and without one $r_\first=1$.
 
 @<Prototype for |Two_Sphere_R|@>=
 double Two_Sphere_R(struct measure_type m,
@@ -273,33 +286,24 @@ them contains one of each.
 @ @<Definition for |Two_Sphere_R|@>=
     @<Prototype for |Two_Sphere_R|@>
 {
-    double x, GP;
+    double x, GP, r_first, r_first_t;
     GP = Gain(TRANSMISSION_SPHERE, m, URU_t, 0);
+    r_first = First_Bounce(REFLECTION_SPHERE, m);
+    r_first_t = First_Bounce(TRANSMISSION_SPHERE, m);
 
-    x = m.ad_r*(1-m.at_r)*m.rw_r*Gain_11(m,URU,URU_t,UTU);
-    x *= (1-m.f_r)*UR1+m.rw_r*m.f_r+(1-m.f_r)*m.as_t*(1-m.at_t)*m.rw_t*UT1*UTU*GP;
+    x = m.ad_r*r_first*Gain_11(m,URU,URU_t,UTU);
+    x *= (1-m.f_r)*UR1+m.rw_r*m.f_r+(1-m.f_r)*m.as_t*r_first_t*UT1*UTU*GP;
     return x;
 }
 
-@ For the power on the detector in the transmission (second) sphere we
-have the same three sources.  The only difference is that the subscripts
-on the gain terms now indicate that the light ends up in the second
-sphere
+@ The power on the detector in the transmission (second) sphere has the
+same three sources
 $$
 \eqalign{
 T(\rdirect,\rdiffuse,\tdirect,\tdiffuse)
-&= G_{1\rightarrow2}(\rdiffuse,\tdiffuse)  \cdot a_d' (1-a_t) r_w^2 f P \cr
-&+ G_{1\rightarrow2}(\rdiffuse,\tdiffuse) \cdot a_d' (1-a_t) r_w (1-f) \rdirect P  \cr
-&+ G_{2\rightarrow2}(\rdiffuse,\tdiffuse) \cdot a_d' (1-a_t') r_w' (1-f) \tdirect  P \cr
-}
-$$
-or
-$$
-\eqalign{
-T(\rdirect,\rdiffuse,\tdirect,\tdiffuse)
-&= a_d' (1-a_t') r_w' P\cdot G_{2\rightarrow2}(\rdiffuse,\tdiffuse) \cr
+&= a_d' r_\first' P\cdot G_{2\rightarrow2}(\rdiffuse,\tdiffuse) \cr
 &\times \bigg[(1-f)\tdirect
- + (1-a_t)r_w a_s \tdiffuse (f r_w+(1-f) \rdirect)G(\rdiffuse) \bigg] \cr
+ + r_\first a_s \tdiffuse (f r_w+(1-f) \rdirect)G(\rdiffuse) \bigg] \cr
 }
 $$
 
@@ -310,10 +314,13 @@ double Two_Sphere_T(struct measure_type m,
 @ @<Definition for |Two_Sphere_T|@>=
     @<Prototype for |Two_Sphere_T|@>
 {
-    double x, G;
+    double x, G, r_first, r_first_t;
     G = Gain(REFLECTION_SPHERE, m, URU, 0);
-    x = m.ad_t*(1-m.at_t)*m.rw_t*Gain_22(m,URU,URU_t,UTU);
-    x *= (1-m.f_r)*UT1+(1-m.at_r)*m.rw_r*m.as_r*UTU*(m.f_r*m.rw_r+(1-m.f_r)*UR1)*G;
+    r_first = First_Bounce(REFLECTION_SPHERE, m);
+    r_first_t = First_Bounce(TRANSMISSION_SPHERE, m);
+
+    x = m.ad_t*r_first_t*Gain_22(m,URU,URU_t,UTU);
+    x *= (1-m.f_r)*UT1+r_first*m.as_r*UTU*(m.f_r*m.rw_r+(1-m.f_r)*UR1)*G;
     return x;
 }
 
@@ -812,9 +819,7 @@ from the $r_\first$ calculation.  This leads to the following code for |M_R|
 
 @<Calc |M_R| for single beam sphere@>=
     double P_std, P, P_0, G, G_0, G_std, r_first, P_ss, P_su;
-    r_first = 1;
-
-    if (MM.baffle_r) r_first = MM.rw_r * (1 - MM.at_r);
+    r_first = First_Bounce(REFLECTION_SPHERE, MM);
 
     UR1_calc = UR1 - Ru - MM.lost_r.direct;
     if (!SKIP_DISTANCE_CLAMP && UR1_calc < 0) UR1_calc = 0;
@@ -823,8 +828,8 @@ from the $r_\first$ calculation.  This leads to the following code for |M_R|
     G        = Gain(REFLECTION_SPHERE, MM, URU_calc, 0.0);
     G_std    = Gain(REFLECTION_SPHERE, MM, MM.rstd_r, 0.0);
 
-    P_std    = G_std * (MM.rstd_r * (1-MM.f_r) + MM.f_r * MM.rw_r);
-    P_0      = G_0   * (                         MM.f_r * MM.rw_r);
+    P_std    = G_std * r_first * (MM.rstd_r * (1-MM.f_r) + MM.f_r * MM.rw_r);
+    P_0      = G_0   * r_first * (                         MM.f_r * MM.rw_r);
     P_ss = r_first * (UR1_calc * (1-MM.f_r) + MM.f_r * MM.rw_r);
     P_su = MM.rw_r * (1-MM.f_r) * MM.fraction_of_ru_in_mr * Ru;
     P = G * (P_ss + P_su);
@@ -905,60 +910,50 @@ $$
 P_s = G({\tt URU} - {\tt URU}_\lost, r_t) (P_{ss}+P_{su})
 $$
 
-@ The standard transmission measurement.
+@ The 100\% transmission measurement.
 
-When transmission measurements are made, three different scenarios exist.  
-In this case, the third port is a possible exit port for unscattered light and may or may not
-be blocked.   The definition of |M_T| is
+The measured transmittance is the signal with the sample divided by the signal when
+nothing is in the sample port
 $$
-M_T = r_\cal {P_s -P_0\over P_\cal - P_0}
+M_T = {P_s - P_0 \over P_\cal - P_0}
 $$
-where $P_0$ is the background and $r_\cal$ is the diffuse reflectance in the third port during the calibration measurement. 
-For calculation purposes, there is no background and so 
-$$
-M_T = r_\cal {P_s\over P_\cal}
-$$
-The three configurations are
+where $P_0$ is the dark signal, which is zero for calculation purposes.  Therefore an
+empty sample port has $M_T=1$, just as it does with two spheres.
 
-1) The third port is covered with something that matches the sphere wall reflectivity during both
-the sample measurement and the 100\% measurement.  This can be identified when the third port 
-has zero area |MM.at_t==0|.  Here $r_\cal=r_w$
-
+With an empty sample port the beam crosses the sphere and is reflected by whatever is in
+the third port.  If its reflectance is $r_\cal$ then
 $$
-M_T = r_w {P_s \over G(0, r_w) r_w P_i} = {P_s \over G(0, r_w) P_i}
+P_\cal = r_\cal G(0, r_\cal) P_i
 $$
+There are three configurations
 
-2) The third port is covered with a reference standard for both the sample measurement 
+1) The third port is covered with something that matches the sphere wall during both
+the sample measurement and the 100\% measurement.  This can be identified when the third port
+has zero area |MM.at_t==0|.  Here $r_t=r_\cal=r_w$.
+
+2) The third port is covered with a reference standard for both the sample measurement
 and the 100\% measurement.  This is identified when the third port has a non-zero area
 |MM.at_t>0| and the fraction of unscattered light greater than zero |MM.fraction_of_tu_in_mt>0|.
-Here $r_\cal=r_\std$
-
-$$
-M_T = r_\std {P_s \over G(0, r_\std) r_\std P_i} = {P_s \over G(0, r_\std) P_i}
-$$
+Here $r_t=r_\cal=r_\std$.
 
 3) The third port is open to let unscattered light through for the sample measurement
 but covered with the standard for the 100\% measurement. This case is identified when
-|MM.fraction_of_tu_in_mt==0|. Here $r_\cal=r_\std$
-
-$$
-M_T = r_\std {P_s \over G(0, r_\std) r_\std P_i} = {P_s \over G(0, r_\std) P_i}
-$$
+|MM.fraction_of_tu_in_mt==0|. Here $r_t=0$ and $r_\cal=r_\std$.
 
 @ Collecting everything together.
 
 $$
-M_T = {P_s \over G(0, r_\cal) P_i} = {G({\tt URU} - {\tt URU}_\lost, r_t) \over G(0, r_\cal)}{P_{ss}+P_{su} \over P_i}
+M_T = {P_s \over P_\cal} = {G({\tt URU} - {\tt URU}_\lost, r_t) \over r_\cal G(0, r_\cal)}{P_{ss}+P_{su} \over P_i}
 $$
 or
 $$
-M_T = \left[r_\first ({\tt UT1} - T_u - T_\lost) + r_t f_\unscat T_u \right]
+M_T = {r_\first ({\tt UT1} - T_u - T_\lost) + r_t f_\unscat T_u \over r_\cal}\cdot
 {G({\tt URU} - {\tt URU}_\lost, r_t) \over G(0, r_\cal)}
 $$
 
 @<Calc |M_T| for single beam sphere@>=
 {
-    double r_cal, r_third, P_su, P_ss;
+    double r_cal, r_third, P_su, P_ss, P_cal;
     double r_first = 1;
 
     if (MM.at_t == 0) {
@@ -984,13 +979,14 @@ $$
     P_su = r_third * Tu * MM.fraction_of_tu_in_mt;
     P_ss = r_first * UT1_calc;
     
-    *M_T  = (P_su + P_ss) * G/G_std;
+    P_cal = r_cal * G_std;
+    *M_T  = (P_su + P_ss) * G/P_cal;
 
     if (Debug(DEBUG_SPHERE_GAIN) && !CALCULATING_GRID) {
         double G_none, P_none, M_none;
         G_none = Gain(TRANSMISSION_SPHERE, MM, URU, 0.0);
         P_none = (P_ss + P_su);
-        M_none = (P_su + P_ss) * G_none/G_std;
+        M_none = (P_su + P_ss) * G_none/P_cal;
         fprintf(stderr, "SPHERE: TRANSMISSION\n");
         fprintf(stderr, "SPHERE:       baffle = %d\n", MM.baffle_t);
         fprintf(stderr, "SPHERE:       T_u collected = %5.1f%%\n", MM.fraction_of_tu_in_mt*100);
@@ -1001,7 +997,7 @@ $$
         fprintf(stderr, "SPHERE:         G = %7.3f          P = %7.3f\n", G, P_su+P_ss);
         if (MM.lost_r.diffuse>0)
             fprintf(stderr, "SPHERE: G_no_lost = %7.3f  P_no_lost = %7.3f\n", G_none, P_none);
-        fprintf(stderr, "SPHERE:     G_cal = %7.3f      P_cal = %7.3f\n", G_std, 1.0);
+        fprintf(stderr, "SPHERE:     G_cal = %7.3f      P_cal = %7.3f\n", G_std, P_cal);
         fprintf(stderr, "SPHERE:   r_third = %7.3f      r_cal = %7.3f\n", r_third, r_cal);
         fprintf(stderr, "SPHERE:   r_first = %7.3f\n", r_first);
         fprintf(stderr, "SPHERE:       Psu = %7.3f        Pss = %7.3f\n", P_su, P_ss);

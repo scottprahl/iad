@@ -15,6 +15,8 @@
 #include "iad_find.h"
 
 #define NUMBER_OF_GUESSES 10
+#define NUMBER_OF_RESTARTS 3
+#define CLOSE_MATCH 1e-8
 
 guess_type guess[NUMBER_OF_GUESSES];
 
@@ -42,6 +44,7 @@ int compare_guesses (const void *p1, const void *p2)
         return 1;
 }
 
+    @<Definition for |search_with_restarts|@>@;
     @<Definition for |U_Find_Ba|@>@;
     @<Definition for |U_Find_Bs|@>@;
     @<Definition for |U_Find_A|@>@;
@@ -69,6 +72,107 @@ well.
     @<Prototype for |U_Find_BG|@>;
     @<Prototype for |U_Find_BaG|@>;
     @<Prototype for |U_Find_BsG|@>;
+
+@ The simplex can get stuck on a boundary.  Its first step in the albedo is five
+percent, which is enormous for a sample with little absorption, and any step
+that passes |a=1| is moved back to exactly |a=1|.  Once all three nodes have
+|a=1| every later step is a combination of points on that line, and the search
+can never leave it.  The result is a sample with no absorption that does not
+match the measurements, even when a small absorption would match them exactly.
+The same thing can happen at |b=0| and at the largest anisotropy.
+
+The cure is to try again whenever the search stops without a match.  This time a step
+that passes a boundary is reflected back inside by |fold| instead of being stopped there, and
+therefore the nodes cannot all end up on the boundary.  The simplex starts at the best
+point found so far and is smaller each time so that very small absorptions can be resolved.
+The tolerance shrinks too, because the search stops when the nodes are closer
+together than that.
+
+Being stuck does not always look like a failure.  The distance is a squared
+quantity, so a fit on the boundary that misses |M_R| by almost 0.01 can still be within the
+tolerance, and it would be reported as a success with no absorption at all.
+Therefore an answer on a boundary is accepted only when it is a close match, as it is for a
+sample that really has no absorption.  A search that succeeds away from the
+boundaries is not affected.
+
+Each search has its own limit on the number of iterations, and the
+number returned is for the last one.  Measurements that really are out of
+reach therefore still stop early, and are not reported as having too many iterations.
+
+@<Definition for |search_with_restarts|@>=
+static double (*Folded_fn)(double[]);
+static double *Folded_lo, *Folded_hi;
+
+static double fold(double x, double lo, double hi)
+{
+    if (x > hi)
+        x = 2 * hi - x;
+    if (x < lo)
+        x = 2 * lo - x;
+    return (x > hi) ? hi : x;
+}
+
+static double evaluate_folded(double x[])
+{
+    double xx[3];
+
+    xx[1] = fold(x[1], Folded_lo[1], Folded_hi[1]);
+    xx[2] = fold(x[2], Folded_lo[2], Folded_hi[2]);
+    return (*Folded_fn) (xx);
+}
+
+static int best_node(double *y)
+{
+    int i, best = 1;
+
+    for (i = 2; i <= 3; i++)
+        if (y[i] < y[best])
+            best = i;
+    return best;
+}
+
+static void search_with_restarts(double **p, double *y, double tolerance,
+    double (*fn)(double[]), int *iterations, double *lo, double *hi)
+{
+    int i, j, k, best, on_boundary;
+    double x_best[3], y_best;
+    double scale = 1.0;
+
+    amoeba(p, y, 2, tolerance, fn, iterations, lo, hi);
+
+    Folded_fn = fn;
+    Folded_lo = lo;
+    Folded_hi = hi;
+
+    for (k = 0; k < NUMBER_OF_RESTARTS; k++) {
+        best = best_node(y);
+        y_best = y[best];
+        on_boundary = 0;
+        for (j = 1; j <= 2; j++) {
+            x_best[j] = p[best][j];
+            if (x_best[j] <= lo[j] || x_best[j] >= hi[j])
+                on_boundary = 1;
+        }
+        if (y_best < (on_boundary ? CLOSE_MATCH : tolerance))
+            return;
+
+        for (i = 1; i <= 3; i++) {
+            for (j = 1; j <= 2; j++)
+                p[i][j] = x_best[j];
+            if (i > 1)
+                p[i][i-1] += 0.01 * scale * ((x_best[i-1] > 1) ? x_best[i-1] : 1);
+            y[i] = evaluate_folded(p[i]);
+        }
+
+        amoeba(p, y, 2, tolerance * scale, evaluate_folded, iterations, NULL, NULL);
+
+        for (i = 1; i <= 3; i++)
+            for (j = 1; j <= 2; j++)
+                p[i][j] = fold(p[i][j], lo[j], hi[j]);
+
+        scale /= 10;
+    }
+}
 
 @*1 Fixed Anisotropy.
 
@@ -102,7 +206,7 @@ This is the most common case.
     double lo[3], hi[3];
     lo[1] = 0.0;  hi[1] = 1.0;
     lo[2] = 0.0;  hi[2] = 1e10;
-    amoeba(p, y, 2, r->tolerance, Find_AB_fn, &r->AD_iterations, lo, hi);
+    search_with_restarts(p, y, r->tolerance, Find_AB_fn, &r->AD_iterations, lo, hi);
     }
     @<Choose the best node of the |a| and |b| simplex@>@;
 
@@ -510,7 +614,7 @@ away.
     double lo[3], hi[3];
     lo[1] = 0.0;   hi[1] = 1.0;
     lo[2] = -MAX_ABS_G; hi[2] = MAX_ABS_G;
-    amoeba(p, y, 2, r->tolerance, Find_AG_fn, &r->AD_iterations, lo, hi);
+    search_with_restarts(p, y, r->tolerance, Find_AG_fn, &r->AD_iterations, lo, hi);
     }
     @<Choose the best node of the |a| and |g| simplex@>@;
     @<Free simplex data structures@>@;
@@ -616,7 +720,7 @@ albedo).
     double lo[3], hi[3];
     lo[1] = 0.0;    hi[1] = 1e10;
     lo[2] = -MAX_ABS_G; hi[2] = MAX_ABS_G;
-    amoeba(p, y, 2, r->tolerance, Find_BG_fn, &r->AD_iterations, lo, hi);
+    search_with_restarts(p, y, r->tolerance, Find_BG_fn, &r->AD_iterations, lo, hi);
     }
     @<Choose the best node of the |b| and |g| simplex@>@;
 
