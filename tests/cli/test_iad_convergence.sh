@@ -1,0 +1,36 @@
+#!/bin/sh
+
+# A few rows from measurements that have been hard to invert.  Each row must end with
+# the expected status letter and values.  Rows that cannot be matched must keep failing.
+#
+# Lost light is not included because it is slow and still being worked on.
+
+. "$(dirname "$0")/lib.sh"
+
+announce "iad convergence cases (-M 0)"
+
+expected="$CLI_DIR/expected/iad_convergence.txt"
+actual="$TEST_TMP/iad_convergence.txt"
+
+for name in lost_light_1_sphere low_absorption thin_sample medium_sample \
+            thick_sample bad_geometry two_sphere dual_beam; do
+    option=""
+    [ "$name" = dual_beam ] && option="-X"
+    "$IAD_EXECUTABLE" $option -M 0 -V 0 -o "$TEST_TMP/$name.txt" \
+        "$ROOT_DIR/tests/rxt/convergence/$name.rxt" > "$TEST_TMP/$name.log" 2>&1 ||
+        fail "iad failed for $name"
+    echo "# $name"
+    grep -v '^#' "$TEST_TMP/$name.txt" | awk 'NF { $1 = $1; print }'
+done > "$actual"
+
+if [ "${1:-}" = "--print" ]; then
+    cat "$actual"
+    exit 0
+fi
+
+awk '{ print $1, $NF }' "$expected" > "$TEST_TMP/expected_status"
+awk '{ print $1, $NF }' "$actual" > "$TEST_TMP/actual_status"
+diff "$TEST_TMP/expected_status" "$TEST_TMP/actual_status" ||
+    fail "the status letter of a row changed (expected < > actual)"
+
+compare_numeric_file "$expected" "$actual" 2e-4

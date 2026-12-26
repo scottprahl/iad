@@ -1,0 +1,36 @@
+IAD1       # Must be first four characters
+
+# Low absorption between 2 mm slides, with a wide sample port in a small sphere.
+# These converge with -M 0, but the three middle rows fail with lost light.
+
+1.3382     # Index of refraction of the sample
+1.5        # Index of refraction of the top and bottom slides
+2.735      # [mm] Thickness of sample
+2          # [mm] Thickness of slides
+2          # [mm] Diameter of illumination beam
+0.98       # Reflectance of the calibration standard
+
+1          # Number of spheres used at a time to make a measurement
+
+           # Sphere configuration for reflectance measurements
+76.2       # [mm] Sphere Diameter
+25.4       # [mm] Sample Port Diameter
+12.7       # [mm] Light Entrance Port Diameter
+1          # [mm] Detector Port Diameter
+0.98       # Reflectance of the sphere wall
+
+           # Sphere configuration for transmittance measurements
+76.2       # [mm] Sphere Diameter
+25.4       # [mm] Sample Port Diameter
+0          # [mm] Light Exit Port Diameter (closed)
+1          # [mm] Detector Port Diameter
+0.98       # Reflectance of the sphere wall
+
+#lambda    M_R        M_T
+L          r          t
+399.931    0.1677     0.5714
+492.109    0.1805     0.648
+492.886    0.1809     0.6496
+700.247    0.1919     0.7033
+935.025    0.174      0.6562
+935.752    0.1734     0.6545

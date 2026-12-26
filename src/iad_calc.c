@@ -63,9 +63,14 @@ void RT_Flip(int flip, int n, struct AD_slab_type *slab, double *UR1, double *UT
     }
 }
 
+static double Leaves_Flat_Port(double area, double uru)
+{
+    return 1.0 / (1.0 - area * (1.0 - uru));
+}
+
 double Gain(int sphere, struct measure_type m, double uru_sample, double uru_third)
 {
-    double inv_gain;
+    double inv_gain, s_d;
 
     if (sphere == REFLECTION_SPHERE) {
         if (m.baffle_r) {
@@ -74,7 +79,10 @@ double Gain(int sphere, struct measure_type m, double uru_sample, double uru_thi
             inv_gain = 1.0 - inv_gain;
         }
         else {
-            inv_gain = 1.0 - m.aw_r * m.rw_r - m.ad_r * m.rd_r - m.as_r * uru_sample - m.at_r * uru_third;
+            s_d = Leaves_Flat_Port(m.ad_r, m.rd_r);
+            inv_gain = 1.0 - m.aw_r * m.rw_r - m.ad_r * m.rd_r * s_d - m.at_r * uru_third;
+            inv_gain -= m.as_r * uru_sample * Leaves_Flat_Port(m.as_r, uru_sample);
+            inv_gain /= (1 - m.ad_r) * s_d;
         }
     }
     else if (m.baffle_t) {
@@ -83,66 +91,100 @@ double Gain(int sphere, struct measure_type m, double uru_sample, double uru_thi
         inv_gain = 1.0 - inv_gain;
     }
     else {
-        inv_gain = 1.0 - m.aw_t * m.rw_t - m.ad_t * m.rd_t - m.as_t * uru_sample - m.at_t * uru_third;
+        s_d = Leaves_Flat_Port(m.ad_t, m.rd_t);
+        inv_gain = 1.0 - m.aw_t * m.rw_t - m.ad_t * m.rd_t * s_d - m.at_t * uru_third;
+        inv_gain -= m.as_t * uru_sample * Leaves_Flat_Port(m.as_t, uru_sample);
+        inv_gain /= (1 - m.ad_t) * s_d;
     }
     return 1.0 / inv_gain;
 }
 
-static double First_Bounce(int sphere, struct measure_type m)
+static double First_Bounce_From_Wall(int sphere, struct measure_type m)
 {
     if (sphere == REFLECTION_SPHERE)
         return m.baffle_r ? (1 - m.at_r) * m.rw_r : 1.0;
     return m.baffle_t ? (1 - m.at_t) * m.rw_t : 1.0;
 }
 
+static double First_Bounce(int sphere, struct measure_type m, double uru_sample)
+{
+    if (sphere == REFLECTION_SPHERE && !m.baffle_r)
+        return Leaves_Flat_Port(m.as_r, uru_sample);
+    if (sphere == TRANSMISSION_SPHERE && !m.baffle_t)
+        return Leaves_Flat_Port(m.as_t, uru_sample);
+    return First_Bounce_From_Wall(sphere, m);
+}
+
+static double Wall_To_Sample(int sphere, struct measure_type m, double uru_sample)
+{
+    int refl = (sphere == REFLECTION_SPHERE);
+    double a_s = refl ? m.as_r : m.as_t;
+    double a_d = refl ? m.ad_r : m.ad_t;
+    double r_d = refl ? m.rd_r : m.rd_t;
+    double G = Gain(sphere, m, uru_sample, 0);
+
+    if (refl ? m.baffle_r : m.baffle_t)
+        return a_s * First_Bounce_From_Wall(sphere, m) * G;
+
+    return a_s * (1 - a_s) * Leaves_Flat_Port(a_s, uru_sample)
+        * G / ((1 - a_d) * Leaves_Flat_Port(a_d, r_d));
+}
+
+static double Sample_To_Sample(int sphere, struct measure_type m, double uru_sample)
+{
+    double H = Wall_To_Sample(sphere, m, uru_sample);
+
+    if (sphere == REFLECTION_SPHERE)
+        return m.baffle_r ? H : Leaves_Flat_Port(m.as_r, uru_sample) * (H - m.as_r);
+    return m.baffle_t ? H : Leaves_Flat_Port(m.as_t, uru_sample) * (H - m.as_t);
+}
+
 double Gain_11(struct measure_type m, double URU, double URU_t, double tdiffuse)
 {
-    double G, GP, G11;
+    double G, G11;
 
     G = Gain(REFLECTION_SPHERE, m, URU, 0);
-    GP = Gain(TRANSMISSION_SPHERE, m, URU_t, 0);
 
-    G11 = G / (1 - m.as_r * First_Bounce(REFLECTION_SPHERE, m) * G * tdiffuse
-        * m.as_t * First_Bounce(TRANSMISSION_SPHERE, m) * GP * tdiffuse);
+    G11 = G / (1 - Sample_To_Sample(REFLECTION_SPHERE, m, URU) * tdiffuse
+        * Sample_To_Sample(TRANSMISSION_SPHERE, m, URU_t) * tdiffuse);
 
     return G11;
 }
 
 double Gain_22(struct measure_type m, double URU, double URU_t, double tdiffuse)
 {
-    double G, GP, G22;
+    double GP, G22;
 
-    G = Gain(REFLECTION_SPHERE, m, URU, 0);
     GP = Gain(TRANSMISSION_SPHERE, m, URU_t, 0);
 
-    G22 = GP / (1 - m.as_r * First_Bounce(REFLECTION_SPHERE, m) * G * tdiffuse
-        * m.as_t * First_Bounce(TRANSMISSION_SPHERE, m) * GP * tdiffuse);
+    G22 = GP / (1 - Sample_To_Sample(REFLECTION_SPHERE, m, URU) * tdiffuse
+        * Sample_To_Sample(TRANSMISSION_SPHERE, m, URU_t) * tdiffuse);
 
     return G22;
 }
 
 double Two_Sphere_R(struct measure_type m, double UR1, double URU, double URU_t, double UT1, double UTU)
 {
-    double x, GP, r_first, r_first_t;
-    GP = Gain(TRANSMISSION_SPHERE, m, URU_t, 0);
-    r_first = First_Bounce(REFLECTION_SPHERE, m);
-    r_first_t = First_Bounce(TRANSMISSION_SPHERE, m);
+    double x, wall;
+    wall = m.f_r * m.rw_r;
 
-    x = m.ad_r * r_first * Gain_11(m, URU, URU_t, UTU);
-    x *= (1 - m.f_r) * UR1 + m.rw_r * m.f_r + (1 - m.f_r) * m.as_t * r_first_t * UT1 * UTU * GP;
-    return x;
+    x = (1 - m.f_r) * UT1 + UTU * Wall_To_Sample(REFLECTION_SPHERE, m, URU) * wall;
+    x *= Sample_To_Sample(TRANSMISSION_SPHERE, m, URU_t) * UTU;
+    x += (1 - m.f_r) * UR1;
+    x *= First_Bounce(REFLECTION_SPHERE, m, URU) * Gain_11(m, URU, URU_t, UTU);
+    x += First_Bounce_From_Wall(REFLECTION_SPHERE, m) * Gain(REFLECTION_SPHERE, m, URU, 0) * wall;
+    return m.ad_r * x;
 }
 
 double Two_Sphere_T(struct measure_type m, double UR1, double URU, double URU_t, double UT1, double UTU)
 {
-    double x, G, r_first, r_first_t;
-    G = Gain(REFLECTION_SPHERE, m, URU, 0);
-    r_first = First_Bounce(REFLECTION_SPHERE, m);
-    r_first_t = First_Bounce(TRANSMISSION_SPHERE, m);
+    double x;
 
-    x = m.ad_t * r_first_t * Gain_22(m, URU, URU_t, UTU);
-    x *= (1 - m.f_r) * UT1 + r_first * m.as_r * UTU * (m.f_r * m.rw_r + (1 - m.f_r) * UR1) * G;
-    return x;
+    x = Sample_To_Sample(REFLECTION_SPHERE, m, URU) * (1 - m.f_r) * UR1;
+    x += Wall_To_Sample(REFLECTION_SPHERE, m, URU) * m.f_r * m.rw_r;
+    x = (1 - m.f_r) * UT1 + UTU * x;
+    x *= First_Bounce(TRANSMISSION_SPHERE, m, URU_t) * Gain_22(m, URU, URU_t, UTU);
+    return m.ad_t * x;
 }
 
 void Calculate_Distance_With_Corrections(double UR1, double UT1,
@@ -192,8 +234,7 @@ void Calculate_Distance_With_Corrections(double UR1, double UT1,
         }
         else {
 
-            double P_std, P, P_0, G, G_0, G_std, r_first, P_ss, P_su;
-            r_first = First_Bounce(REFLECTION_SPHERE, MM);
+            double P_std, P, P_0, G, G_0, G_std, P_w, P_ss, P_su;
 
             UR1_calc = UR1 - Ru - MM.lost_r.direct;
             if (!SKIP_DISTANCE_CLAMP && UR1_calc < 0)
@@ -203,9 +244,11 @@ void Calculate_Distance_With_Corrections(double UR1, double UT1,
             G = Gain(REFLECTION_SPHERE, MM, URU_calc, 0.0);
             G_std = Gain(REFLECTION_SPHERE, MM, MM.rstd_r, 0.0);
 
-            P_std = G_std * r_first * (MM.rstd_r * (1 - MM.f_r) + MM.f_r * MM.rw_r);
-            P_0 = G_0 * r_first * (MM.f_r * MM.rw_r);
-            P_ss = r_first * (UR1_calc * (1 - MM.f_r) + MM.f_r * MM.rw_r);
+            P_w = First_Bounce_From_Wall(REFLECTION_SPHERE, MM) * MM.f_r * MM.rw_r;
+            P_std = First_Bounce(REFLECTION_SPHERE, MM, MM.rstd_r) * MM.rstd_r * (1 - MM.f_r);
+            P_std = G_std * (P_std + P_w);
+            P_0 = G_0 * P_w;
+            P_ss = First_Bounce(REFLECTION_SPHERE, MM, URU_calc) * UR1_calc * (1 - MM.f_r) + P_w;
             P_su = MM.rw_r * (1 - MM.f_r) * MM.fraction_of_ru_in_mr * Ru;
             P = G * (P_ss + P_su);
 
@@ -235,7 +278,7 @@ void Calculate_Distance_With_Corrections(double UR1, double UT1,
 
             {
                 double r_cal, r_third, P_su, P_ss, P_cal;
-                double r_first = 1;
+                double r_first = First_Bounce(TRANSMISSION_SPHERE, MM, URU_t_calc);
 
                 if (MM.at_t == 0) {
                     r_cal = MM.rw_t;

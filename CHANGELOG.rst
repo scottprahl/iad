@@ -28,6 +28,14 @@ These change the optical properties found from sphere measurements.
     reflectance of the wall or the standard
 *   fix two-sphere ``M_R`` and ``M_T``.  Light passing between the spheres now
     includes the bounce off the wall, and only when that sphere has a baffle
+*   fix ``M_R`` and ``M_T`` for spheres without a baffle (``-H 0``, ``1``, or ``2``).
+    Light leaving the flat sample was allowed to fall back on the sample, and light
+    that hits the wall first was treated as if it came from the sample
+*   use the curved area of each port, the cap that it removes from the sphere,
+    and not the flat area of its opening.  This matters only for large ports:
+    ``M_R`` and ``M_T`` change by about 0.004 for a 25 mm port in a 76 mm sphere
+*   fix the transmission sphere port diameters in the output header when the two
+    spheres have different sizes
 
 Inversion
 ~~~~~~~~~

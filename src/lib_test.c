@@ -47,8 +47,8 @@ static void complain(const char *what)
 
 static double port_fraction(double d_port, double d_sphere)
 {
-    double ratio = d_port / d_sphere / 2.0;
-    return ratio * ratio;
+    double ratio = d_port / d_sphere;
+    return (1.0 - sqrt(1.0 - ratio * ratio)) / 2.0;
 }
 
 /* A thick, strongly scattering slab spreads light far enough sideways that a

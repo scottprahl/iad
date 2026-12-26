@@ -150,6 +150,24 @@ double sqr(double x)
     return x * x;
 }
 
+double Port_Fraction(double d_port, double d_sphere)
+{
+    double x;
+
+    if (d_port == 0)
+        return 0.0;
+    if (fabs(d_port) >= fabs(d_sphere))
+        return 0.5;
+
+    x = sqr(d_port / d_sphere);
+    return x / (2 * (1 + sqrt(1 - x)));
+}
+
+double Port_Diameter(double a_port, double d_sphere)
+{
+    return 2 * d_sphere * sqrt(a_port * (1 - a_port));
+}
+
 void Calculate_Mua_Musp(struct measure_type m, struct invert_type r, double *mus, double *musp, double *mua)
 {
     if (r.b == HUGE_VAL || isinf(r.b)) {
@@ -218,9 +236,9 @@ void Print_Measure_Type(struct measure_type m)
     fprintf(stderr, "# \n");
     fprintf(stderr, "# Reflection sphere\n");
     fprintf(stderr, "#                      sphere diameter = %7.1f mm\n", m.d_sphere_r);
-    fprintf(stderr, "#                 sample port diameter = %7.1f mm\n", 2 * m.d_sphere_r * sqrt(m.as_r));
-    fprintf(stderr, "#               entrance port diameter = %7.1f mm\n", 2 * m.d_sphere_r * sqrt(m.at_r));
-    fprintf(stderr, "#               detector port diameter = %7.1f mm\n", 2 * m.d_sphere_r * sqrt(m.ad_r));
+    fprintf(stderr, "#                 sample port diameter = %7.1f mm\n", Port_Diameter(m.as_r, m.d_sphere_r));
+    fprintf(stderr, "#               entrance port diameter = %7.1f mm\n", Port_Diameter(m.at_r, m.d_sphere_r));
+    fprintf(stderr, "#               detector port diameter = %7.1f mm\n", Port_Diameter(m.ad_r, m.d_sphere_r));
     fprintf(stderr, "#                     wall reflectance = %7.1f %%\n", m.rw_r * 100);
     fprintf(stderr, "#                 standard reflectance = %7.1f %%\n", m.rstd_r * 100);
     fprintf(stderr, "#                 detector reflectance = %7.1f %%\n", m.rd_r * 100);

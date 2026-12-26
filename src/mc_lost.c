@@ -549,8 +549,8 @@ void MC_Lost(struct measure_type m, struct invert_type r, long n_photons,
     double t_bottom = m.slab_bottom_slide_thickness;
     double b_bottom = m.slab_bottom_slide_b;
 
-    double dr_port = sqrt(m.as_r) * 2 * m.d_sphere_r;
-    double dt_port = sqrt(m.as_t) * 2 * m.d_sphere_t;
+    double dr_port = Port_Diameter(m.as_r, m.d_sphere_r);
+    double dt_port = Port_Diameter(m.as_t, m.d_sphere_t);
     double d_beam = m.d_beam;
     double mu = m.slab_cos_angle;
 

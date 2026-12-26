@@ -1029,8 +1029,8 @@ MC_Lost(struct measure_type m, struct invert_type r, long n_photons,
     double b_slide = m.slab_top_slide_b;
 
     /* retrieve sample port diameters for each sphere */
-    double dr_port = sqrt(m.as_r) * 2 * m.d_sphere_r;
-    double dt_port = sqrt(m.as_t) * 2 * m.d_sphere_t;
+    double dr_port = Port_Diameter(m.as_r, m.d_sphere_r);
+    double dt_port = Port_Diameter(m.as_t, m.d_sphere_t);
     double d_beam = m.d_beam;
     double mu = m.slab_cos_angle;
 

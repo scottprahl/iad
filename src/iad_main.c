@@ -1244,9 +1244,9 @@ int main(int argc, char **argv)
         d_detector_r = cl_sphere_one[3];
         m.rw_r = cl_sphere_one[4];
 
-        m.as_r = sqr(d_sample_r / m.d_sphere_r / 2);
-        m.at_r = sqr(d_third_r / m.d_sphere_r / 2);
-        m.ad_r = sqr(d_detector_r / m.d_sphere_r / 2);
+        m.as_r = Port_Fraction(d_sample_r, m.d_sphere_r);
+        m.at_r = Port_Fraction(d_third_r, m.d_sphere_r);
+        m.ad_r = Port_Fraction(d_detector_r, m.d_sphere_r);
 
         m.aw_r = 1.0 - m.as_r - m.at_r - m.ad_r;
 
@@ -1270,9 +1270,9 @@ int main(int argc, char **argv)
         d_detector_t = cl_sphere_two[3];
         m.rw_t = cl_sphere_two[4];
 
-        m.as_t = sqr(d_sample_t / m.d_sphere_t / 2);
-        m.at_t = sqr(d_third_t / m.d_sphere_t / 2);
-        m.ad_t = sqr(d_detector_t / m.d_sphere_t / 2);
+        m.as_t = Port_Fraction(d_sample_t, m.d_sphere_t);
+        m.at_t = Port_Fraction(d_third_t, m.d_sphere_t);
+        m.ad_t = Port_Fraction(d_detector_t, m.d_sphere_t);
         m.aw_t = 1.0 - m.as_t - m.at_t - m.ad_t;
 
         if (cl_num_spheres == UNINITIALIZED)
@@ -1486,9 +1486,12 @@ int main(int argc, char **argv)
                         const char *baffle_text = m.baffle_r ? "has a baffle" : "has no baffle";
                         printf("   Reflection sphere %s between sample and detector\n", baffle_text);
                         printf("                      sphere diameter = %7.1f mm\n", m.d_sphere_r);
-                        printf("                 sample port diameter = %7.1f mm\n", 2 * m.d_sphere_r * sqrt(m.as_r));
-                        printf("               entrance port diameter = %7.1f mm\n", 2 * m.d_sphere_r * sqrt(m.at_r));
-                        printf("               detector port diameter = %7.1f mm\n", 2 * m.d_sphere_r * sqrt(m.ad_r));
+                        printf("                 sample port diameter = %7.1f mm\n",
+                            Port_Diameter(m.as_r, m.d_sphere_r));
+                        printf("               entrance port diameter = %7.1f mm\n",
+                            Port_Diameter(m.at_r, m.d_sphere_r));
+                        printf("               detector port diameter = %7.1f mm\n",
+                            Port_Diameter(m.ad_r, m.d_sphere_r));
                         printf("                 detector reflectance = %7.1f %%\n", m.rd_r * 100);
                         printf("                     wall reflectance = %7.1f %%\n", m.rw_r * 100);
                         printf("                 calibration standard = %7.1f %%\n", m.rstd_r * 100);
@@ -1501,11 +1504,11 @@ int main(int argc, char **argv)
                             printf("   Transmission sphere %s between sample and detector\n", baffle_text);
                             printf("                      sphere diameter = %7.1f mm\n", m.d_sphere_t);
                             printf("                 sample port diameter = %7.1f mm\n",
-                                2 * m.d_sphere_t * sqrt(m.as_t));
+                                Port_Diameter(m.as_t, m.d_sphere_t));
                             printf("                  third port diameter = %7.1f mm\n",
-                                2 * m.d_sphere_t * sqrt(m.at_t));
+                                Port_Diameter(m.at_t, m.d_sphere_t));
                             printf("               detector port diameter = %7.1f mm\n",
-                                2 * m.d_sphere_t * sqrt(m.ad_t));
+                                Port_Diameter(m.ad_t, m.d_sphere_t));
                             printf("                 detector reflectance = %7.1f %%\n", m.rd_t * 100);
                             printf("                     wall reflectance = %7.1f %%\n", m.rw_t * 100);
                             printf("                 calibration standard = %7.1f %%\n", m.rstd_t * 100);
@@ -2227,9 +2230,9 @@ int main(int argc, char **argv)
         d_detector_r = cl_sphere_one[3];
         m.rw_r = cl_sphere_one[4];
 
-        m.as_r = sqr(d_sample_r / m.d_sphere_r / 2);
-        m.at_r = sqr(d_third_r / m.d_sphere_r / 2);
-        m.ad_r = sqr(d_detector_r / m.d_sphere_r / 2);
+        m.as_r = Port_Fraction(d_sample_r, m.d_sphere_r);
+        m.at_r = Port_Fraction(d_third_r, m.d_sphere_r);
+        m.ad_r = Port_Fraction(d_detector_r, m.d_sphere_r);
 
         m.aw_r = 1.0 - m.as_r - m.at_r - m.ad_r;
 
@@ -2253,9 +2256,9 @@ int main(int argc, char **argv)
         d_detector_t = cl_sphere_two[3];
         m.rw_t = cl_sphere_two[4];
 
-        m.as_t = sqr(d_sample_t / m.d_sphere_t / 2);
-        m.at_t = sqr(d_third_t / m.d_sphere_t / 2);
-        m.ad_t = sqr(d_detector_t / m.d_sphere_t / 2);
+        m.as_t = Port_Fraction(d_sample_t, m.d_sphere_t);
+        m.at_t = Port_Fraction(d_third_t, m.d_sphere_t);
+        m.ad_t = Port_Fraction(d_detector_t, m.d_sphere_t);
         m.aw_t = 1.0 - m.as_t - m.at_t - m.ad_t;
 
         if (cl_num_spheres == UNINITIALIZED)
@@ -2421,9 +2424,9 @@ int main(int argc, char **argv)
             d_detector_r = cl_sphere_one[3];
             m.rw_r = cl_sphere_one[4];
 
-            m.as_r = sqr(d_sample_r / m.d_sphere_r / 2);
-            m.at_r = sqr(d_third_r / m.d_sphere_r / 2);
-            m.ad_r = sqr(d_detector_r / m.d_sphere_r / 2);
+            m.as_r = Port_Fraction(d_sample_r, m.d_sphere_r);
+            m.at_r = Port_Fraction(d_third_r, m.d_sphere_r);
+            m.ad_r = Port_Fraction(d_detector_r, m.d_sphere_r);
 
             m.aw_r = 1.0 - m.as_r - m.at_r - m.ad_r;
 
@@ -2447,9 +2450,9 @@ int main(int argc, char **argv)
             d_detector_t = cl_sphere_two[3];
             m.rw_t = cl_sphere_two[4];
 
-            m.as_t = sqr(d_sample_t / m.d_sphere_t / 2);
-            m.at_t = sqr(d_third_t / m.d_sphere_t / 2);
-            m.ad_t = sqr(d_detector_t / m.d_sphere_t / 2);
+            m.as_t = Port_Fraction(d_sample_t, m.d_sphere_t);
+            m.at_t = Port_Fraction(d_third_t, m.d_sphere_t);
+            m.ad_t = Port_Fraction(d_detector_t, m.d_sphere_t);
             m.aw_t = 1.0 - m.as_t - m.at_t - m.ad_t;
 
             if (cl_num_spheres == UNINITIALIZED)

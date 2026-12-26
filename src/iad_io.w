@@ -94,11 +94,8 @@ should do the trick.
     return 0;
 }
 
-@ So the port areas are normalized by the sphere area
-$$
-a = {A_{port} \over A_{sphere}}= {\pi (d_{port}/2)^2 \over 4\pi (d_{sphere}/2)^2} 
-= \left[{d_{port} \over 2 d_{sphere}}\right]^2
-$$
+@ So the port areas are normalized by the sphere area.  |Port_Fraction| finds the
+area of the spherical cap that the port removes from the sphere.
 @<Read coefficients for reflection sphere@>=
 {
     double d_sample_r, d_third_r, d_detector_r;
@@ -108,9 +105,9 @@ $$
     if (read_number(fp,&d_detector_r))    return 1;
     if (read_number(fp,&m->rw_r))         return 1;
 
-    m->as_r = sqr(d_sample_r   / (2 * m->d_sphere_r)) ;
-    m->at_r = sqr(d_third_r    / (2 * m->d_sphere_r));
-    m->ad_r = sqr(d_detector_r / (2 * m->d_sphere_r));
+    m->as_r = Port_Fraction(d_sample_r, m->d_sphere_r);
+    m->at_r = Port_Fraction(d_third_r, m->d_sphere_r);
+    m->ad_r = Port_Fraction(d_detector_r, m->d_sphere_r);
     m->aw_r = 1.0 - m->as_r - m->at_r - m->ad_r;
 }
 
@@ -123,9 +120,9 @@ $$
     if (read_number(fp,&d_detector_t)) return 1;
     if (read_number(fp,&m->rw_t))         return 1;
 
-    m->as_t = sqr(d_sample_t   / (2 * m->d_sphere_t)) ;
-    m->at_t = sqr(d_third_t    / (2 * m->d_sphere_t));
-    m->ad_t = sqr(d_detector_t / (2 * m->d_sphere_t));
+    m->as_t = Port_Fraction(d_sample_t, m->d_sphere_t);
+    m->at_t = Port_Fraction(d_third_t, m->d_sphere_t);
+    m->ad_t = Port_Fraction(d_detector_t, m->d_sphere_t);
     m->aw_t = 1.0 - m->as_t - m->at_t - m->ad_t;
 }
 
@@ -455,11 +452,11 @@ analyze_constant_columns(stdin, m, r, params);
             printf(" (ignored since no spheres used)\n");
         printf("#                      sphere diameter = %7.1f mm\n", m.d_sphere_r );
         printf("#                 sample port diameter = %7.1f mm\n",
-        2*m.d_sphere_r*sqrt(m.as_r) );
+        Port_Diameter(m.as_r, m.d_sphere_r) );
         printf("#               entrance port diameter = %7.1f mm\n",
-        2*m.d_sphere_r*sqrt(m.at_r) );
+        Port_Diameter(m.at_r, m.d_sphere_r) );
         printf("#               detector port diameter = %7.1f mm\n",
-        2*m.d_sphere_r*sqrt(m.ad_r) );
+        Port_Diameter(m.ad_r, m.d_sphere_r) );
         printf("#                 detector reflectance = %7.1f %%\n", m.rd_r*100 );
         printf("#                     wall reflectance = ");
         print_maybe('w', "%7.1f %%\n", m.rw_r*100);
@@ -480,11 +477,11 @@ analyze_constant_columns(stdin, m, r, params);
         printf("#                      sphere diameter = %7.1f mm\n",
         m.d_sphere_t );
         printf("#                 sample port diameter = %7.1f mm\n",
-        2*m.d_sphere_r*sqrt(m.as_t) );
+        Port_Diameter(m.as_t, m.d_sphere_t) );
         printf("#                  third port diameter = %7.1f mm\n",
-        2*m.d_sphere_r*sqrt(m.at_t) );
+        Port_Diameter(m.at_t, m.d_sphere_t) );
         printf("#               detector port diameter = %7.1f mm\n",
-        2*m.d_sphere_r*sqrt(m.ad_t) );
+        Port_Diameter(m.ad_t, m.d_sphere_t) );
         printf("#                 detector reflectance = %7.1f %%\n", m.rd_t*100 );
         if (m.at_t == 0)
             printf("#    wall reflectance and cal standard = ");

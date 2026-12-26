@@ -1,0 +1,35 @@
+IAD1       # Must be first four characters
+
+# Dual-beam measurements of a thin sample.  Use -X with this file.
+# These converge with -M 0, but lost light leaves no absorption at 800, 1000, and 1200.
+
+1.39       # Index of refraction of the sample
+1.52       # Index of refraction of the top and bottom slides
+0.2        # [mm] Thickness of sample
+1.2        # [mm] Thickness of slides
+3          # [mm] Diameter of illumination beam
+0.96       # Reflectance of the calibration standard
+
+1          # Number of spheres used at a time to make a measurement
+
+           # Sphere configuration for reflectance measurements
+150        # [mm] Sphere Diameter
+10         # [mm] Sample Port Diameter
+12.7       # [mm] Light Entrance Port Diameter
+1          # [mm] Detector Port Diameter
+0.96       # Reflectance of the sphere wall
+
+           # Sphere configuration for transmittance measurements
+150        # [mm] Sphere Diameter
+10         # [mm] Sample Port Diameter
+12.7       # [mm] Light Exit Port Diameter
+1          # [mm] Detector Port Diameter
+0.96       # Reflectance of the sphere wall
+
+#lambda    M_R        M_T
+L          r          t
+500        0.1299     0.0344
+700        0.179      0.1404
+800        0.4916     0.4169
+1000       0.4812     0.4167
+1200       0.4586     0.4271

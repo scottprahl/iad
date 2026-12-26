@@ -1,0 +1,34 @@
+IAD1       # Must be first four characters
+
+# Thick sample with very little transmission.  Rows at 800 and 830 used to fail.
+# M_T is negative at 1000.
+
+1.34       # Index of refraction of the sample
+1.45       # Index of refraction of the top and bottom slides
+11         # [mm] Thickness of sample
+1          # [mm] Thickness of slides
+8          # [mm] Diameter of illumination beam
+0.99       # Reflectance of the calibration standard
+
+1          # Number of spheres used at a time to make a measurement
+
+           # Sphere configuration for reflectance measurements
+203.2      # [mm] Sphere Diameter
+50.8       # [mm] Sample Port Diameter
+50.8       # [mm] Light Entrance Port Diameter
+3.18       # [mm] Detector Port Diameter
+0.96       # Reflectance of the sphere wall
+
+           # Sphere configuration for transmittance measurements
+203.2      # [mm] Sphere Diameter
+50.8       # [mm] Sample Port Diameter
+0          # [mm] Light Exit Port Diameter (closed)
+3.18       # [mm] Detector Port Diameter
+0.96       # Reflectance of the sphere wall
+
+#lambda    M_R        M_T        r_w        rstd_r
+L          r          t          w          R
+800        0.85681    0.030096   0.97       0.99
+806        0.86037    0.046702   0.97       0.99
+830        0.80537    0.026884   0.97       0.99
+1000       0.54826    -0.0011042 0.97       0.991

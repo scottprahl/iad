@@ -25,6 +25,10 @@ int Debug(unsigned long mask);
 
 double sqr(double x);
 
+double Port_Fraction(double d_port, double d_sphere);
+
+double Port_Diameter(double a_port, double d_sphere);
+
 void Print_Invert_Type(struct invert_type r);
 
 void Print_Measure_Type(struct measure_type m);

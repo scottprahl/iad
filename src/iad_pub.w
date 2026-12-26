@@ -500,16 +500,16 @@ standard in the port and the calibration it defines would be wrong.
     if (m.d_beam <= 0)
         return IAD_BEAM_NOT_VALID;
 
-    if (2 * m.d_sphere_r * sqrt(m.as_r) <= m.d_beam)
+    if (Port_Diameter(m.as_r, m.d_sphere_r) <= m.d_beam)
         return IAD_BEAM_TOO_BIG_FOR_SAMPLE_PORT;
 
-    if (2 * m.d_sphere_t * sqrt(m.as_t) <= m.d_beam)
+    if (Port_Diameter(m.as_t, m.d_sphere_t) <= m.d_beam)
         return IAD_BEAM_TOO_BIG_FOR_SAMPLE_PORT;
 
-    if (m.d_beam > 2 * m.d_sphere_r * sqrt(m.at_r) * (1 + 1e-9))
+    if (m.d_beam > Port_Diameter(m.at_r, m.d_sphere_r) * (1 + 1e-9))
         return IAD_BEAM_TOO_BIG_FOR_ENTRANCE_PORT;
 
-    if (m.at_t > 0 && m.d_beam > 2 * m.d_sphere_t * sqrt(m.at_t) * (1 + 1e-9))
+    if (m.at_t > 0 && m.d_beam > Port_Diameter(m.at_t, m.d_sphere_t) * (1 + 1e-9))
         return IAD_BEAM_TOO_BIG_FOR_EXIT_PORT;
 
     @<Check that both spheres see the same sample port@>@;
@@ -528,8 +528,8 @@ is relative so that it does not depend on the units or the size of the port.
 @<Check that both spheres see the same sample port@>=
 
     if (m.num_spheres == 2) {
-        double d_sample_r = 2 * m.d_sphere_r * sqrt(m.as_r);
-        double d_sample_t = 2 * m.d_sphere_t * sqrt(m.as_t);
+        double d_sample_r = Port_Diameter(m.as_r, m.d_sphere_r);
+        double d_sample_t = Port_Diameter(m.as_t, m.d_sphere_t);
         double widest = (d_sample_r > d_sample_t) ? d_sample_r : d_sample_t;
 
         if (fabs(d_sample_r - d_sample_t) > 1e-6 * widest)
@@ -897,7 +897,6 @@ void Initialize_Measure(struct measure_type *m)
     double default_sample_d   = 0.0 * 25.4;
     double default_detector_d = 0.1 * 25.4;
     double default_entrance_d = 0.5 * 25.4;
-    double sphere_area = M_PI * default_sphere_d * default_sphere_d;
 
     m->slab_index=1.0;
     m->slab_top_slide_index=1.0;
@@ -926,9 +925,9 @@ void Initialize_Measure(struct measure_type *m)
     m->m_u=0.0;
 
     m->d_sphere_r = default_sphere_d;
-    m->as_r = (M_PI * default_sample_d * default_sample_d / 4.0) / sphere_area;
-    m->ad_r = (M_PI * default_detector_d * default_detector_d / 4.0) / sphere_area;
-    m->at_r = (M_PI * default_entrance_d * default_entrance_d / 4.0) / sphere_area;
+    m->as_r = Port_Fraction(default_sample_d, default_sphere_d);
+    m->ad_r = Port_Fraction(default_detector_d, default_sphere_d);
+    m->at_r = Port_Fraction(default_entrance_d, default_sphere_d);
     m->aw_r = 1.0 - m->as_r - m->ad_r -m->at_r;
     m->rd_r = 0.0;
     m->rw_r = 1.0;
@@ -1044,13 +1043,13 @@ saves the repeated |Inverse_RT| calls that would surround the empty runs.
     r.default_g                = setup[17];
     num_photons                = (long) setup[18];
 
-    m.as_r = (d_sample_r   / m.d_sphere_r / 2.0) * (d_sample_r   / m.d_sphere_r / 2.0);
-    m.at_r = (d_entrance_r / m.d_sphere_r / 2.0) * (d_entrance_r / m.d_sphere_r / 2.0);
-    m.ad_r = (d_detector_r / m.d_sphere_r / 2.0) * (d_detector_r / m.d_sphere_r / 2.0);
+    m.as_r = Port_Fraction(d_sample_r, m.d_sphere_r);
+    m.at_r = Port_Fraction(d_entrance_r, m.d_sphere_r);
+    m.ad_r = Port_Fraction(d_detector_r, m.d_sphere_r);
     m.aw_r = 1.0 - m.as_r - m.at_r - m.ad_r;
-    m.as_t = (d_sample_t   / m.d_sphere_t / 2.0) * (d_sample_t   / m.d_sphere_t / 2.0);
-    m.at_t = (d_entrance_t / m.d_sphere_t / 2.0) * (d_entrance_t / m.d_sphere_t / 2.0);
-    m.ad_t = (d_detector_t / m.d_sphere_t / 2.0) * (d_detector_t / m.d_sphere_t / 2.0);
+    m.as_t = Port_Fraction(d_sample_t, m.d_sphere_t);
+    m.at_t = Port_Fraction(d_entrance_t, m.d_sphere_t);
+    m.ad_t = Port_Fraction(d_detector_t, m.d_sphere_t);
     m.aw_t = 1.0 - m.as_t - m.at_t - m.ad_t;
 
     m.slab_bottom_slide_index = m.slab_top_slide_index;

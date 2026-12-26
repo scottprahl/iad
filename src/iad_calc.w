@@ -8,6 +8,7 @@
 \def\cal{{\hbox{\sevenrm{}cal}}}
 \def\third{{\hbox{\sevenrm{}third}}}
 \def\first{{\hbox{\sevenrm{}first}}}
+\def\wall{{\hbox{\sevenrm{}wall}}}
 \def\lost{{\hbox{\sevenrm{}lost}}}
 \def\scat{{\hbox{\sevenrm{}scat}}}
 \def\unscat{{\hbox{\sevenrm{}unscat}}}
@@ -53,8 +54,11 @@ static double scaled_l2_component(double calculated, double measured)
     @<Definition for |Get_Calc_State|@>@;
 
     @<Definition for |RT_Flip|@>@;
+    @<Definition for |Leaves_Flat_Port|@>@;
     @<Definition for |Gain|@>@;
     @<Definition for |First_Bounce|@>@;
+    @<Definition for |Wall_To_Sample|@>@;
+    @<Definition for |Sample_To_Sample|@>@;
     @<Definition for |Gain_11|@>@;
     @<Definition for |Gain_22|@>@;
     @<Definition for |Two_Sphere_R|@>@;
@@ -125,12 +129,23 @@ Assume that a sphere is illuminated with diffuse light having a power
 $P$. This light will undergo multiple reflections in the sphere walls that
 will increase the power falling on the detector.
 The gain on the detector due to integrating sphere effects varies with
-the presence of a baffle between the sample and the detector.  If a baffle is
-present then
+the presence of a baffle between the sample and the detector.
+
+The sample and the detector are flat, so light leaving one of them cannot return
+directly to it.  Without a baffle this light is spread over the rest of the sphere,
+and adding up all the reflections for a port with area $a$ and reflectance $r$
+increases the light from it by
 $$
-G_{\rm no\ baffle}(\rdiffuse, r_t) = {1 \over 1 - a_w r_w - a_d r_d - a_s \rdiffuse - a_s r_t}
+s(a,r) = {1\over 1-a(1-r)}
 $$
-or with a baffle as
+The gain without a baffle is then
+$$
+G_{\rm no\ baffle}(\rdiffuse, r_t) = {(1-a_d) s(a_d,r_d) \over
+1 - a_w r_w - a_d r_d s(a_d,r_d) - a_s \rdiffuse s(a_s,\rdiffuse) - a_t r_t}
+$$
+The numerator is the light on the detector that did not just leave the detector.
+Before version 4, $s$ was assumed to be 1.  With a baffle neither the sample nor the
+detector can illuminate itself or the other, and the gain is
 $$
 G_{\rm baffle}(\rdiffuse, r_t) = {1 \over 1- a_w r_w' - r_w' (1-a_t) (a_d r_d + a_s \rdiffuse)}
 $$
@@ -151,7 +166,7 @@ double Gain(int sphere, struct measure_type m, double uru_sample, double uru_thi
 @ @<Definition for |Gain|@>=
     @<Prototype for |Gain|@>
 {
-double inv_gain;
+double inv_gain, s_d;
 
 if (sphere == REFLECTION_SPHERE) {
     if (m.baffle_r) {
@@ -159,7 +174,10 @@ if (sphere == REFLECTION_SPHERE) {
         inv_gain *= m.aw_r + (1 - m.at_r) * (m.ad_r * m.rd_r + m.as_r * uru_sample);
         inv_gain = 1.0 - inv_gain;
     } else {
-        inv_gain = 1.0 - m.aw_r * m.rw_r - m.ad_r * m.rd_r - m.as_r * uru_sample - m.at_r * uru_third;
+        s_d = Leaves_Flat_Port(m.ad_r, m.rd_r);
+        inv_gain = 1.0 - m.aw_r * m.rw_r - m.ad_r * m.rd_r * s_d - m.at_r * uru_third;
+        inv_gain -= m.as_r * uru_sample * Leaves_Flat_Port(m.as_r, uru_sample);
+        inv_gain /= (1 - m.ad_r) * s_d;
     }
 } else
     if (m.baffle_t) {
@@ -167,9 +185,20 @@ if (sphere == REFLECTION_SPHERE) {
         inv_gain *= m.aw_t + (1 - m.at_t) * (m.ad_t * m.rd_t + m.as_t * uru_sample);
         inv_gain = 1.0 - inv_gain;
     } else {
-        inv_gain = 1.0 - m.aw_t * m.rw_t - m.ad_t * m.rd_t - m.as_t * uru_sample - m.at_t * uru_third;
+        s_d = Leaves_Flat_Port(m.ad_t, m.rd_t);
+        inv_gain = 1.0 - m.aw_t * m.rw_t - m.ad_t * m.rd_t * s_d - m.at_t * uru_third;
+        inv_gain -= m.as_t * uru_sample * Leaves_Flat_Port(m.as_t, uru_sample);
+        inv_gain /= (1 - m.ad_t) * s_d;
     }
 return 1.0 / inv_gain;
+}
+
+@ This is $s(a,r)$ above.
+
+@<Definition for |Leaves_Flat_Port|@>=
+static double Leaves_Flat_Port(double area, double uru)
+{
+    return 1.0 / (1.0 - area * (1.0 - uru));
 }
 
 @ Light leaving the sample must bounce once before it can reach the detector or
@@ -178,16 +207,80 @@ the open third port instead, so the fraction that starts the multiple reflection
 $$
 r_\first = (1-a_t) r_w
 $$
-Without a baffle no bounce is needed and $r_\first=1$.  Every use of |Gain| for light
-that comes from the sample must be multiplied by this factor, whether the light is on
-its way to the detector or back to the sample.
+Without a baffle no bounce is needed, but none of the light lands on the sample
+that it came from, so
+$$
+r_\first = s(a_s, \rdiffuse)
+$$
+Every use of |Gain| for light that comes from the sample must be multiplied by this
+factor.
+
+Light that misses the sample and is reflected by the wall beside it is slightly
+different.  A baffle hides that part of the wall from the detector, so the factor
+$r_\wall$ is also $(1-a_t)r_w$.  Without a baffle the light reaches everything in the
+sphere, and $r_\wall=1$.
 
 @<Definition for |First_Bounce|@>=
-static double First_Bounce(int sphere, struct measure_type m)
+static double First_Bounce_From_Wall(int sphere, struct measure_type m)
 {
     if (sphere == REFLECTION_SPHERE)
         return m.baffle_r ? (1 - m.at_r) * m.rw_r : 1.0;
     return m.baffle_t ? (1 - m.at_t) * m.rw_t : 1.0;
+}
+
+static double First_Bounce(int sphere, struct measure_type m, double uru_sample)
+{
+    if (sphere == REFLECTION_SPHERE && !m.baffle_r)
+        return Leaves_Flat_Port(m.as_r, uru_sample);
+    if (sphere == TRANSMISSION_SPHERE && !m.baffle_t)
+        return Leaves_Flat_Port(m.as_t, uru_sample);
+    return First_Bounce_From_Wall(sphere, m);
+}
+
+@ With two spheres we also need the light that reaches the sample.  Let $H$ be the
+light on the sample for each unit reflected by the wall beside it.  With a baffle the
+sample and detector are equivalent and
+$$
+H = a_s r_\wall G(\rdiffuse)
+$$
+Without one, the factor for the detector in the gain is replaced by the one for the
+sample
+$$
+H = a_s (1-a_s) s(a_s,\rdiffuse) {G(\rdiffuse)\over (1-a_d) s(a_d,r_d)}
+$$
+The third port is open.
+
+@<Definition for |Wall_To_Sample|@>=
+static double Wall_To_Sample(int sphere, struct measure_type m, double uru_sample)
+{
+    int refl = (sphere == REFLECTION_SPHERE);
+    double a_s = refl ? m.as_r : m.as_t;
+    double a_d = refl ? m.ad_r : m.ad_t;
+    double r_d = refl ? m.rd_r : m.rd_t;
+    double G = Gain(sphere, m, uru_sample, 0);
+
+    if (refl ? m.baffle_r : m.baffle_t)
+        return a_s * First_Bounce_From_Wall(sphere, m) * G;
+
+    return a_s * (1 - a_s) * Leaves_Flat_Port(a_s, uru_sample)
+               * G / ((1 - a_d) * Leaves_Flat_Port(a_d, r_d));
+}
+
+@ Let $K$ be the light that comes back to the sample for each unit that leaves it.
+With a baffle $K=H$.  Without one, the light that would have gone straight back to
+the sample must be removed
+$$
+K = s(a_s,\rdiffuse) (H - a_s)
+$$
+
+@<Definition for |Sample_To_Sample|@>=
+static double Sample_To_Sample(int sphere, struct measure_type m, double uru_sample)
+{
+    double H = Wall_To_Sample(sphere, m, uru_sample);
+
+    if (sphere == REFLECTION_SPHERE)
+        return m.baffle_r ? H : Leaves_Flat_Port(m.as_r, uru_sample) * (H - m.as_r);
+    return m.baffle_t ? H : Leaves_Flat_Port(m.as_t, uru_sample) * (H - m.as_t);
 }
 
 @ The gain for light on the detector in the first sphere for diffuse light starting
@@ -197,12 +290,12 @@ G_{1\rightarrow1}(r_s,t_s) \equiv
 {P_{1\rightarrow1}(r_s,t_s)/A_d\over P/A}
 $$
 Light passes through the sample into the second sphere, bounces there, and comes back
-through the sample.  Each pass multiplies it by $a_s r_\first G t_s$ for the sphere that
+through the sample.  Each pass multiplies it by $K t_s$ for the sphere that
 it is leaving, so the full expression for the gain is
 $$
-G_{1\rightarrow1}(r_s,t_s) =
-{G(r_s) \over 1-a_s a_s' r_\first r_\first' G(r_s) G'(r_s)t_s^2  }
+G_{1\rightarrow1}(r_s,t_s) = {G(r_s) \over 1- K K' t_s^2  }
 $$
+With baffles in both spheres $K K' = a_s a_s' r_\first r_\first' G(r_s) G'(r_s)$.
 
 
 @<Prototype for |Gain_11|@>=
@@ -211,13 +304,12 @@ double Gain_11(struct measure_type m, double URU, double URU_t, double tdiffuse)
 @ @<Definition for |Gain_11|@>=
     @<Prototype for |Gain_11|@>
 {
-    double G, GP, G11;
+    double G, G11;
 
-    G        = Gain(REFLECTION_SPHERE, m, URU, 0);
-    GP       = Gain(TRANSMISSION_SPHERE, m, URU_t, 0);
+    G   = Gain(REFLECTION_SPHERE, m, URU, 0);
 
-    G11 = G / (1-m.as_r * First_Bounce(REFLECTION_SPHERE, m) * G * tdiffuse
-                * m.as_t * First_Bounce(TRANSMISSION_SPHERE, m) * GP * tdiffuse);
+    G11 = G / (1-Sample_To_Sample(REFLECTION_SPHERE, m, URU) * tdiffuse
+                * Sample_To_Sample(TRANSMISSION_SPHERE, m, URU_t) * tdiffuse);
 
     return G11;
 }
@@ -226,8 +318,7 @@ double Gain_11(struct measure_type m, double URU, double URU_t, double tdiffuse)
 on the detector in the second sphere $G_{2\rightarrow2}$ is found by switching
 all primed variables to unprimed.  Thus $G_{2\rightarrow1}(r_s,t_s)$ is
 $$
-G_{2\rightarrow2}(r_s,t_s) = {G'(r_s) \over 1-a_s a_s' r_\first r_\first'
-                              G(r_s) G'(r_s)t_s^2  }
+G_{2\rightarrow2}(r_s,t_s) = {G'(r_s) \over 1- K K' t_s^2  }
 $$
 
 @<Prototype for |Gain_22|@>=
@@ -236,13 +327,12 @@ double Gain_22(struct measure_type m, double URU, double URU_t, double tdiffuse)
 @ @<Definition for |Gain_22|@>=
     @<Prototype for |Gain_22|@>
 {
-    double G, GP, G22;
+    double GP, G22;
 
-    G        = Gain(REFLECTION_SPHERE, m, URU, 0);
-    GP       = Gain(TRANSMISSION_SPHERE, m, URU_t, 0);
+    GP  = Gain(TRANSMISSION_SPHERE, m, URU_t, 0);
 
-    G22 = GP / (1-m.as_r * First_Bounce(REFLECTION_SPHERE, m) * G * tdiffuse
-                * m.as_t * First_Bounce(TRANSMISSION_SPHERE, m) * GP * tdiffuse);
+    G22 = GP / (1-Sample_To_Sample(REFLECTION_SPHERE, m, URU) * tdiffuse
+                * Sample_To_Sample(TRANSMISSION_SPHERE, m, URU_t) * tdiffuse);
 
     return G22;
 }
@@ -254,17 +344,22 @@ The light
 on the detector in the reflection (first) sphere arises from three
 sources: the fraction of light that hits the sphere wall first, $f r_w P$,
 the light reflected by the sample, $(1-f)\rdirect P$, and the light transmitted
-through the sample into the second sphere, $(1-f) \tdirect P$.  All of it starts next
-to the sample, so with a baffle it must bounce before reaching the detector,
+through the sample into the second sphere, $(1-f) \tdirect P$.  The light that comes
+back through the sample from the second sphere is the last term in brackets,
 $$
 \eqalign{
 R(\rdirect,\rdiffuse,\tdirect,\tdiffuse)
-&= a_d r_\first P \cdot G_{1\rightarrow1}(\rdiffuse,\tdiffuse) \cr
-&\times \bigg[(1-f)\rdirect + f r_w +
-(1-f)a_s' r_\first'\tdirect\tdiffuse G'(\rdiffuse)\bigg] \cr
+&= a_d P\, r_\first G_{1\rightarrow1}(\rdiffuse,\tdiffuse)
+ \bigg[(1-f)\rdirect + K'\tdiffuse\big\{(1-f)\tdirect + \tdiffuse H f r_w\big\}\bigg] \cr
+&+ a_d P\, r_\wall G(\rdiffuse) f r_w\cr
 }
 $$
-With a baffle $r_\first=(1-a_t)r_w$, and without one $r_\first=1$.
+When the first sphere has a baffle $r_\first=r_\wall=(1-a_t)r_w$ and $K=H$, and this becomes
+$$
+R(\rdirect,\rdiffuse,\tdirect,\tdiffuse)
+= a_d r_\first P \cdot G_{1\rightarrow1}(\rdiffuse,\tdiffuse)
+\big[(1-f)\rdirect + f r_w + (1-f) K'\tdirect\tdiffuse \big]
+$$
 
 @<Prototype for |Two_Sphere_R|@>=
 double Two_Sphere_R(struct measure_type m,
@@ -286,14 +381,15 @@ them contains one of each.
 @ @<Definition for |Two_Sphere_R|@>=
     @<Prototype for |Two_Sphere_R|@>
 {
-    double x, GP, r_first, r_first_t;
-    GP = Gain(TRANSMISSION_SPHERE, m, URU_t, 0);
-    r_first = First_Bounce(REFLECTION_SPHERE, m);
-    r_first_t = First_Bounce(TRANSMISSION_SPHERE, m);
+    double x, wall;
+    wall = m.f_r * m.rw_r;
 
-    x = m.ad_r*r_first*Gain_11(m,URU,URU_t,UTU);
-    x *= (1-m.f_r)*UR1+m.rw_r*m.f_r+(1-m.f_r)*m.as_t*r_first_t*UT1*UTU*GP;
-    return x;
+    x  = (1-m.f_r) * UT1 + UTU * Wall_To_Sample(REFLECTION_SPHERE, m, URU) * wall;
+    x *= Sample_To_Sample(TRANSMISSION_SPHERE, m, URU_t) * UTU;
+    x += (1-m.f_r) * UR1;
+    x *= First_Bounce(REFLECTION_SPHERE, m, URU) * Gain_11(m,URU,URU_t,UTU);
+    x += First_Bounce_From_Wall(REFLECTION_SPHERE, m) * Gain(REFLECTION_SPHERE, m, URU, 0) * wall;
+    return m.ad_r * x;
 }
 
 @ The power on the detector in the transmission (second) sphere has the
@@ -303,7 +399,7 @@ $$
 T(\rdirect,\rdiffuse,\tdirect,\tdiffuse)
 &= a_d' r_\first' P\cdot G_{2\rightarrow2}(\rdiffuse,\tdiffuse) \cr
 &\times \bigg[(1-f)\tdirect
- + r_\first a_s \tdiffuse (f r_w+(1-f) \rdirect)G(\rdiffuse) \bigg] \cr
+ + \tdiffuse \big\{H f r_w+ K (1-f) \rdirect\big\} \bigg] \cr
 }
 $$
 
@@ -314,14 +410,13 @@ double Two_Sphere_T(struct measure_type m,
 @ @<Definition for |Two_Sphere_T|@>=
     @<Prototype for |Two_Sphere_T|@>
 {
-    double x, G, r_first, r_first_t;
-    G = Gain(REFLECTION_SPHERE, m, URU, 0);
-    r_first = First_Bounce(REFLECTION_SPHERE, m);
-    r_first_t = First_Bounce(TRANSMISSION_SPHERE, m);
+    double x;
 
-    x = m.ad_t*r_first_t*Gain_22(m,URU,URU_t,UTU);
-    x *= (1-m.f_r)*UT1+r_first*m.as_r*UTU*(m.f_r*m.rw_r+(1-m.f_r)*UR1)*G;
-    return x;
+    x  = Sample_To_Sample(REFLECTION_SPHERE, m, URU) * (1-m.f_r) * UR1;
+    x += Wall_To_Sample(REFLECTION_SPHERE, m, URU) * m.f_r * m.rw_r;
+    x  = (1-m.f_r) * UT1 + UTU * x;
+    x *= First_Bounce(TRANSMISSION_SPHERE, m, URU_t) * Gain_22(m,URU,URU_t,UTU);
+    return m.ad_t * x;
 }
 
 @*1 Grid Routines.
@@ -803,11 +898,11 @@ $$
 
 @ The single reflectance sphere.
 
-Foe a sphere without a baffle, reflected light from the sample can reach 
-the detector from the sample.  In the case, light does not need to hit the sphere
-wall first, so the required first bounce (for a baffled sphere) is
-not needed so $r_\first=1$.  We, of course,
-assume that the gain is calculated assuming that no baffle is present.
+For a sphere without a baffle, light from the sample can reach the detector
+directly.  The first bounce is not needed, and $r_\first=s(a_s,\rdiffuse)$ for whatever is
+in the sample port.  Light that hits the wall first reaches everything in the sphere,
+so $r_\first$ is replaced by $r_\wall=1$ for $f_\miss r_w$ in all three equations above.
+We, of course, assume that the gain is calculated assuming that no baffle is present.
 
 The incident power $P_i$ and the quantities in square brackets are identical for
 $P_s$, $P_\std$, and $P_0$ and cancel in the normalized reflection fraction
@@ -818,8 +913,7 @@ In addition, the entrance port is empty and therefore $r_t=0$ and can be omitted
 from the $r_\first$ calculation.  This leads to the following code for |M_R|
 
 @<Calc |M_R| for single beam sphere@>=
-    double P_std, P, P_0, G, G_0, G_std, r_first, P_ss, P_su;
-    r_first = First_Bounce(REFLECTION_SPHERE, MM);
+    double P_std, P, P_0, G, G_0, G_std, P_w, P_ss, P_su;
 
     UR1_calc = UR1 - Ru - MM.lost_r.direct;
     if (!SKIP_DISTANCE_CLAMP && UR1_calc < 0) UR1_calc = 0;
@@ -828,9 +922,11 @@ from the $r_\first$ calculation.  This leads to the following code for |M_R|
     G        = Gain(REFLECTION_SPHERE, MM, URU_calc, 0.0);
     G_std    = Gain(REFLECTION_SPHERE, MM, MM.rstd_r, 0.0);
 
-    P_std    = G_std * r_first * (MM.rstd_r * (1-MM.f_r) + MM.f_r * MM.rw_r);
-    P_0      = G_0   * r_first * (                         MM.f_r * MM.rw_r);
-    P_ss = r_first * (UR1_calc * (1-MM.f_r) + MM.f_r * MM.rw_r);
+    P_w      = First_Bounce_From_Wall(REFLECTION_SPHERE, MM) * MM.f_r * MM.rw_r;
+    P_std    = First_Bounce(REFLECTION_SPHERE, MM, MM.rstd_r) * MM.rstd_r * (1-MM.f_r);
+    P_std    = G_std * (P_std + P_w);
+    P_0      = G_0 * P_w;
+    P_ss = First_Bounce(REFLECTION_SPHERE, MM, URU_calc) * UR1_calc * (1-MM.f_r) + P_w;
     P_su = MM.rw_r * (1-MM.f_r) * MM.fraction_of_ru_in_mr * Ru;
     P = G * (P_ss + P_su);
 
@@ -888,7 +984,7 @@ $$
 
 @ The baffling case of transmission.
 
-If there is no baffle then we set $r_\first=1$ and calculate the gain assuming no baffle.
+If there is no baffle then we set $r_\first=s(a_s,\rdiffuse)$ and calculate the gain assuming no baffle.
 
 When a baffle is present, then scattered light from the sample cannot reach
 the detector without a bounce.  This weighted reflection is given by
@@ -954,7 +1050,7 @@ $$
 @<Calc |M_T| for single beam sphere@>=
 {
     double r_cal, r_third, P_su, P_ss, P_cal;
-    double r_first = 1;
+    double r_first = First_Bounce(TRANSMISSION_SPHERE, MM, URU_t_calc);
 
     if (MM.at_t == 0) {
         r_cal = MM.rw_t;

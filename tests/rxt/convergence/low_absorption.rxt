@@ -1,0 +1,35 @@
+IAD1       # Must be first four characters
+
+# Nearly transparent sample.  Rows at 363 and 665 reflect less than the surfaces do,
+# M_R is too small at 480, and 722 used to fail.
+
+1.468      # Index of refraction of the sample
+1          # Index of refraction of the top and bottom slides
+3.72       # [mm] Thickness of sample
+0          # [mm] Thickness of slides
+5          # [mm] Diameter of illumination beam
+0.98       # Reflectance of the calibration standard
+
+1          # Number of spheres used at a time to make a measurement
+
+           # Sphere configuration for reflectance measurements
+203.2      # [mm] Sphere Diameter
+44.5       # [mm] Sample Port Diameter
+6.35       # [mm] Light Entrance Port Diameter
+1          # [mm] Detector Port Diameter
+0.96       # Reflectance of the sphere wall
+
+           # Sphere configuration for transmittance measurements
+203.2      # [mm] Sphere Diameter
+44.5       # [mm] Sample Port Diameter
+0          # [mm] Light Exit Port Diameter (closed)
+1          # [mm] Detector Port Diameter
+0.96       # Reflectance of the sphere wall
+
+#lambda    M_R        M_T
+L          r          t
+361        0.0431373  0.654297
+363        0.0387355  0.618373
+480        0.0242333  0.00891453
+665        0.0513561  0.96708
+722        0.0550038  0.949868

@@ -1,0 +1,33 @@
+IAD1       # Must be first four characters
+
+# The beam is wider than the entrance port, so no row can be analyzed.
+# M_T is also negative at 943.
+
+1.468      # Index of refraction of the sample
+1          # Index of refraction of the top and bottom slides
+11.3       # [mm] Thickness of sample
+0          # [mm] Thickness of slides
+10         # [mm] Diameter of illumination beam
+0.99       # Reflectance of the calibration standard
+
+1          # Number of spheres used at a time to make a measurement
+
+           # Sphere configuration for reflectance measurements
+203.2      # [mm] Sphere Diameter
+50.8       # [mm] Sample Port Diameter
+6.35       # [mm] Light Entrance Port Diameter
+3.18       # [mm] Detector Port Diameter
+0.975      # Reflectance of the sphere wall
+
+           # Sphere configuration for transmittance measurements
+203.2      # [mm] Sphere Diameter
+50.8       # [mm] Sample Port Diameter
+0          # [mm] Light Exit Port Diameter (closed)
+3.18       # [mm] Detector Port Diameter
+0.975      # Reflectance of the sphere wall
+
+#lambda    M_R        M_T
+L          r          t
+800        0.85681    0.030096
+943        0.59456    -0.0015395
+1100       0.62647    0.0048911

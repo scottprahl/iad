@@ -4,11 +4,8 @@ on: [push, pull_request]
 
 jobs:
   build:
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-
-    runs-on: ${{ matrix.os }}
+    # only Linux: macOS is tested by hand and GitHub has few macOS machines
+    runs-on: ubuntu-latest
 
     steps:
     - name: Download, build, and install ctangle

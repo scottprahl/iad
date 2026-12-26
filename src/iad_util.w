@@ -27,6 +27,8 @@ unsigned long g_util_debugging = 0;
     @<Definition for |Set_Debugging|@>@;
     @<Definition for |Debug|@>@;
     @<Definition for |sqr|@>@;
+    @<Definition for |Port_Fraction|@>@;
+    @<Definition for |Port_Diameter|@>@;
     @<Definition for |Calculate_Mua_Musp|@>@;
     @<Definition for |Print_Invert_Type|@>@;
     @<Definition for |Print_Measure_Type|@>@;
@@ -45,6 +47,8 @@ unsigned long g_util_debugging = 0;
     @<Prototype for |Calculate_Mua_Musp|@>;
     @<Prototype for |Debug|@>;
     @<Prototype for |sqr|@>;
+    @<Prototype for |Port_Fraction|@>;
+    @<Prototype for |Port_Diameter|@>;
     @<Prototype for |Print_Invert_Type|@>;
     @<Prototype for |Print_Measure_Type|@>;
 
@@ -448,6 +452,49 @@ double bcalc2b(double bcalc)
     return x * x;
 }
 
+@ Port areas are stored as fractions of the area of their own sphere.  A port
+removes a spherical cap from the wall, so the area that matters is that of the
+curved cap and not that of the flat opening.  Light that crosses the
+flat opening is exactly the light that would have landed on the cap behind it,
+and uniform light lands on the cap in proportion to its curved area.
+If $x=(d_{port}/d_{sphere})^2$ then
+$$
+a = {A_{cap}\over A_{sphere}} = {1-\sqrt{1-x}\over 2} = {x\over 2(1+\sqrt{1-x})}
+$$
+The last form does not lose digits when the port is small.  In that case the area is
+nearly $x/4$, the value for a flat disk.
+
+A port as large as the sphere cannot exist.  It returns 0.5, which
+is rejected later because it is too big.
+
+@<Prototype for |Port_Fraction|@>=
+    double Port_Fraction(double d_port, double d_sphere)
+
+@
+@<Definition for |Port_Fraction|@>=
+    @<Prototype for |Port_Fraction|@>
+{
+    double x;
+
+    if (d_port == 0) return 0.0;
+    if (fabs(d_port) >= fabs(d_sphere)) return 0.5;
+
+    x = sqr(d_port / d_sphere);
+    return x / (2 * (1 + sqrt(1 - x)));
+}
+
+@ This is the inverse, $d_{port} = 2 d_{sphere} \sqrt{a(1-a)}$.
+
+@<Prototype for |Port_Diameter|@>=
+    double Port_Diameter(double a_port, double d_sphere)
+
+@
+@<Definition for |Port_Diameter|@>=
+    @<Prototype for |Port_Diameter|@>
+{
+    return 2 * d_sphere * sqrt(a_port * (1 - a_port));
+}
+
 
 @ Just figure out the damn scattering and absorption.  This is a nuisance because
 |b| may be infinite.
@@ -551,11 +598,11 @@ void Calculate_Mua_Musp(struct measure_type m, struct invert_type r,
     fprintf(stderr,"#                      sphere diameter = %7.1f mm\n",
     m.d_sphere_r );
     fprintf(stderr,"#                 sample port diameter = %7.1f mm\n",
-    2*m.d_sphere_r*sqrt(m.as_r) );
+    Port_Diameter(m.as_r, m.d_sphere_r) );
     fprintf(stderr,"#               entrance port diameter = %7.1f mm\n",
-    2*m.d_sphere_r*sqrt(m.at_r) );
+    Port_Diameter(m.at_r, m.d_sphere_r) );
     fprintf(stderr,"#               detector port diameter = %7.1f mm\n",
-    2*m.d_sphere_r*sqrt(m.ad_r) );
+    Port_Diameter(m.ad_r, m.d_sphere_r) );
     fprintf(stderr,"#                     wall reflectance = %7.1f %%\n", m.rw_r*100 );
     fprintf(stderr,"#                 standard reflectance = %7.1f %%\n", m.rstd_r*100 );
     fprintf(stderr,"#                 detector reflectance = %7.1f %%\n", m.rd_r*100 );
