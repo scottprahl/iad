@@ -153,8 +153,9 @@ where
 $$
 r_w' = r_w + (a_t/a_w) r_t
 $$
-For a black sphere the gain does not depend on the diffuse reflectivity of the sample
-and is unity.  $G(\rdiffuse) = 1$, which is easily verified by setting $r_w=0$.
+When nothing in the sphere reflects light the gain is one.  With a baffle, $r_w'=0$ is enough
+to make $G(\rdiffuse) = 1$ because light from the sample must be reflected by the wall
+before it can reach the detector.
 
 The value |uru_sample| is the total reflectance from the sample for diffuse incident light
 and |uru_third| is the total reflectance from the third port for diffuse incident light.
