@@ -777,7 +777,7 @@ void Initialize_Result(struct measure_type m, struct invert_type *r, int overwri
 @ Continue with other useful stuff.
 @<Fill |r| with reasonable values@>=
     r->found = FALSE;
-    r->tolerance = 0.0001;
+    r->tolerance = 1e-6;
     r->MC_tolerance = 0.01;
     r->search = FIND_AUTO;
     r->metric = L2_SCALED;

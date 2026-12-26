@@ -109,3 +109,24 @@ assert_fails() {
         fail "command unexpectedly succeeded: $*"
     fi
 }
+
+# usage: check_lost_light mu_a mu_sp options...
+# With lost light the known properties must be found within 2%.  Without it mu_a must be at
+# least 5% too large, because otherwise this would not test the lost light at all.
+check_lost_light() {
+    mu_a=$1
+    mu_sp=$2
+    shift 2
+    for mc in 0 19; do
+        "$IAD_EXECUTABLE" -V 1 -q 16 -R 1 -T 1 -H 3 -M "$mc" "$@" 2>/dev/null |
+            grep -v '^#' | awk 'NF > 5' | tail -1 > "$TEST_TMP/lost_$mc"
+        awk -v mc="$mc" -v mu_a="$mu_a" -v mu_sp="$mu_sp" '
+            function off(x, y) { return x > y ? x / y - 1 : 1 - x / y }
+            { rows++
+              if ($NF != "*") bad = 1
+              if (mc == 0 && $6 / mu_a < 1.05) bad = 1
+              if (mc > 0 && (off($6, mu_a) > 0.02 || off($7, mu_sp) > 0.02)) bad = 1 }
+            END { exit (bad || rows != 1) }' "$TEST_TMP/lost_$mc" ||
+            fail "-M $mc with mu_a=$mu_a mu_s'=$mu_sp gave: $(cat "$TEST_TMP/lost_$mc")"
+    done
+}

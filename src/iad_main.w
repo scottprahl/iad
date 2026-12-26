@@ -1245,10 +1245,8 @@ measurements.
     if (cl_default_g != UNINITIALIZED)
         r.default_g = cl_default_g;
 
-    if (cl_tolerance != UNINITIALIZED) {
+    if (cl_tolerance != UNINITIALIZED)
         r.tolerance = cl_tolerance;
-        r.MC_tolerance = cl_tolerance;
-    }
 
     if (cl_mus0 != UNINITIALIZED) {
         if (m.lambda != 0) {
@@ -2038,7 +2036,7 @@ fprintf(stdout, "  -c #             fraction of unscattered refl in MR\n");
 fprintf(stdout, "  -C #             fraction of unscattered trans in MT\n");
 fprintf(stdout, "  -d #             thickness of sample \n");
 fprintf(stdout, "  -D #             thickness of slide \n");
-fprintf(stdout, "  -e #             error tolerance (default 0.0001) \n");
+fprintf(stdout, "  -e #             largest squared relative error (default 0.000001) \n");
 fprintf(stdout, "  -E #             optical depth (=mua*D) for slides\n");
 fprintf(stdout, "  -f #             allow a fraction 0.0-1.0 of light to hit sphere wall first\n");
 fprintf(stdout, "  -F #             constrain scattering coefficient \n");
@@ -2092,7 +2090,7 @@ fprintf(stdout, "  iad -c 0.9 file.rxt       \
 Assume M_R includes 90%% of unscattered reflectance\n");
 fprintf(stdout, "  iad -C 0.8 file.rxt       \
 Assume M_T includes 80%% of unscattered transmittance\n");
-fprintf(stdout, "  iad -e 0.0001 file.rxt    Better convergence to R & T values\n");
+fprintf(stdout, "  iad -e 0.0001 file.rxt    Accept a miss of 1%% in R & T values\n");
 fprintf(stdout, "  iad -f 1.0 file.rxt       All light hits reflectance sphere wall first\n");
 fprintf(stdout, "  iad -l '500 600' file.rxt Only do wavelengths between 500 and 600\n");
 fprintf(stdout, "  iad -o out file.rxt       Calculated values in out\n");

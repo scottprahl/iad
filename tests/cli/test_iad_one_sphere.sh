@@ -1,10 +1,14 @@
 #!/bin/sh
 
+# Samples with known properties that lose light out the sides.  M_R and M_T come from the
+# sphere equations in iadpython with lost light from six million mc_lost photons, and not
+# from the search in iad.  See check_lost_light in lib.sh.
+
 . "$(dirname "$0")/lib.sh"
 
-announce "iad one-sphere MC smoke case"
-out="$TEST_TMP/one_sphere_mc.out"
-"$IAD_EXECUTABLE" -V 0 -r 0.2 -t 0.2 -u 0.0049787 -S 1 -M 1 -p 1000 \
-    -1 "100 13 13 2 0.95" -2 "100 13 0 2 0.95" > "$out" 2>&1
-"$PYTHON" "$CLI_DIR/compare_numeric.py" --extract-last "$out" > "$TEST_TMP/one_sphere_mc.numeric"
-assert_contains "$TEST_TMP/one_sphere_mc.numeric" "0.2"
+announce "iad one-sphere lost light"
+
+check_lost_light 0.1250 0.4750 -S 1 -r 0.14644 -t 0.34630 -g 0.8 -n 1.4 -d 2 -B 5 \
+    -1 "100 13 13 2 0.95" -2 "100 13 0 2 0.95"
+check_lost_light 0.0200 0.3960 -S 1 -r 0.27897 -t 0.38659 -g 0.8 -n 1.4 -d 4 -B 4 \
+    -1 "150 20 10 5 0.97" -2 "150 20 0 5 0.97"

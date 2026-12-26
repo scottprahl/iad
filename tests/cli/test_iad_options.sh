@@ -100,14 +100,14 @@ assert_contains "$stalled" "stopped early without matching the measurements"
 # entrance port -- and the measurements are already at the no-absorption edge
 # without any correction at all, so subtracting lost light puts them past it.
 unreachable="$TEST_TMP/iad_unreachable.out"
-"$IAD_EXECUTABLE" -r 0.752 -t 0.26 -n 1.365 -N 1.5875 -d 2 -D 1.075 -B 6.5 -S 1 \
+"$IAD_EXECUTABLE" -r 0.745 -t 0.26 -n 1.365 -N 1.5875 -d 2 -D 1.075 -B 6.5 -S 1 \
     -1 '203.2 44.45 6.5 1 0.97' -2 '203.2 44.45 0 1 0.97' > "$unreachable" 2>&1
-assert_matches "$unreachable" "0\.7520.*0\.2600.*L"
+assert_matches "$unreachable" "0\.7450.*0\.2600.*L"
 assert_contains "$unreachable" "lost light puts the data out of reach"
 
 # the shortfall is reported so it can be collected across many files
 unreachable_x8="$TEST_TMP/iad_unreachable_x8.out"
-"$IAD_EXECUTABLE" -r 0.752 -t 0.26 -n 1.365 -N 1.5875 -d 2 -D 1.075 -B 6.5 -S 1 \
+"$IAD_EXECUTABLE" -r 0.745 -t 0.26 -n 1.365 -N 1.5875 -d 2 -D 1.075 -B 6.5 -S 1 \
     -1 '203.2 44.45 6.5 1 0.97' -2 '203.2 44.45 0 1 0.97' -x 8 > "$unreachable_x8" 2>&1
 assert_contains "$unreachable_x8" "short by"
 
@@ -115,9 +115,9 @@ assert_contains "$unreachable_x8" "short by"
 # which is the whole point: 'L' says the data and the correction disagree, not
 # that the data is bad.
 no_mc="$TEST_TMP/iad_unreachable_nomc.out"
-"$IAD_EXECUTABLE" -M 0 -r 0.752 -t 0.26 -n 1.365 -N 1.5875 -d 2 -D 1.075 -B 6.5 -S 1 \
+"$IAD_EXECUTABLE" -M 0 -r 0.745 -t 0.26 -n 1.365 -N 1.5875 -d 2 -D 1.075 -B 6.5 -S 1 \
     -1 '203.2 44.45 6.5 1 0.97' -2 '203.2 44.45 0 1 0.97' > "$no_mc" 2>&1
-assert_matches "$no_mc" "0\.7520.*0\.2600.*\*"
+assert_matches "$no_mc" "0\.7450.*0\.2600.*\*"
 
 # A failed row keeps the last fit that worked rather than reporting zeros.
 # The lost-light loop gives up on its first pass here, so the optical

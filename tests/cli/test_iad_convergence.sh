@@ -34,3 +34,15 @@ diff "$TEST_TMP/expected_status" "$TEST_TMP/actual_status" ||
     fail "the status letter of a row changed (expected < > actual)"
 
 compare_numeric_file "$expected" "$actual" 2e-4
+
+# a miss of 0.4% is only a match when a larger error is allowed, and -e must not change
+# how well the lost light has to settle
+for limit in 0.000001 0.0001; do
+    "$IAD_EXECUTABLE" -e "$limit" -M 0 -l "800 800" -o "$TEST_TMP/limit.txt" \
+        "$ROOT_DIR/tests/rxt/convergence/medium_sample.rxt" > /dev/null 2>&1
+    letter=x
+    [ "$limit" = 0.0001 ] && letter="*"
+    [ "$(tail -1 "$TEST_TMP/limit.txt" | awk '{print $NF}')" = "$letter" ] ||
+        fail "-e $limit should give $letter"
+    assert_contains "$TEST_TMP/limit.txt" "MC tolerance for mu_a and mu_s' =   0.01000"
+done

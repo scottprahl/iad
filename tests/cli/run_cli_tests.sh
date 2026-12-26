@@ -12,6 +12,8 @@ case "${1:-full}" in
         "$(dirname "$0")/test_iad_no_sphere.sh"
         "$(dirname "$0")/test_iad_one_sphere_no_mc.sh"
         "$(dirname "$0")/test_iad_two_sphere_no_mc.sh"
+        "$(dirname "$0")/test_iad_one_sphere.sh"
+        "$(dirname "$0")/test_iad_two_sphere.sh"
         "$(dirname "$0")/test_iad_unscattered.sh"
         "$(dirname "$0")/test_iad_files.sh"
         "$(dirname "$0")/test_iad_convergence.sh"
@@ -23,8 +25,6 @@ case "${1:-full}" in
         ;;
     full)
         "$(dirname "$0")/run_cli_tests.sh" basic
-        "$(dirname "$0")/test_iad_one_sphere.sh"
-        "$(dirname "$0")/test_iad_two_sphere.sh"
         ;;
     long)
         # Monte Carlo work, too slow for the short suite

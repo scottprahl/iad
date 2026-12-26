@@ -38,6 +38,11 @@ These change the optical properties found from sphere measurements.
     (``-C 1``).  The standard is assumed to reflect the entire beam, with a warning
 *   reject a transmission sphere wall reflectance above 1 in a data file
 *   manual explains how to measure the wall reflectance with and without a baffle
+*   a fit must be within about 0.1% of the measurements to be marked ``*``.  It used to
+    be 1%, so some measurements that no sample can match were called successful.  Use
+    ``-e 0.0001`` for the old limit
+*   ``-e`` no longer changes how well lost light must settle
+*   test that known samples are recovered when light is lost out the sides
 *   fix ``M_R`` and ``M_T`` for spheres without a baffle (``-H 0``, ``1``, or ``2``).
     Light leaving the flat sample was allowed to fall back on the sample, and light
     that hits the wall first was treated as if it came from the sample

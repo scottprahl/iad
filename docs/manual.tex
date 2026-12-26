@@ -2569,12 +2569,11 @@ behavior.
                  \textit{The default thickness is 1\,mm; with the default slide index of 1 there are
                  still no slides.}
 
-    \item[-e \#] The error tolerance for success.\\[1mm]
-                 This value determines when the calculated values are close enough. When a single optical
-                 property is being determined, like for \texttt{iad -r 0.5 -g 0}, then this is just the
-                 difference between the calculated value for \texttt{MR} and the measured value.  For two
-                 parameters it is more complicated.  See \S \ref{error} for details.\\[1mm]
-                 \textit{The default value is 0.0001, \texttt{-e 0.0001}.}
+    \item[-e \#] The largest error for success.\\[1mm]
+                 A search succeeds when the squared relative differences between the calculated and
+                 measured values add up to less than this.  The default requires
+                 agreement within about 0.1\%.  See \S \ref{error} for details.\\[1mm]
+                 \textit{The default value is 0.000001, \texttt{-e 0.000001}.}
                  
     \item[-E \#] The optical absorption depth for the slides.\\[1mm]
                  In the infrared, especially for lime glass, the absorption of the glass slides can be
@@ -2768,7 +2767,7 @@ constraint option before using it in an inversion.
 
 \begin{center}
 \begin{tabular}{lp{7cm}}
-\texttt{ -e \#               }& error tolerance (default 0.0001)           \\
+\texttt{ -e \#               }& largest squared relative error (default 0.000001)           \\
 \texttt{ -q \#               }& number of quadrature points (default=8)    \\
 \texttt{ -M \#               }& maximum number of Monte Carlo lost-light iterations \\
 \texttt{ -s \#               }& expert override for the inverse search type \\
@@ -2781,45 +2780,23 @@ constraint option before using it in an inversion.
 
 \subsubsection{The Error Tolerance }
 \label{error}
-The \texttt{-e \#} option allows you to specify the tolerance for the relative error allowed
-before the program quits.  The default value is 0.0001. It is unlikely that you will need to
-use this option since the default value seems to work pretty well in general.
-The relative error used by the program is%
-\footnote{The value of $10^{-6}$ is present to prevent division by zero.} 
+The \texttt{-e \#} option sets the largest error for which a calculation is called a success.
+The error is the sum of the squared relative differences
 $$
-\mathit{error} = \left| {M_R^\mathit{measured}-M_R^\mathit{calculated} \over M_R^\mathit{measured} + 10^{-6}} \right|
-               + \left| {M_T^\mathit{measured}-M_T^\mathit{calculated} \over M_T^\mathit{measured} + 10^{-6}} \right|
+\mathit{error} = \left({M_R^\mathit{measured}-M_R^\mathit{calculated} \over M_R^\mathit{measured}}\right)^2
+               + \left({M_T^\mathit{measured}-M_T^\mathit{calculated} \over M_T^\mathit{measured}}\right)^2
 $$
+Any denominator less than 0.01 is replaced by 0.01.  When only one property is found, just the
+$M_T$ term is used, or the $M_R$ term if $M_T$ was not measured.
 
-As an example, the optical properties for $M_R=0.3$ and $M_T=0.1$ for a 1\,mm thick sample
-are found using the command
-\begin{verbatim}
-                prompt> iad -r 0.3 -t 0.1
-\end{verbatim}
-which produces
-\begin{verbatim}
-        0.3000  0.3000  0.1000  0.1000  0.6730  3.0109  0.0000   0
-\end{verbatim}
-The first two numbers
-are values for $M_R$; the first one is measured and exactly matches the
-second one that is calculated using the given optical properties.  The third
-and fourth numbers are values for $M_T$ and again they match exactly.  The next
-three are the calculated optical properties 
-$\mu_a=0.67$/mm, $\mu_s'=3.01$/mm, and $g=0.9$
+The default value is $10^{-6}$.  Since the differences are squared, this means that the calculated values
+must be within about 0.1\% of the measured values.  Before version 4, the default was $10^{-4}$, which allowed
+a miss of about 1\%.  Some measurements that cannot be matched exactly were then called successful, usually
+with $\mu_a=0$.  The old behavior is available with \texttt{-e 0.0001}.
 
-If the
-error tolerance is changed to 0.01 then
-\begin{verbatim}
-                prompt> iad -r 0.3 -t 0.1 -e 0.01
-\end{verbatim}
-produces slightly different optical properties
-\begin{verbatim}
-        0.3000  0.3002  0.1000  0.0991  0.6750  3.0229  0.0000   0
-\end{verbatim}
-where the calculated and measured values for $M_R$ nearly match, but the
-: the measured value of
-0.3000 and the calculated value (using the listed optical properties) of
-0.3002.  
+This option also controls when each search stops, so a large value gives less accurate
+optical properties.  It does not affect lost light: Monte Carlo iterations stop when $\mu_a$ and
+$\mu_s'$ change by less than 0.01/mm.
 
 \subsubsection{The Number of Monte Carlo Iterations}
 
@@ -2832,8 +2809,8 @@ are still changing appreciably, so that the direct-loss estimate settles before
 the loop stops.  Now the number of Monte Carlo iterations is \textit{not} the same as
 the number of photons used in the Monte Carlo calculation of lost light.
 Instead, the \texttt{-M \#} option controls the maximum number of times that the
-lost light calculation is done.  If you specify \texttt{-e}, then the same
-numeric tolerance is used for these successive-coefficient checks.  When
+lost light calculation is done.  The coefficients have stabilized when neither
+changes by more than 0.01/mm, whatever the value of \texttt{-e}.  When
 \texttt{-S 0} is used, the lost-light model is not active and \texttt{-M}
 has no practical effect.  The command-line parser accepts values from
 \texttt{0} through \texttt{50}.
