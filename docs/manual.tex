@@ -1413,9 +1413,8 @@ optical contact is reached on both sides.  The second drawback is that it is
 a pain in the neck to make the calibration experiments.  The command-line
 programs treat the two-sphere case as a substitution-mode model only; the
 \texttt{-X} dual-beam option cannot be combined with \texttt{-S 2}.  The
-double-sphere equations in this manual correspond to the validated baffled
-configuration, while the code can still swap in the appropriate gain expressions
-for other \texttt{-H} baffle settings.
+double-sphere equations work for every \texttt{-H} baffle setting because each
+sphere uses the gain for its own baffle.
 
 \subsection{What about dual-beam spectrometers?}
 
@@ -1667,8 +1666,23 @@ M_R = r_{\mathit{std}}\cdot{\frac{R_2(\rdirect, \rdiffuse, \tdirect, \tdiffuse)-
 \end{equation}
 and transmittance by
 \begin{equation}
+\label{eqmt2}
 M_T = {\frac{T_2(\rdirect, \rdiffuse, \tdirect, \tdiffuse)-T_2(0,0, 0,0) }{T_2(0, 0, 1, 1)-T_2(0,0, 0,0)}}.
 \end{equation}
+Here $R_2$ and $T_2$ are the powers on the detectors in the reflection and
+transmission spheres for a sample with the reflectances and transmittances in
+parentheses.  When both spheres have baffles and no light hits the wall first,
+\begin{eqnarray}
+R_2(\rdirect, \rdiffuse, \tdirect, \tdiffuse) &=& {a_d r_\mathit{first} G P\over 1-K K' \tdiffuse^2}
+\left[\rdirect + K' \tdiffuse \tdirect\right] \nonumber\\
+T_2(\rdirect, \rdiffuse, \tdirect, \tdiffuse) &=& {a_d' r_\mathit{first}' G' P\over 1-K K' \tdiffuse^2}
+\left[\tdirect + K \tdiffuse \rdirect\right] \nonumber
+\end{eqnarray}
+where primes mark the transmission sphere, $G$ is the gain of one sphere when the
+sample reflects $\rdiffuse$, $r_\mathit{first}=(1-a_e)r_w$ is the fraction of light
+from the sample that is reflected by the wall first, and
+$K = a_s r_\mathit{first} G$ is the fraction that returns to the sample.
+Equation~\ref{eqmt2} treats light passing through the empty port as diffuse.
 These are the same substitution-mode double-sphere formulas validated in the
 double-sphere derivation notebook and implemented in both the CWEB and Python
 programs.  In the code, the directly measured $\rdirect$, $\tdirect$,

@@ -147,13 +147,13 @@ The numerator is the light on the detector that did not just leave the detector.
 Before version 4, $s$ was assumed to be 1.  With a baffle neither the sample nor the
 detector can illuminate itself or the other, and the gain is
 $$
-G_{\rm baffle}(\rdiffuse, r_t) = {1 \over 1- a_w r_w' - r_w' (1-a_t) (a_d r_d + a_s \rdiffuse)}
+G_{\rm baffle}(\rdiffuse, r_t) = {1 \over 1- a_w \hat r_w - \hat r_w (1-a_t) (a_d r_d + a_s \rdiffuse)}
 $$
 where
 $$
-r_w' = r_w + (a_t/a_w) r_t
+\hat r_w = r_w + (a_t/a_w) r_t
 $$
-When nothing in the sphere reflects light the gain is one.  With a baffle, $r_w'=0$ is enough
+When nothing in the sphere reflects light the gain is one.  With a baffle, $\hat r_w=0$ is enough
 to make $G(\rdiffuse) = 1$ because light from the sample must be reflected by the wall
 before it can reach the detector.
 
@@ -284,7 +284,11 @@ static double Sample_To_Sample(int sphere, struct measure_type m, double uru_sam
     return m.baffle_t ? H : Leaves_Flat_Port(m.as_t, uru_sample) * (H - m.as_t);
 }
 
-@ The gain for light on the detector in the first sphere for diffuse light starting
+@ With two spheres, the first is the reflection sphere and the second is the
+transmission sphere.  Primes mark quantities that belong to the second sphere, and
+nothing is in the third port of either one.
+
+The gain for light on the detector in the first sphere for diffuse light starting
 in that same sphere is defined as
 $$
 G_{1\rightarrow1}(r_s,t_s) \equiv
@@ -317,7 +321,7 @@ double Gain_11(struct measure_type m, double URU, double URU_t, double tdiffuse)
 
 @ Similarly, when the light starts in the second sphere, the gain for light
 on the detector in the second sphere $G_{2\rightarrow2}$ is found by switching
-all primed variables to unprimed.  Thus $G_{2\rightarrow1}(r_s,t_s)$ is
+all primed variables to unprimed.  Thus $G_{2\rightarrow2}(r_s,t_s)$ is
 $$
 G_{2\rightarrow2}(r_s,t_s) = {G'(r_s) \over 1- K K' t_s^2  }
 $$
@@ -374,6 +378,11 @@ With two spheres the ports must match, so the two differ only when the faces
 do --- a slide on one side and not the other --- and for a symmetric sample
 they are the same number and nothing below changes.
 
+At present only the lost light is different for the two faces.  Both numbers
+start from the reflectance of the top face, because that is all the
+adding-doubling calculation returns.  With a slide on just one side the bottom
+face differs slightly, and this typically changes $M_R$ and $M_T$ by 0.002 or less.
+
 Every gain is therefore given the reflectance belonging to its own sphere.
 |Gain| for the reflection sphere takes |URU|, |Gain| for the transmission
 sphere takes |URU_t|, and |Gain_11| and |Gain_22| take both because each of
@@ -394,7 +403,7 @@ them contains one of each.
 }
 
 @ The power on the detector in the transmission (second) sphere has the
-same three sources
+same three sources.  Here $r_\first'$ depends on |URU_t| when there is no baffle.
 $$
 \eqalign{
 T(\rdirect,\rdiffuse,\tdirect,\tdiffuse)
@@ -765,8 +774,9 @@ Negative values are set to zero.
 @ The transmission sphere bounces light off the sample too, and its gain needs
 the diffuse reflectance that survives its own sample port rather than the
 reflection sphere port.  The two agree whenever the ports do, so this changes
-nothing for two spheres or for the many one-sphere files that describe the
-same port twice.
+nothing for the many one-sphere files that describe the same port twice.  With
+two spheres the ports always agree, but the lost light still differs when there
+is a slide on only one side of the sample.
 
 @<Determine calculated light to be used@>=
     URU_t_calc = URU - MM.lost_t.diffuse;
@@ -1136,7 +1146,7 @@ double integrating sphere formulas are slightly more complicated.
 The normalized sphere measurements for two spheres are
 
 $$
-M_R = {R(\rdirect,\rdiffuse,\tdirect,\tdiffuse) - R(0,0,0,0)
+M_R = r_\std {R(\rdirect,\rdiffuse,\tdirect,\tdiffuse) - R(0,0,0,0)
 \over R(r_\std,r_\std,0,0) - R(0,0,0,0)}
 $$
 and
@@ -1145,8 +1155,12 @@ M_T = {T(\rdirect,\rdiffuse,\tdirect,\tdiffuse) - T(0,0,0,0)
                    \over T(0,0,1,1) - T(0,0,0,0)}
 $$
 
-Note that |R_0| and |T_0| will be zero unless one has explicitly
-set the fraction |m.f_r| or |m.f_t| to be non-zero.
+|T_0| is always zero because no light passes through a sample with |UT1=UTU=0|, and
+|R_0| is zero unless one has explicitly set the fraction |m.f_r| to be non-zero.
+
+All the light that leaves the sample is treated as diffuse here, even when the port is
+empty and the beam goes straight through.  This is the same as the single sphere
+calculation only when the second sphere has a baffle and its third port is closed.
 
 @<Calc |M_R| and |M_T| for two spheres@>=
 {
