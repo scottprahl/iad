@@ -18,7 +18,7 @@ CFLAGS = -fno-common -Wall $(ASSERT) -pedantic -g -fPIC -fsigned-char
 
 IAD_OBJ = iad_util.o  iad_calc.o iad_find.o iad_pub.o  iad_io.o   mc_lost.o iad_agrid.o
 
-AD_OBJ  = nr_zbrak.o  ad_bound.o ad_doubl.o ad_frsnl.o ad_globl.o ad_matrx.o \
+AD_OBJ  = ad_bound.o ad_doubl.o ad_frsnl.o ad_globl.o ad_matrx.o \
           ad_phase.o  ad_prime.o ad_radau.o ad_start.o ad_cone.o  ad_layers.o
 
 NR_OBJ  = nr_amoeb.o  nr_amotr.o nr_brent.o nr_gaulg.o  nr_mnbrk.o     nr_rtsaf.o \

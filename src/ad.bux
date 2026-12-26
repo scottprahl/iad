@@ -32,7 +32,6 @@
 @$IMAX "<nr\_util.h>" \zip@>
 @$IMIN "<nr\_util.h>" \zip@>
 @$SIGN "<nr\_util.h>" \zip@>
-@$zbrak "<nr\_zbrak.h>" \zip@>
 @$rtsafe "<nr\_rtsaf.h>" \zip@>
 @$my_getopt "mygetopt.h" \zip@>
 @$Version "version.h" \zip@>

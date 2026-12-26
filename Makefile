@@ -26,7 +26,7 @@ CFLAGS = -dynamic -fno-common -Wall -ansi  #First two flags needed on macOS to b
 
 export IAD_OBJ = src/iad_util.o  src/iad_calc.o src/iad_find.o src/iad_pub.o  src/iad_io.o
 
-export AD_OBJ  = src/nr_zbrak.o  src/ad_bound.o src/ad_doubl.o src/ad_frsnl.o src/ad_globl.o \
+export AD_OBJ  = src/ad_bound.o src/ad_doubl.o src/ad_frsnl.o src/ad_globl.o \
                  src/ad_matrx.o  src/ad_phase.o src/ad_prime.o src/ad_radau.o src/ad_start.o \
                  src/ad_cone.o   src/ad_layers.o
 
@@ -103,7 +103,7 @@ export WSRC =  src/ad.w     src/ad_frsnl.w       src/ad_prime.w        src/iad_i
         src/mc_lost.w
 
 export NRSRC = src/nr_amoeb.c src/nr_amotr.h     src/nr_gaulg.c        src/nr_mnbrk.h  \
-        src/nr_util.c       src/nr_util.h        src/nr_zbrak.c        src/nr_zbrak.h  \
+        src/nr_util.c       src/nr_util.h        \
         src/nr_amoeb.h      src/nr_brent.c       src/nr_gaulg.h        src/nr_rtsaf.c  \
         src/nr_amotr.c      src/nr_brent.h       src/nr_mnbrk.c        src/nr_rtsaf.h  \
         src/nr_hj.c         src/nr_hj.h          src/nr_zbrent.h       src/nr_zbrent.c \

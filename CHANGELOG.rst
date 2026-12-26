@@ -87,6 +87,8 @@ Fixes
 *   remove the unused ``MC_Lost_With_Stderr``
 *   show ``AD`` rather than ``IAD`` above the iterations for ``-x 8``
 *   reallocate redistribution-function cache when quadrature-point count changes
+*   fix ``-q`` with many quadrature points.  Radau quadrature could not find all
+    its roots above 60 points and exited; every size up to 128 now works
 *   fix ``mc_lost`` build
 *   fix an assertion that aborted debug builds whenever the slides absorbed;
     a photon crossing an absorbing slide weighs less than one before it has

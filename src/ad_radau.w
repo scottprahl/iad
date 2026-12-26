@@ -4,27 +4,24 @@ This global variable is needed because the degree of the
 Legendre Polynomial must be known.  The routine |Radau| stores
 the correct value in this.
 
-@d NSLICES    512
 @d EPS        1e-16
 
 @(ad_radau.c@>=
 @h
 #include "ad_globl.h"
 #include "ad_radau.h"
+#include "nr_gaulg.h"
 #include "nr_rtsaf.h"
 #include "nr_util.h"
-#include "nr_zbrak.h"
 
 static int local_n_size;
 
 @<Prototype for |Pn_and_Pnm1|@>;
 @<Prototype for |Pnd|@>;
-@<Prototype for |phi|@>;
 @<Prototype for |phi_and_phiprime|@>;
 
 @<Definition for |Pn_and_Pnm1|@>@;
 @<Definition for |Pnd|@>@;
-@<Definition for |phi|@>@;
 @<Definition for |phi_and_phiprime|@>@;
 @<Definition for |Radau|@>@;
 
@@ -144,9 +141,9 @@ non-tabulated values.
 
 @<Values for arbitrary |n|@>=
 {
-    int i, nb, ndiv;
+    int i;
     double z;
-    double *xb1, *xb2;
+    double *gx, *gw;
 
     @<Allocate memory for Radau@>@;
     @<Bracket roots@>@;
@@ -156,26 +153,21 @@ non-tabulated values.
     }
 
 @ @<Allocate memory for Radau@>=
-    xb1 = dvector(1,NSLICES);
-    xb2=dvector(1,NSLICES);
+    gx = dvector(1,n);
+    gw = dvector(1,n);
 
-@ Bracket |n-1| roots, double |ndiv| if not enough roots are found.
+@ The |n| Gaussian quadrature points are the roots of $P_n(x)$.  At each of them
+$\phi_{n-1}(x)$ is just $P_{n-1}(x)/(1+x)$.  Since the roots of $P_{n-1}(x)$ and
+$P_n(x)$ interlace, the sign of $\phi_{n-1}(x)$ alternates from one Gaussian point to
+the next and each of the |n-1| intervals between them holds exactly one root.
+
+Searching for sign changes on an evenly spaced grid is not good enough.  The
+roots crowd together near $x=\pm1$ and two of them will share an interval once |n| is
+large.  A grid with 512 intervals misses roots when |n>60|.
+
 @<Bracket roots@>=
     local_n_size = n;
-
-    if (2*n>NSLICES)
-        ndiv = NSLICES;
-    else
-        ndiv = 2*n;
-
-    do{
-        nb = n - 1;
-        zbrak(phi, -1.0, 1.0, ndiv, xb1, xb2, &nb);
-        ndiv *= 2;
-    }
-    while (nb < n - 1 && ndiv <= NSLICES);
-
-    if (nb < n-1) AD_error("Cannot find enough roots for Radau quadrature");
+    gauleg(-1.0, 1.0, gx, gw, n);
 
 @ Find the roots with an accuracy |EPS| and store them in the array |x|.
 Put them in backwards so that |x[n]=-1| is in the correct spot.
@@ -183,15 +175,15 @@ Put them in backwards so that |x[n]=-1| is in the correct spot.
 @<Find roots and weights@>=
     for (i = 1; i < n; i++) {
         double tmp;
-        z = rtsafe(phi_and_phiprime, xb1[i], xb2[i], EPS);
+        z = rtsafe(phi_and_phiprime, gx[i], gx[i+1], EPS);
         x[n-i] = z;
         tmp = Pnd(n-1,z);
         w[n-i] = 1 / ((1 - z) * tmp * tmp);
     }
 
 @   @<Free memory for Radau@>=
-    free_dvector(xb1,1,NSLICES);
-    free_dvector(xb2,1,NSLICES);
+    free_dvector(gx,1,n);
+    free_dvector(gw,1,n);
 
 @ |Pn_and_Pnm1| returns $P_n(x)$ and $P_{n-1}(x)$
 
@@ -402,25 +394,6 @@ to calculate the Legendre polynomial $P_n(x)$.
 This recurrence relation is given
 in H. H. Michels, ``Abscissas and weight coefficients for
 Lobatto quadrature,'' {\it Math Comp\/}, {\bf 17}, 237-244 (1963).
-
-@<Prototype for |phi|@>=
-static double phi(double x)
-
-@ @<Definition for |phi|@>=
-    @<Prototype for |phi|@>
-{
-double Pn, Pnm1;
-
-    if (x<=-1.0) {
-        if (local_n_size%2 != 1)
-            return(-local_n_size);
-        else
-            return(local_n_size);
-    }
-
-    Pn_and_Pnm1(local_n_size, x, &Pnm1, &Pn);
-    return((Pn+Pnm1)/(1+x));
-}
 
 @*1 Radau Tables.
 

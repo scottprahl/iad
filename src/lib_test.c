@@ -17,6 +17,7 @@
 #include <math.h>
 
 #include "ad_globl.h"
+#include "ad_radau.h"
 #include "iad_type.h"
 #include "iad_pub.h"
 #include "mc_lost.h"
@@ -379,10 +380,50 @@ static void library_ignores_runs_without_a_sphere(void)
     printf("  0 vs 5 MC runs      : mu_a %.6f/%.6f  mu_s' %.6f/%.6f\n", none[0], five[0], none[1], five[1]);
 }
 
+/* Radau quadrature with n points is exact for polynomials up to degree 2n-2.
+   Every size that MAX_QUAD_PTS allows must work, because the command line
+   accepts them all.  The search for the roots used to miss some of them, and
+   exit, when there were more than 60 points. */
+
+static void radau_works_for_every_size(void)
+{
+    double x[MAX_QUAD_PTS + 1], w[MAX_QUAD_PTS + 1];
+    double worst = 0;
+    int i, k, n;
+
+    for (n = 2; n <= MAX_QUAD_PTS; n++) {
+        int ordered = TRUE;
+        double size_worst = 0;
+
+        Radau(0.0, 1.0, x, w, n);
+
+        for (i = 1; i <= n; i++)
+            if (x[i] <= ((i > 1) ? x[i - 1] : 0.0) || w[i] <= 0.0)
+                ordered = FALSE;
+        if (!ordered || x[n] != 1.0)
+            complain("Radau: points are not increasing from 0 to 1 with positive weights");
+
+        for (k = 0; k <= 2 * n - 2; k++) {
+            double sum = 0;
+            for (i = 1; i <= n; i++)
+                sum += w[i] * pow(x[i], k);
+            size_worst = fmax(size_worst, fabs(sum - 1.0 / (k + 1)));
+        }
+        if (!(size_worst < 1e-12)) {
+            printf("  Radau with %d points is off by %g\n", n, size_worst);
+            complain("Radau: a polynomial was not integrated exactly");
+        }
+        worst = fmax(worst, size_worst);
+    }
+
+    printf("  Radau 2 to %d points: worst error %.1e\n", MAX_QUAD_PTS, worst);
+}
+
 int main(void)
 {
-    printf("== library entry points and lost-light ports\n");
+    printf("== library entry points, quadrature, and lost-light ports\n");
 
+    radau_works_for_every_size();
     no_sphere_means_no_monte_carlo();
     one_sphere_still_runs();
     each_side_uses_its_own_port();
