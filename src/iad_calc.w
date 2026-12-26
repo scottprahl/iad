@@ -57,8 +57,9 @@ static double scaled_l2_component(double calculated, double measured)
     @<Definition for |Leaves_Flat_Port|@>@;
     @<Definition for |Gain|@>@;
     @<Definition for |First_Bounce|@>@;
-    @<Definition for |Wall_To_Sample|@>@;
+    @<Definition for |Spread_To_Sample|@>@;
     @<Definition for |Sample_To_Sample|@>@;
+    @<Definition for |Third_Port|@>@;
     @<Definition for |Gain_11|@>@;
     @<Definition for |Gain_22|@>@;
     @<Definition for |Two_Sphere_R|@>@;
@@ -203,11 +204,12 @@ static double Leaves_Flat_Port(double area, double uru)
 }
 
 @ Light leaving the sample must bounce once before it can reach the detector or
-return to the sample when there is a baffle between them.  Some of it leaves through
-the open third port instead, so the fraction that starts the multiple reflections is
+return to the sample when there is a baffle between them.  Some of it reaches the
+third port instead of the wall, so the fraction that starts the multiple reflections is
 $$
-r_\first = (1-a_t) r_w
+r_\first = (1-a_t) r_w + a_t r_t
 $$
+where $r_t=0$ when the third port is open.
 Without a baffle no bounce is needed, but none of the light lands on the sample
 that it came from, so
 $$
@@ -217,7 +219,8 @@ Every use of |Gain| for light that comes from the sample must be multiplied by t
 factor.
 
 Light that misses the sample and is reflected by the wall beside it is slightly
-different.  A baffle hides that part of the wall from the detector, so the factor
+different.  This happens only in the reflection sphere, where the third port is always
+open.  A baffle hides that part of the wall from the detector, so the factor
 $r_\wall$ is also $(1-a_t)r_w$.  Without a baffle the light reaches everything in the
 sphere, and $r_\wall=1$.
 
@@ -229,64 +232,105 @@ static double First_Bounce_From_Wall(int sphere, struct measure_type m)
     return m.baffle_t ? (1 - m.at_t) * m.rw_t : 1.0;
 }
 
-static double First_Bounce(int sphere, struct measure_type m, double uru_sample)
+static double First_Bounce(int sphere, struct measure_type m, double uru_sample,
+                           double uru_third)
 {
-    if (sphere == REFLECTION_SPHERE && !m.baffle_r)
+    if (sphere == REFLECTION_SPHERE) {
+        if (m.baffle_r) return (1 - m.at_r) * m.rw_r + m.at_r * uru_third;
         return Leaves_Flat_Port(m.as_r, uru_sample);
-    if (sphere == TRANSMISSION_SPHERE && !m.baffle_t)
-        return Leaves_Flat_Port(m.as_t, uru_sample);
-    return First_Bounce_From_Wall(sphere, m);
+    }
+    if (m.baffle_t) return (1 - m.at_t) * m.rw_t + m.at_t * uru_third;
+    return Leaves_Flat_Port(m.as_t, uru_sample);
 }
 
-@ With two spheres we also need the light that reaches the sample.  Let $H$ be the
-light on the sample for each unit reflected by the wall beside it.  With a baffle the
+@ With two spheres we also need the light that reaches the sample.  Let $Y$ be the
+light on the sample for each unit that is reflected by a place that both the sample and
+the detector can see, such as the wall across from the sample.  With a baffle the
 sample and detector are equivalent and
 $$
-H = a_s r_\wall G(\rdiffuse)
+Y = a_s G(\rdiffuse,r_t)
 $$
 Without one, the factor for the detector in the gain is replaced by the one for the
 sample
 $$
-H = a_s (1-a_s) s(a_s,\rdiffuse) {G(\rdiffuse)\over (1-a_d) s(a_d,r_d)}
+Y = a_s (1-a_s) s(a_s,\rdiffuse) {G(\rdiffuse,r_t)\over (1-a_d) s(a_d,r_d)}
 $$
-The third port is open.
+Light reflected by the wall beside the sample is hidden from the detector by a baffle,
+and the light on the sample for each unit reflected there is
+$$
+H = r_\wall Y
+$$
 
-@<Definition for |Wall_To_Sample|@>=
-static double Wall_To_Sample(int sphere, struct measure_type m, double uru_sample)
+@<Definition for |Spread_To_Sample|@>=
+static double Spread_To_Sample(int sphere, struct measure_type m, double uru_sample,
+                               double uru_third)
 {
     int refl = (sphere == REFLECTION_SPHERE);
     double a_s = refl ? m.as_r : m.as_t;
     double a_d = refl ? m.ad_r : m.ad_t;
     double r_d = refl ? m.rd_r : m.rd_t;
-    double G = Gain(sphere, m, uru_sample, 0);
+    double G = Gain(sphere, m, uru_sample, uru_third);
 
     if (refl ? m.baffle_r : m.baffle_t)
-        return a_s * First_Bounce_From_Wall(sphere, m) * G;
+        return a_s * G;
 
     return a_s * (1 - a_s) * Leaves_Flat_Port(a_s, uru_sample)
                * G / ((1 - a_d) * Leaves_Flat_Port(a_d, r_d));
 }
 
 @ Let $K$ be the light that comes back to the sample for each unit that leaves it.
-With a baffle $K=H$.  Without one, the light that would have gone straight back to
+With a baffle $K=r_\first Y$.  Without one, the light that would have gone straight back to
 the sample must be removed
 $$
-K = s(a_s,\rdiffuse) (H - a_s)
+K = s(a_s,\rdiffuse) (Y - a_s)
 $$
 
 @<Definition for |Sample_To_Sample|@>=
-static double Sample_To_Sample(int sphere, struct measure_type m, double uru_sample)
+static double Sample_To_Sample(int sphere, struct measure_type m, double uru_sample,
+                               double uru_third)
 {
-    double H = Wall_To_Sample(sphere, m, uru_sample);
+    double a_s = (sphere == REFLECTION_SPHERE) ? m.as_r : m.as_t;
+    int baffle = (sphere == REFLECTION_SPHERE) ? m.baffle_r : m.baffle_t;
+    double Y = Spread_To_Sample(sphere, m, uru_sample, uru_third);
 
-    if (sphere == REFLECTION_SPHERE)
-        return m.baffle_r ? H : Leaves_Flat_Port(m.as_r, uru_sample) * (H - m.as_r);
-    return m.baffle_t ? H : Leaves_Flat_Port(m.as_t, uru_sample) * (H - m.as_t);
+    if (!baffle) Y -= a_s;
+    return First_Bounce(sphere, m, uru_sample, uru_third) * Y;
+}
+
+@ Unscattered light that crosses the transmission sphere is reflected by whatever is
+in the third port.  The reflectance is $r_t$ when the sample is measured and $r_\cal$
+when nothing is in the sample port.  This is used for both one and two spheres.
+There are three configurations
+
+1) The third port is covered with something that matches the sphere wall during both
+the sample measurement and the 100\% measurement.  This can be identified when the third port
+has zero area |m.at_t==0|.  Here $r_t=r_\cal=r_w$.
+
+2) The third port is covered with a reference standard for both the sample measurement
+and the 100\% measurement.  This is identified when the third port has a non-zero area
+|m.at_t>0| and the fraction of unscattered light greater than zero |m.fraction_of_tu_in_mt>0|.
+Here $r_t=r_\cal=r_\std$.
+
+3) The third port is open to let unscattered light through for the sample measurement
+but covered with the standard for the 100\% measurement. This case is identified when
+|m.fraction_of_tu_in_mt==0|. Here $r_t=0$ and $r_\cal=r_\std$.
+
+@<Definition for |Third_Port|@>=
+static void Third_Port(struct measure_type m, double *r_third, double *r_cal)
+{
+    if (m.at_t == 0) {
+        *r_cal = m.rw_t;
+        *r_third = m.rw_t;
+    } else {
+        *r_cal = m.rstd_t;
+        *r_third = (m.fraction_of_tu_in_mt > 0) ? m.rstd_t : 0;
+    }
 }
 
 @ With two spheres, the first is the reflection sphere and the second is the
-transmission sphere.  Primes mark quantities that belong to the second sphere, and
-nothing is in the third port of either one.
+transmission sphere.  Primes mark quantities that belong to the second sphere.  The
+third port of the first sphere is open.  The third port of the second one reflects
+$r_t'$, and all the primed quantities depend on it.
 
 The gain for light on the detector in the first sphere for diffuse light starting
 in that same sphere is defined as
@@ -304,7 +348,8 @@ With baffles in both spheres $K K' = a_s a_s' r_\first r_\first' G(r_s) G'(r_s)$
 
 
 @<Prototype for |Gain_11|@>=
-double Gain_11(struct measure_type m, double URU, double URU_t, double tdiffuse)
+double Gain_11(struct measure_type m, double URU, double URU_t, double tdiffuse,
+               double r_third)
 
 @ @<Definition for |Gain_11|@>=
     @<Prototype for |Gain_11|@>
@@ -313,8 +358,8 @@ double Gain_11(struct measure_type m, double URU, double URU_t, double tdiffuse)
 
     G   = Gain(REFLECTION_SPHERE, m, URU, 0);
 
-    G11 = G / (1-Sample_To_Sample(REFLECTION_SPHERE, m, URU) * tdiffuse
-                * Sample_To_Sample(TRANSMISSION_SPHERE, m, URU_t) * tdiffuse);
+    G11 = G / (1-Sample_To_Sample(REFLECTION_SPHERE, m, URU, 0) * tdiffuse
+                * Sample_To_Sample(TRANSMISSION_SPHERE, m, URU_t, r_third) * tdiffuse);
 
     return G11;
 }
@@ -327,17 +372,18 @@ G_{2\rightarrow2}(r_s,t_s) = {G'(r_s) \over 1- K K' t_s^2  }
 $$
 
 @<Prototype for |Gain_22|@>=
-double Gain_22(struct measure_type m, double URU, double URU_t, double tdiffuse)
+double Gain_22(struct measure_type m, double URU, double URU_t, double tdiffuse,
+               double r_third)
 
 @ @<Definition for |Gain_22|@>=
     @<Prototype for |Gain_22|@>
 {
     double GP, G22;
 
-    GP  = Gain(TRANSMISSION_SPHERE, m, URU_t, 0);
+    GP  = Gain(TRANSMISSION_SPHERE, m, URU_t, r_third);
 
-    G22 = GP / (1-Sample_To_Sample(REFLECTION_SPHERE, m, URU) * tdiffuse
-                * Sample_To_Sample(TRANSMISSION_SPHERE, m, URU_t) * tdiffuse);
+    G22 = GP / (1-Sample_To_Sample(REFLECTION_SPHERE, m, URU, 0) * tdiffuse
+                * Sample_To_Sample(TRANSMISSION_SPHERE, m, URU_t, r_third) * tdiffuse);
 
     return G22;
 }
@@ -345,30 +391,43 @@ double Gain_22(struct measure_type m, double URU, double URU_t, double tdiffuse)
 @ The reflected power for two spheres makes use of the formulas for
 |Gain_11| above.
 
-The light
-on the detector in the reflection (first) sphere arises from three
-sources: the fraction of light that hits the sphere wall first, $f r_w P$,
-the light reflected by the sample, $(1-f)\rdirect P$, and the light transmitted
-through the sample into the second sphere, $(1-f) \tdirect P$.  The light that comes
-back through the sample from the second sphere is the last term in brackets,
+The light leaving the sample is separated into scattered and unscattered light, just as
+it is for one sphere.  Let $\rdirect$ and $\tdirect$ be only the light scattered by the sample, and
+let $R_u$ and $T_u$ be the unscattered light that is collected.  Collected
+specular light is reflected by the wall of the first sphere and unscattered transmitted light
+is reflected by whatever is in the third port of the second.  Both can be seen by the detector and by the
+sample.  Together with the fraction $f$ that hits the wall beside the sample first, the
+light that starts in each sphere is
 $$
 \eqalign{
-R(\rdirect,\rdiffuse,\tdirect,\tdiffuse)
-&= a_d P\, r_\first G_{1\rightarrow1}(\rdiffuse,\tdiffuse)
- \bigg[(1-f)\rdirect + K'\tdiffuse\big\{(1-f)\tdirect + \tdiffuse H f r_w\big\}\bigg] \cr
-&+ a_d P\, r_\wall G(\rdiffuse) f r_w\cr
+S &= (1-f)\rdirect P, \qquad U = (1-f) r_w R_u P, \qquad W = f r_w P \cr
+S' &= (1-f)\tdirect P, \qquad U' = (1-f) r_t' T_u P \cr
 }
 $$
-When the first sphere has a baffle $r_\first=r_\wall=(1-a_t)r_w$ and $K=H$, and this becomes
+If there were no transmission through the sample, the light on each side of it would be
 $$
-R(\rdirect,\rdiffuse,\tdirect,\tdiffuse)
-= a_d r_\first P \cdot G_{1\rightarrow1}(\rdiffuse,\tdiffuse)
-\big[(1-f)\rdirect + f r_w + (1-f) K'\tdirect\tdiffuse \big]
+I = K S + H W + Y U
+\qquad\hbox{\it and}\qquad
+I' = K' S' + Y' U'
+$$
+and the power on the detector in the first sphere is
+$$
+\eqalign{
+R &= a_d r_\first G_{1\rightarrow1}(\rdiffuse,\tdiffuse)
+ \big[S + \tdiffuse\{I' + K'\tdiffuse (H W + Y U)\}\big] \cr
+  &+ a_d G(\rdiffuse) (r_\wall W + U)\cr
+}
+$$
+When both spheres have baffles and no light is unscattered or hits the wall first, this becomes
+$$
+R = a_d r_\first P \cdot G_{1\rightarrow1}(\rdiffuse,\tdiffuse)
+\big[\rdirect + K'\tdirect\tdiffuse \big]
 $$
 
 @<Prototype for |Two_Sphere_R|@>=
 double Two_Sphere_R(struct measure_type m,
-                    double UR1, double URU, double URU_t, double UT1, double UTU)
+                    double UR1, double URU, double URU_t, double UT1, double UTU,
+                    double Ru, double Tu, double r_third)
 
 @ The sample is seen by both spheres at once here, but not in the same way:
 the reflection sphere looks at the top face and the transmission sphere at the
@@ -391,41 +450,52 @@ them contains one of each.
 @ @<Definition for |Two_Sphere_R|@>=
     @<Prototype for |Two_Sphere_R|@>
 {
-    double x, wall;
-    wall = m.f_r * m.rw_r;
+    double x, wall, unscat, unscat_t, other;
+    double Y = Spread_To_Sample(REFLECTION_SPHERE, m, URU, 0);
 
-    x  = (1-m.f_r) * UT1 + UTU * Wall_To_Sample(REFLECTION_SPHERE, m, URU) * wall;
-    x *= Sample_To_Sample(TRANSMISSION_SPHERE, m, URU_t) * UTU;
-    x += (1-m.f_r) * UR1;
-    x *= First_Bounce(REFLECTION_SPHERE, m, URU) * Gain_11(m,URU,URU_t,UTU);
-    x += First_Bounce_From_Wall(REFLECTION_SPHERE, m) * Gain(REFLECTION_SPHERE, m, URU, 0) * wall;
+    wall     = m.f_r * m.rw_r;
+    unscat   = (1-m.f_r) * Ru * m.rw_r;
+    unscat_t = (1-m.f_r) * Tu * r_third;
+
+    other  = (1-m.f_r) * UT1 + UTU * Y * (First_Bounce_From_Wall(REFLECTION_SPHERE, m) * wall + unscat);
+    other *= Sample_To_Sample(TRANSMISSION_SPHERE, m, URU_t, r_third);
+    other += Spread_To_Sample(TRANSMISSION_SPHERE, m, URU_t, r_third) * unscat_t;
+
+    x  = (1-m.f_r) * UR1 + UTU * other;
+    x *= First_Bounce(REFLECTION_SPHERE, m, URU, 0) * Gain_11(m,URU,URU_t,UTU,r_third);
+    x += Gain(REFLECTION_SPHERE, m, URU, 0) * (First_Bounce_From_Wall(REFLECTION_SPHERE, m) * wall + unscat);
     return m.ad_r * x;
 }
 
 @ The power on the detector in the transmission (second) sphere has the
-same three sources.  Here $r_\first'$ depends on |URU_t| when there is no baffle.
+same sources.  Here $r_\first'$ depends on |URU_t| when there is no baffle.
 $$
-\eqalign{
-T(\rdirect,\rdiffuse,\tdirect,\tdiffuse)
-&= a_d' r_\first' P\cdot G_{2\rightarrow2}(\rdiffuse,\tdiffuse) \cr
-&\times \bigg[(1-f)\tdirect
- + \tdiffuse \big\{H f r_w+ K (1-f) \rdirect\big\} \bigg] \cr
-}
+T = a_d' r_\first' G_{2\rightarrow2}(\rdiffuse,\tdiffuse)
+ \big[S' + \tdiffuse \{I + K\tdiffuse Y' U'\} \big] + a_d' G'(\rdiffuse) U'
 $$
 
 @<Prototype for |Two_Sphere_T|@>=
 double Two_Sphere_T(struct measure_type m,
-                    double UR1, double URU, double URU_t, double UT1, double UTU)
+                    double UR1, double URU, double URU_t, double UT1, double UTU,
+                    double Ru, double Tu, double r_third)
 
 @ @<Definition for |Two_Sphere_T|@>=
     @<Prototype for |Two_Sphere_T|@>
 {
-    double x;
+    double x, wall, unscat, unscat_t;
 
-    x  = Sample_To_Sample(REFLECTION_SPHERE, m, URU) * (1-m.f_r) * UR1;
-    x += Wall_To_Sample(REFLECTION_SPHERE, m, URU) * m.f_r * m.rw_r;
+    wall     = m.f_r * m.rw_r;
+    unscat   = (1-m.f_r) * Ru * m.rw_r;
+    unscat_t = (1-m.f_r) * Tu * r_third;
+
+    x  = (1-m.f_r) * UR1 + UTU * Spread_To_Sample(TRANSMISSION_SPHERE, m, URU_t, r_third) * unscat_t;
+    x *= Sample_To_Sample(REFLECTION_SPHERE, m, URU, 0);
+    x += Spread_To_Sample(REFLECTION_SPHERE, m, URU, 0)
+         * (First_Bounce_From_Wall(REFLECTION_SPHERE, m) * wall + unscat);
+
     x  = (1-m.f_r) * UT1 + UTU * x;
-    x *= First_Bounce(TRANSMISSION_SPHERE, m, URU_t) * Gain_22(m,URU,URU_t,UTU);
+    x *= First_Bounce(TRANSMISSION_SPHERE, m, URU_t, r_third) * Gain_22(m,URU,URU_t,UTU,r_third);
+    x += Gain(TRANSMISSION_SPHERE, m, URU_t, r_third) * unscat_t;
     return m.ad_t * x;
 }
 
@@ -934,10 +1004,10 @@ from the $r_\first$ calculation.  This leads to the following code for |M_R|
     G_std    = Gain(REFLECTION_SPHERE, MM, MM.rstd_r, 0.0);
 
     P_w      = First_Bounce_From_Wall(REFLECTION_SPHERE, MM) * MM.f_r * MM.rw_r;
-    P_std    = First_Bounce(REFLECTION_SPHERE, MM, MM.rstd_r) * MM.rstd_r * (1-MM.f_r);
+    P_std    = First_Bounce(REFLECTION_SPHERE, MM, MM.rstd_r, 0) * MM.rstd_r * (1-MM.f_r);
     P_std    = G_std * (P_std + P_w);
     P_0      = G_0 * P_w;
-    P_ss = First_Bounce(REFLECTION_SPHERE, MM, URU_calc) * UR1_calc * (1-MM.f_r) + P_w;
+    P_ss = First_Bounce(REFLECTION_SPHERE, MM, URU_calc, 0) * UR1_calc * (1-MM.f_r) + P_w;
     P_su = MM.rw_r * (1-MM.f_r) * MM.fraction_of_ru_in_mr * Ru;
     P = G * (P_ss + P_su);
 
@@ -1032,20 +1102,7 @@ the third port.  If its reflectance is $r_\cal$ then
 $$
 P_\cal = r_\cal G(0, r_\cal) P_i
 $$
-There are three configurations
-
-1) The third port is covered with something that matches the sphere wall during both
-the sample measurement and the 100\% measurement.  This can be identified when the third port
-has zero area |MM.at_t==0|.  Here $r_t=r_\cal=r_w$.
-
-2) The third port is covered with a reference standard for both the sample measurement
-and the 100\% measurement.  This is identified when the third port has a non-zero area
-|MM.at_t>0| and the fraction of unscattered light greater than zero |MM.fraction_of_tu_in_mt>0|.
-Here $r_t=r_\cal=r_\std$.
-
-3) The third port is open to let unscattered light through for the sample measurement
-but covered with the standard for the 100\% measurement. This case is identified when
-|MM.fraction_of_tu_in_mt==0|. Here $r_t=0$ and $r_\cal=r_\std$.
+The values of $r_t$ and $r_\cal$ come from |Third_Port|.
 
 @ Collecting everything together.
 
@@ -1060,22 +1117,10 @@ $$
 
 @<Calc |M_T| for single beam sphere@>=
 {
-    double r_cal, r_third, P_su, P_ss, P_cal;
-    double r_first = First_Bounce(TRANSMISSION_SPHERE, MM, URU_t_calc);
+    double r_cal, r_third, r_first, P_su, P_ss, P_cal;
 
-    if (MM.at_t == 0) {
-        r_cal = MM.rw_t;
-        r_third = MM.rw_t;
-    }
-    else if (MM.fraction_of_tu_in_mt > 0) {
-        r_cal = MM.rstd_t;
-        r_third = MM.rstd_t;
-    } else {
-        r_cal = MM.rstd_t;
-        r_third = 0;
-    }
-
-    if (MM.baffle_t) r_first = MM.rw_t * (1-MM.at_t) + r_third * MM.at_t;
+    Third_Port(MM, &r_third, &r_cal);
+    r_first = First_Bounce(TRANSMISSION_SPHERE, MM, URU_t_calc, r_third);
 
     UT1_calc = UT1 - Tu - MM.lost_t.direct;
     if (!SKIP_DISTANCE_CLAMP && UT1_calc < 0) UT1_calc = 0;
@@ -1158,20 +1203,40 @@ $$
 |T_0| is always zero because no light passes through a sample with |UT1=UTU=0|, and
 |R_0| is zero unless one has explicitly set the fraction |m.f_r| to be non-zero.
 
-All the light that leaves the sample is treated as diffuse here, even when the port is
-empty and the beam goes straight through.  This is the same as the single sphere
-calculation only when the second sphere has a baffle and its third port is closed.
+Unscattered light is treated exactly as it is for one sphere.  When the sample port is empty
+all the light is unscattered, and it is reflected by $r_\cal$ in the third port
+of the second sphere.  Therefore the 100\% measurement is
+$$
+T(0,0,1,1) = \hbox{\it signal for } \rdirect=\tdirect=0,\quad R_u=0,\quad T_u=1,
+\quad \rdiffuse=0,\quad \tdiffuse=1,\quad r_t'=r_\cal
+$$
+If the third port is open while the sample is measured, then the unscattered light is lost
+and $r_t'=0$.  Before version 4 all the light was treated as if it were scattered and
+the third port of the second sphere was always open.
 
 @<Calc |M_R| and |M_T| for two spheres@>=
 {
-double R_0, T_0;
-R_0 = Two_Sphere_R(MM, 0, 0, 0, 0, 0);
-T_0 = Two_Sphere_T(MM, 0, 0, 0, 0, 0);
+double R_0, R_std, T_100, r_third, r_cal, Ru_calc, Tu_calc;
 
-*M_R = MM.rstd_r * (Two_Sphere_R(MM, UR1_calc, URU_calc, URU_t_calc, UT1_calc, UTU_calc) - R_0)/
-                   (Two_Sphere_R(MM, MM.rstd_r, MM.rstd_r, MM.rstd_r, 0, 0) - R_0);
-*M_T =  (Two_Sphere_T(MM, UR1_calc, URU_calc, URU_t_calc, UT1_calc, UTU_calc) - T_0)/
-                   (Two_Sphere_T(MM, 0, 0, 0, 1, 1) - T_0);
+Third_Port(MM, &r_third, &r_cal);
+
+UR1_calc = UR1 - Ru - MM.lost_r.direct;
+if (!SKIP_DISTANCE_CLAMP && UR1_calc < 0) UR1_calc = 0;
+
+UT1_calc = UT1 - Tu - MM.lost_t.direct;
+if (!SKIP_DISTANCE_CLAMP && UT1_calc < 0) UT1_calc = 0;
+
+Ru_calc = MM.fraction_of_ru_in_mr * Ru;
+Tu_calc = MM.fraction_of_tu_in_mt * Tu;
+
+R_0   = Two_Sphere_R(MM, 0, 0, 0, 0, 0, 0, 0, 0);
+R_std = Two_Sphere_R(MM, MM.rstd_r, MM.rstd_r, MM.rstd_r, 0, 0, 0, 0, 0);
+T_100 = Two_Sphere_T(MM, 0, 0, 0, 0, 1, 0, 1, r_cal);
+
+*M_R = MM.rstd_r * (Two_Sphere_R(MM, UR1_calc, URU_calc, URU_t_calc, UT1_calc, UTU_calc,
+                                 Ru_calc, Tu_calc, r_third) - R_0) / (R_std - R_0);
+*M_T = Two_Sphere_T(MM, UR1_calc, URU_calc, URU_t_calc, UT1_calc, UTU_calc,
+                    Ru_calc, Tu_calc, r_third) / T_100;
 }
 
 @ There are at least three things that need to be considered here.

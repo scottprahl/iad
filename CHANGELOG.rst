@@ -28,6 +28,10 @@ These change the optical properties found from sphere measurements.
     reflectance of the wall or the standard
 *   fix two-sphere ``M_R`` and ``M_T``.  Light passing between the spheres now
     includes the bounce off the wall, and only when that sphere has a baffle
+*   two-sphere measurements treat unscattered light as one-sphere measurements do.
+    Light passing straight through is reflected by the wall or standard in the exit
+    port, or leaves if the port is open (``-C 0``).  It used to be treated as scattered
+    light, and the exit port was always open.  This matters most for an open exit port
 *   fix ``M_R`` and ``M_T`` for spheres without a baffle (``-H 0``, ``1``, or ``2``).
     Light leaving the flat sample was allowed to fall back on the sample, and light
     that hits the wall first was treated as if it came from the sample

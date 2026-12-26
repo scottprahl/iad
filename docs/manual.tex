@@ -519,7 +519,8 @@ and by scattered light lost outside the sphere ports,
   \mathrm{UT1}_\mathit{calc}=\mathrm{UT1}-(1-f_{T_u})T_u-\mathrm{UT1}_\mathit{lost}.
 \]
 Here $f_{R_u}$ and $f_{T_u}$ are the fractions of unscattered reflection and
-transmission included in the measured totals.
+transmission included in the measured totals.  When spheres are used, the scattered
+and unscattered parts are kept separate because they strike different surfaces first.
 
 With no spheres, the predicted measurements are simply the corrected direct
 reflection and transmission.  With one sphere, \iadprog{} models reflection
@@ -1671,7 +1672,7 @@ M_T = {\frac{T_2(\rdirect, \rdiffuse, \tdirect, \tdiffuse)-T_2(0,0, 0,0) }{T_2(0
 \end{equation}
 Here $R_2$ and $T_2$ are the powers on the detectors in the reflection and
 transmission spheres for a sample with the reflectances and transmittances in
-parentheses.  When both spheres have baffles and no light hits the wall first,
+parentheses.  When both spheres have baffles, all the light is scattered by the sample, and no light hits the wall first,
 \begin{eqnarray}
 R_2(\rdirect, \rdiffuse, \tdirect, \tdiffuse) &=& {a_d r_\mathit{first} G P\over 1-K K' \tdiffuse^2}
 \left[\rdirect + K' \tdiffuse \tdirect\right] \nonumber\\
@@ -1682,13 +1683,16 @@ where primes mark the transmission sphere, $G$ is the gain of one sphere when th
 sample reflects $\rdiffuse$, $r_\mathit{first}=(1-a_e)r_w$ is the fraction of light
 from the sample that is reflected by the wall first, and
 $K = a_s r_\mathit{first} G$ is the fraction that returns to the sample.
-Equation~\ref{eqmt2} treats light passing through the empty port as diffuse.
-These are the same substitution-mode double-sphere formulas validated in the
-double-sphere derivation notebook and implemented in both the CWEB and Python
-programs.  In the code, the directly measured $\rdirect$, $\tdirect$,
-$\rdiffuse$, and $\tdiffuse$ terms are first corrected for any uncollected
-unscattered component and, when enabled, for lost light, and only then are
-they normalized with the double-sphere gains.
+
+Unscattered light is treated just as it is for one sphere.  Specular light that is
+collected (\texttt{-c}) is reflected by the wall of the reflection sphere.  Unscattered
+transmitted light is reflected by whatever is in the third (exit) port of the transmission
+sphere.  A port with zero diameter is covered with wall.  A larger port holds the standard,
+unless \texttt{-C 0} is used.  Then the port is open when the sample is measured, the
+unscattered light leaves, and the standard is in the port only for the 100\%
+measurement $T_2(0,0,1,1)$.  Be sure to use \texttt{-C 0} when the exit port is
+open, because the results can be very different.  The complete equations are in the
+listing of the source code and in the double-sphere derivation notebook.
 
 \begin{figure}[!b]
 \begin{center}                                                            
@@ -2519,8 +2523,8 @@ behavior.
                  This is a number from 0 to 1.  If the third port is closed or covered so that all of the unscattered
                  transmitted light is returned to the sphere, then use \texttt{-C 1}.  If the third port is open so that
                  the unscattered transmitted light leaves the sphere, then use \texttt{-C 0}.  Intermediate values may be
-                 used to model partial collection of the unscattered transmitted light.  In the current one-sphere
-                 transmission model, any non-zero value of \texttt{-C} implies that the third port is filled by the
+                 used to model partial collection of the unscattered transmitted light.  With one or two spheres,
+                 any non-zero value of \texttt{-C} implies that the third port is filled by the
                  calibration reflector during the sample measurement, while \texttt{-C 0} implies an open third port.\\[1mm]
                  \textit{The default assumes all unscattered transmitted light is collected, \texttt{-C 1}.}
   
