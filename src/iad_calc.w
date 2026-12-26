@@ -158,6 +158,19 @@ When nothing in the sphere reflects light the gain is one.  With a baffle, $\hat
 to make $G(\rdiffuse) = 1$ because light from the sample must be reflected by the wall
 before it can reach the detector.
 
+The wall reflectance can be found from this gain.  Aim the beam at the wall so that it never
+hits the sample port directly, and let $P_{\rm std}$ and $P_0$ be the detected light with the standard in the
+sample port and with the port empty.  Everything except the gain cancels in
+$P_0/P_{\rm std}=G(0,0)/G(r_{\rm std},0)$.  If $\gamma=P_{\rm std}/(P_{\rm std}-P_0)$, then with a baffle
+$$
+{1\over r_w} = a_w + (1-a_t)(a_d r_d + a_s r_{\rm std}\gamma)
+$$
+and without one
+$$
+r_w = {1 - a_d r_d s(a_d,r_d) - a_s r_{\rm std} s(a_s,r_{\rm std})\gamma \over a_w}
+$$
+These are not used by the program, which must be told $r_w$.
+
 The value |uru_sample| is the total reflectance from the sample for diffuse incident light
 and |uru_third| is the total reflectance from the third port for diffuse incident light.
 For a reflection sphere, the third port is the entrance port and |uru_third=0|.

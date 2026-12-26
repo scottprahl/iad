@@ -730,8 +730,7 @@ specified, then the thickness is assumed infinite.
     r.slab.b = r.b;
     r.slab.g = r.g;
 
-    if (m.at_t == 0)
-        @<Warn that a closed exit port cannot lose light@>@;
+    @<Warn if the exit port does not suit the unscattered light@>@;
 
     {
         double mu_s, mu_sp, mu_a, m_r, m_t;
@@ -1177,8 +1176,9 @@ measurements.
 
         @<Command-line changes to |r|@>@;
         @<Warn and quit for bad options@>@;
-        if (m.at_t == 0 && (m.m_t != 0 || m.num_spheres == 2))
-            @<Warn that a closed exit port cannot lose light@>@;
+        if (m.m_t != 0 || m.num_spheres == 2) {
+            @<Warn if the exit port does not suit the unscattered light@>@;
+        }
         @<Write Header @>@;
 
         m.lost_r.direct = 0;
@@ -1897,20 +1897,46 @@ means no slide, and overrides any index.
         exit(EXIT_SUCCESS);
     }
 
-@ With \.{-C 0} the unscattered light leaves through the exit port of the transmission
+@ With \.{-C 0} all the unscattered light leaves through the exit port of the transmission
 sphere.  This cannot happen when the port has no area, because then it is
 part of the wall and the light is reflected.  The calculation just discards the light, so
-say so.  The fraction may come from a column in the file, which is why every row is
+say so.  It also cannot happen when the port is narrower than the beam, because some of
+the light hits the wall around the port.  The inverse calculation refuses to
+analyze such a measurement, but a forward calculation does not.
+
+If the unscattered light is collected, then the port holds the standard.  When
+the beam is wider than the port, some of the light is reflected by the wall ($r_w$)
+and not by the standard ($r_{\rm std}$).  How much depends on the shape of the beam, so the
+calculation uses $r_{\rm std}$ for the entire beam, and says so.
+
+The fraction and the beam diameter may come from columns in the file, which is why every row is
 tested, but once per file is enough.  The sphere is not used for dual beam measurements.
 
-@<Warn that a closed exit port cannot lose light@>=
+@<Warn if the exit port does not suit the unscattered light@>=
     if (m.num_spheres > 0 && m.method != COMPARISON &&
-        m.fraction_of_tu_in_mt == 0 && !warned_exit_port && cl_verbosity > 0) {
-        warned_exit_port = 1;
-        fprintf(stderr, "Warning: -C 0 means unscattered light leaves through the exit port,\n");
-        fprintf(stderr, "    but the exit port of the transmission sphere is closed (0 mm).\n");
-        fprintf(stderr, "    This light is discarded.  Use -C 1 if the port was closed, or\n");
-        fprintf(stderr, "    give the diameter of the exit port if it was open.\n");
+        !warned_exit_port && cl_verbosity > 0) {
+        double d_exit = Port_Diameter(m.at_t, m.d_sphere_t);
+        int is_open = (m.fraction_of_tu_in_mt == 0);
+        int is_narrow = (m.at_t > 0 && m.d_beam > d_exit * (1 + 1e-9));
+
+        if (is_open && m.at_t == 0) {
+            warned_exit_port = 1;
+            fprintf(stderr, "Warning: -C 0 means unscattered light leaves through the exit port,\n");
+            fprintf(stderr, "    but the exit port of the transmission sphere is closed (0 mm).\n");
+            fprintf(stderr, "    This light is discarded.  Use -C 1 if the port was closed, or\n");
+            fprintf(stderr, "    give the diameter of the exit port if it was open.\n");
+        } else if (is_open && is_narrow) {
+            warned_exit_port = 1;
+            fprintf(stderr, "Warning: -C 0 means unscattered light leaves through the exit port,\n");
+            fprintf(stderr, "    but the beam (%.1f mm) is wider than the exit port (%.1f mm).\n", m.d_beam, d_exit);
+            fprintf(stderr, "    Some of this light would stay in the sphere.  Check the diameters\n");
+            fprintf(stderr, "    of the beam and the exit port.\n");
+        } else if (is_narrow) {
+            warned_exit_port = 1;
+            fprintf(stderr, "Warning: the beam (%.1f mm) is wider than the exit port (%.1f mm).\n", m.d_beam, d_exit);
+            fprintf(stderr, "    All the unscattered light is assumed to be reflected by the standard in\n");
+            fprintf(stderr, "    the exit port (r_std), but some of it hits the wall around the port (r_w).\n");
+        }
     }
 
 @ \.{-w} and \.{-W} are only good for one thing: overriding the wall
@@ -2407,8 +2433,9 @@ static void print_long_error(int err)
         fprintf(stderr, "    and -B sets it explicitly\n"); break;
     case IAD_BEAM_TOO_BIG_FOR_EXIT_PORT:
         fprintf(stderr, "Failed Search, beam is wider than the exit port\n");
-        fprintf(stderr, "    only part of the direct beam would reach the standard;\n");
-        fprintf(stderr, "    use an exit port of zero to close it off entirely\n"); break;
+        fprintf(stderr, "    with -C 0 all the unscattered light must leave;\n");
+        fprintf(stderr, "    check the beam diameter and the exit port size, or\n");
+        fprintf(stderr, "    use -C 1 if the port was closed or held the standard\n"); break;
     case IAD_SAMPLE_PORTS_DIFFER:
         fprintf(stderr, "Failed Search, the two spheres disagree about the sample port\n");
         fprintf(stderr, "    the sample sits in one hole, so both sphere blocks\n");

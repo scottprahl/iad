@@ -448,7 +448,7 @@ unscattered contribution must fall between zero and |M_T|.
     if (m.at_t < 0 || m.at_t >= 0.2)
         return IAD_AE_NOT_VALID;
 
-    if (m.rw_t < 0 || m.rw_r > 1.0)
+    if (m.rw_t < 0 || m.rw_t > 1.0)
         return IAD_RW_NOT_VALID;
 
     if (m.rd_t < 0 || m.rd_t > 1.0)
@@ -491,9 +491,11 @@ other beam that does not fit.
 
 The transmission sphere's exit port is where that convention does apply.  Any
 size is allowed, zero included: closed over, the direct beam simply lands on
-the sphere wall.  What cannot be right is a port that exists but is narrower
-than the beam, since then only a fraction of the direct beam would reach the
-standard in the port and the calibration it defines would be wrong.
+the sphere wall.  When the port holds the standard and is narrower than the beam, the
+part of the beam that misses the port hits the wall around it.  The calculation goes ahead
+using $r_{\rm std}$ for the entire beam, and the main program warns about it.  What cannot be
+right is an open port (\.{-C 0}) that is narrower than the beam, since then some of the
+unscattered light that is supposed to leave stays in the sphere.
 
 @<Check sphere parameters@>=
 
@@ -509,7 +511,8 @@ standard in the port and the calibration it defines would be wrong.
     if (m.d_beam > Port_Diameter(m.at_r, m.d_sphere_r) * (1 + 1e-9))
         return IAD_BEAM_TOO_BIG_FOR_ENTRANCE_PORT;
 
-    if (m.at_t > 0 && m.d_beam > Port_Diameter(m.at_t, m.d_sphere_t) * (1 + 1e-9))
+    if (m.at_t > 0 && m.fraction_of_tu_in_mt == 0 &&
+        m.d_beam > Port_Diameter(m.at_t, m.d_sphere_t) * (1 + 1e-9))
         return IAD_BEAM_TOO_BIG_FOR_EXIT_PORT;
 
     @<Check that both spheres see the same sample port@>@;

@@ -1593,12 +1593,29 @@ the best option, but also the most expensive.
 The sphere wall reflectance $r_w$ is critical.  Hopefully, you have a new,
 well-maintained sphere whose manufacturer-specified value for $r_w$ is 
 accurate.  Measuring the wall reflectance $r_w$ is challenging, but can be done.  Two measurements are 
-needed (figure~\ref{sphererw}),
+needed (figure~\ref{sphererw}).  In both, the beam enters through the entrance port and hits the sphere wall,
+not the sample port.  The detector reads $R^{\mathit{diffuse}}_{\mathit{std}}$ when the standard
+is in the sample port and $R^{\mathit{diffuse}}_\mathit{0}$ when the port is empty.  The beam must hit
+the same place both times, and the dark signal must be subtracted from both.  If
 \begin{equation}
-{1\over r_w} =  a_w + a_d r_d (1-a_e) + a_s 
-r_{\mathit{std}} (1-a_e) {{R^{\mathit{diffuse}}_{\mathit{std}}} \over R^{\mathit{diffuse}}_{\mathit{std}} - {R^{\mathit{diffuse}}_\mathit{0}}}.
+\gamma = {{R^{\mathit{diffuse}}_{\mathit{std}}} \over R^{\mathit{diffuse}}_{\mathit{std}} - {R^{\mathit{diffuse}}_\mathit{0}}}
 \end{equation}
-This equation illustrates the difficulty in making accurate measurements 
+then for a sphere with a baffle
+\begin{equation}
+{1\over r_w} =  a_w + (1-a_e) \left(a_d r_d + a_s r_{\mathit{std}} \gamma\right).
+\end{equation}
+For a sphere without a baffle (\texttt{-H 0})
+\begin{equation}
+r_w = {1\over a_w}\left[1 - {a_d r_d\over 1-a_d(1-r_d)} - {a_s r_{\mathit{std}}\gamma \over 1-a_s(1-r_{\mathit{std}})}\right].
+\end{equation}
+Here $a_s$, $a_d$, and $a_e$ are the areas of the sample, detector, and entrance ports divided by the area of
+the sphere, and $a_w=1-a_s-a_d-a_e$.  A port with diameter $d$ in a sphere with diameter $D$ has
+$a=\frac{1}{2}\left(1-\sqrt{1-d^2/D^2}\right)$.  Any other open port must be included in $a_e$, but
+a port that is closed by a plug with the same coating as the sphere is part of the wall.
+The reflectance of the detector is $r_d$ and that of the standard is $r_{\mathit{std}}$.
+These are the same assumptions that \iadprog{} uses to analyze $M_R$ and $M_T$.
+
+The first equation illustrates the difficulty in making accurate measurements 
 of the sphere wall reflectance.  The two diffuse reflectances 
 $R^{\mathit{diffuse}}_{\mathit{std}}$ and $R^{\mathit{diffuse}}_\mathit{0}$ 
 will only differ by the amount of diffuse light leaking from the sphere 
@@ -1958,10 +1975,13 @@ the detector areas.
 The third entry of the transmittance block is the exit port rather than an
 entrance port, because the unscattered beam leaves the sphere through it
 instead of entering.  It may be set to zero, which means the port is covered
-and the whole direct beam lands on the sphere wall.  If it is left open it
-must be at least as wide as the beam, since otherwise only part of the direct
-beam would reach the standard sitting in the port; \iadprog{} refuses such a
-geometry rather than calculate with it.  The sample port size should
+and the whole direct beam lands on the sphere wall.  If it is open
+while the sample is measured (\texttt{-C 0}), it must be at least as wide as the
+beam, since otherwise some of the unscattered light would stay in the sphere;
+\iadprog{} refuses to analyze such a measurement.  If the port holds the standard
+(\texttt{-C 1}) and the beam is wider than the port, then \iadprog{} gives a warning and
+assumes that the standard reflects the entire beam, even though some of the light
+hits the wall around the port.  The sample port size should
 be set to the size of the port next to the sample.  The detector size should be set
 as described above.  The reflectance and transmittance spheres differ in the number
 of places that light can be lost.  A reflectance sphere loses light out the entrance
@@ -2700,12 +2720,11 @@ behavior.
     \item[-w \#] Wall reflectivity for the reflection sphere.\\[1mm]
                  This is a convenient way to override just the reflection-sphere
                  wall reflectance when the full \texttt{-1} sphere tuple is not
-                 being used.  If \texttt{-1} is supplied, then \texttt{-w} is
-                 redundant and the full sphere specification should be preferred.
+                 being used.  It is an error to use \texttt{-w} with \texttt{-1} or
+                 \texttt{-2}, because these already include the wall reflectance.
     \item[-W \#] Wall reflectivity for the transmission sphere.\\[1mm]
-                 This is the transmission-sphere analogue of \texttt{-w}.  If
-                 \texttt{-1} or \texttt{-2} already provides the sphere geometry
-                 and wall reflectivity, then \texttt{-W} should be omitted.
+                 This is the transmission-sphere analogue of \texttt{-w}, and it also cannot
+                 be used with \texttt{-1} or \texttt{-2}.
     \item[-x \#] Set the debugging bit mask.\\[1mm]
                  This is a developer-facing option that enables different classes
                  of intermediate output such as grid selection, Monte Carlo
@@ -3196,9 +3215,8 @@ The \texttt{-w \#} and \texttt{-W \#} options set the wall reflectivity of the
 reflection and transmission spheres respectively.  These are convenient shorthands
 when you do not want to specify the full \texttt{-1} or \texttt{-2} sphere tuples.
 If the full sphere definitions are already being supplied, then these options are
-redundant and should be omitted.  The command-line program treats \texttt{-w}
-as an error when \texttt{-1} is also supplied, and treats \texttt{-W} as an
-error when explicit sphere geometry is supplied.
+redundant.  The command-line program treats \texttt{-w} or \texttt{-W} as an error when
+\texttt{-1} or \texttt{-2} is also supplied.
 
 \subsubsection{The Reflection Sphere Properties}
 The \texttt{-1 '\# \# \# \# \#'} option allows you to specify the properties

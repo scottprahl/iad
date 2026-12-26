@@ -266,26 +266,41 @@ for fraction in 0 0.5 1; do
 done
 
 # The transmission sphere's exit port may be any size including none.  Closed
-# over, the direct beam lands on the sphere wall.  Open but narrower than the
-# beam cannot work, since only part of the direct beam would reach the
-# standard sitting in the port.
+# over, the direct beam lands on the sphere wall.  When the port holds the
+# standard and is narrower than the beam there is only a warning.  When it is
+# open (-C 0) the measurement cannot be right, since some light would not leave.
 exit_status() {
     port=$1
+    fraction=${2:-1}
     "$IAD_EXECUTABLE" -r 0.3 -t 0.1 -S 1 -1 '203.2 25.4 12.7 1 0.97' \
-        -2 "203.2 25.4 $port 1 0.97" -B 6.5 2>/dev/null |
+        -2 "203.2 25.4 $port 1 0.97" -B 6.5 -C "$fraction" 2>/dev/null |
         grep -v '^#' | tail -1 | awk '{print $NF}'
 }
 [ "$(exit_status 0)" = "*" ] || \
     fail "a closed exit port was rejected; zero must mean the beam hits the wall"
-[ "$(exit_status 3)" = "P" ] || \
-    fail "an exit port narrower than the beam was accepted"
+[ "$(exit_status 3)" = "*" ] || \
+    fail "an exit port with the standard was rejected because it is narrower than the beam"
+[ "$(exit_status 3 0)" = "P" ] || \
+    fail "an open exit port narrower than the beam was accepted"
 [ "$(exit_status 12.7)" = "*" ] || \
     fail "an exit port wider than the beam was rejected"
 
 narrow_exit="$TEST_TMP/exit_narrow.out"
 "$IAD_EXECUTABLE" -r 0.3 -t 0.1 -S 1 -1 '203.2 25.4 12.7 1 0.97' \
-    -2 '203.2 25.4 3 1 0.97' -B 6.5 > "$narrow_exit" 2>&1
+    -2 '203.2 25.4 3 1 0.97' -B 6.5 -C 0 > "$narrow_exit" 2>&1
 assert_contains "$narrow_exit" "beam is wider than the exit port"
+
+# the wall reflectance of either sphere must be a fraction, even in a column
+for column in w W; do
+    wall="$TEST_TMP/wall_$column"
+    {
+        sed '/^ *L[[:space:]]/,$d' "$ROOT_DIR/tests/rxt/1_sphere/510nm_phantom.rxt"
+        printf 'L r t %s\n890 0.2354 0.3414 1.2\n' "$column"
+    } > "$wall.rxt"
+    "$IAD_EXECUTABLE" -M 0 -o "$wall.txt" "$wall.rxt" > /dev/null 2>&1 || true
+    [ "$(tail -1 "$wall.txt" | awk '{print $NF}')" = "?" ] || \
+        fail "a wall reflectance of 1.2 was accepted in column $column"
+done
 
 assert_fails "$IAD_EXECUTABLE" -a 2 -r 0.2
 assert_fails "$IAD_EXECUTABLE" -q 5 -r 0.2

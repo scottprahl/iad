@@ -248,7 +248,7 @@ int measure_OK(struct measure_type m, struct invert_type r, int flag_bad)
         if (m.at_t < 0 || m.at_t >= 0.2)
             return IAD_AE_NOT_VALID;
 
-        if (m.rw_t < 0 || m.rw_r > 1.0)
+        if (m.rw_t < 0 || m.rw_t > 1.0)
             return IAD_RW_NOT_VALID;
 
         if (m.rd_t < 0 || m.rd_t > 1.0)
@@ -269,7 +269,7 @@ int measure_OK(struct measure_type m, struct invert_type r, int flag_bad)
         if (m.d_beam > Port_Diameter(m.at_r, m.d_sphere_r) * (1 + 1e-9))
             return IAD_BEAM_TOO_BIG_FOR_ENTRANCE_PORT;
 
-        if (m.at_t > 0 && m.d_beam > Port_Diameter(m.at_t, m.d_sphere_t) * (1 + 1e-9))
+        if (m.at_t > 0 && m.fraction_of_tu_in_mt == 0 && m.d_beam > Port_Diameter(m.at_t, m.d_sphere_t) * (1 + 1e-9))
             return IAD_BEAM_TOO_BIG_FOR_EXIT_PORT;
 
         if (m.num_spheres == 2) {

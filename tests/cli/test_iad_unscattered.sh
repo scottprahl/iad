@@ -41,9 +41,10 @@ done < "$TEST_TMP/cases" > "$actual"
 
 compare_numeric_file "$expected" "$actual" 1.01e-4
 
-# warn once when light must leave through a closed port, and only then
+# warn once when light must leave through a port that is closed or too small, or when the
+# beam is wider than the standard, and only then
 warnings() {
-    "$IAD_EXECUTABLE" -M 0 -q 8 -1 "$R_SPHERE" "$@" 2>&1 >/dev/null | grep -c "Warning: -C 0" || true
+    "$IAD_EXECUTABLE" -M 0 -q 8 -1 "$R_SPHERE" "$@" 2>&1 >/dev/null | grep -c "^Warning:" || true
 }
 expect_warnings() {
     count=$1
@@ -52,11 +53,25 @@ expect_warnings() {
 }
 CLOSED="100 20 0 5 0.97"
 OPEN="100 20 20 5 0.97"
+SMALL="100 20 5 5 0.97"
 for spheres in 1 2; do
     expect_warnings 1 -z -a 0.8 -b 1 -S $spheres -2 "$CLOSED" -C 0
     expect_warnings 1 -r 0.1 -t 0.2 -S $spheres -2 "$CLOSED" -C 0
     expect_warnings 0 -r 0.1 -t 0.2 -S $spheres -2 "$CLOSED"
     expect_warnings 0 -r 0.1 -t 0.2 -S $spheres -2 "$OPEN" -C 0
+    expect_warnings 1 -z -a 0.8 -b 1 -S $spheres -2 "$SMALL" -C 0 -B 8
+    expect_warnings 1 -r 0.1 -t 0.2 -S $spheres -2 "$SMALL" -C 0 -B 8
+    expect_warnings 1 -z -a 0.8 -b 1 -S $spheres -2 "$SMALL" -C 1 -B 8
+    expect_warnings 1 -r 0.1 -t 0.2 -S $spheres -2 "$SMALL" -B 8
+    expect_warnings 0 -r 0.1 -t 0.2 -S $spheres -2 "$SMALL" -B 5
+
+    # the standard reflects the entire beam, so its width does not matter
+    for run in "-z -a 0.8 -b 1" "-V 0 -r 0.1 -t 0.2"; do
+        "$IAD_EXECUTABLE" $run -M 0 -q 8 -S $spheres -1 "$R_SPHERE" -2 "$SMALL" -B 5 > "$TEST_TMP/fits" 2>/dev/null
+        "$IAD_EXECUTABLE" $run -M 0 -q 8 -S $spheres -1 "$R_SPHERE" -2 "$SMALL" -B 8 > "$TEST_TMP/wide" 2>/dev/null
+        cmp -s "$TEST_TMP/fits" "$TEST_TMP/wide" || fail "beam width changed the result of $run"
+    done
+    expect_warnings 0 -r 0.1 -t 0.2 -S $spheres -2 "$SMALL" -C 0 -B 5
     expect_warnings 0 -r 0.1 -t 0.2 -S $spheres -2 "$CLOSED" -C 0 -V 0
 done
 expect_warnings 0 -r 0.1 -S 1 -2 "$CLOSED" -C 0

@@ -32,7 +32,12 @@ These change the optical properties found from sphere measurements.
     Light passing straight through is reflected by the wall or standard in the exit
     port, or leaves if the port is open (``-C 0``).  It used to be treated as scattered
     light, and the exit port was always open.  This matters most for an open exit port
-*   warn when ``-C 0`` is used but the exit port is closed, since light cannot leave
+*   warn when ``-C 0`` is used but unscattered light cannot leave, because the exit port
+    is closed or is narrower than the beam
+*   a beam wider than the exit port is allowed when the port holds the standard
+    (``-C 1``).  The standard is assumed to reflect the entire beam, with a warning
+*   reject a transmission sphere wall reflectance above 1 in a data file
+*   manual explains how to measure the wall reflectance with and without a baffle
 *   fix ``M_R`` and ``M_T`` for spheres without a baffle (``-H 0``, ``1``, or ``2``).
     Light leaving the flat sample was allowed to fall back on the sample, and light
     that hits the wall first was treated as if it came from the sample

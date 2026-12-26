@@ -98,9 +98,10 @@ diameters have to agree even though the sphere diameters need not.
 
 @ The transmission sphere's exit port may be any size at all, including none.
 Closed over, the whole direct beam lands on the sphere wall, which is one of
-the configurations the transmittance derivation is built around.  Open but
-narrower than the beam is the case that cannot work: only part of the direct
-beam would reach the standard sitting in the port.
+the configurations the transmittance derivation is built around.  Open (\.{-C 0}) but
+narrower than the beam is the case that cannot work: some of the direct
+beam would stay in the sphere.  If the port holds the standard then a wide beam is
+allowed, and the standard is assumed to reflect all of it.
 
 @d IAD_BEAM_TOO_BIG_FOR_EXIT_PORT      45
 
