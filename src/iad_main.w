@@ -143,6 +143,7 @@ irrelevant.  |last_error| is therefore the only error there was.
     int process_command_line = 0;
     int params = 0;
     int rt_total = 0;
+    int warned_exit_port = 0;
     int mc_total = 0;
     int file_index = 0;
     int file_count = 1;
@@ -729,6 +730,9 @@ specified, then the thickness is assumed infinite.
     r.slab.b = r.b;
     r.slab.g = r.g;
 
+    if (m.at_t == 0)
+        @<Warn that a closed exit port cannot lose light@>@;
+
     {
         double mu_s, mu_sp, mu_a, m_r, m_t;
         double ur1, ut1, uru, utu, ru, tu;
@@ -1123,6 +1127,7 @@ We scan for it explicitly before the "too many files" check.
 
     params = 0;
     rt_total = 0;
+    warned_exit_port = 0;
     mc_total = 0;
     if (Read_Header (stdin, &m, &params) != 0)
         exit(EXIT_FAILURE);
@@ -1172,6 +1177,8 @@ measurements.
 
         @<Command-line changes to |r|@>@;
         @<Warn and quit for bad options@>@;
+        if (m.at_t == 0 && (m.m_t != 0 || m.num_spheres == 2))
+            @<Warn that a closed exit port cannot lose light@>@;
         @<Write Header @>@;
 
         m.lost_r.direct = 0;
@@ -1888,6 +1895,22 @@ means no slide, and overrides any index.
         fprintf(stderr, "is specified to hit the sphere wall first.  This situation\n");
         fprintf(stderr, "is not supported by iad.  Sorry.\n");
         exit(EXIT_SUCCESS);
+    }
+
+@ With \.{-C 0} the unscattered light leaves through the exit port of the transmission
+sphere.  This cannot happen when the port has no area, because then it is
+part of the wall and the light is reflected.  The calculation just discards the light, so
+say so.  The fraction may come from a column in the file, which is why every row is
+tested, but once per file is enough.  The sphere is not used for dual beam measurements.
+
+@<Warn that a closed exit port cannot lose light@>=
+    if (m.num_spheres > 0 && m.method != COMPARISON &&
+        m.fraction_of_tu_in_mt == 0 && !warned_exit_port && cl_verbosity > 0) {
+        warned_exit_port = 1;
+        fprintf(stderr, "Warning: -C 0 means unscattered light leaves through the exit port,\n");
+        fprintf(stderr, "    but the exit port of the transmission sphere is closed (0 mm).\n");
+        fprintf(stderr, "    This light is discarded.  Use -C 1 if the port was closed, or\n");
+        fprintf(stderr, "    give the diameter of the exit port if it was open.\n");
     }
 
 @ \.{-w} and \.{-W} are only good for one thing: overriding the wall

@@ -616,6 +616,7 @@ int main(int argc, char **argv)
     int process_command_line = 0;
     int params = 0;
     int rt_total = 0;
+    int warned_exit_port = 0;
     int mc_total = 0;
     int file_index = 0;
     int file_count = 1;
@@ -1425,6 +1426,16 @@ int main(int argc, char **argv)
         r.slab.b = r.b;
         r.slab.g = r.g;
 
+        if (m.at_t == 0)
+            if (m.num_spheres > 0 && m.method != COMPARISON &&
+                m.fraction_of_tu_in_mt == 0 && !warned_exit_port && cl_verbosity > 0) {
+                warned_exit_port = 1;
+                fprintf(stderr, "Warning: -C 0 means unscattered light leaves through the exit port,\n");
+                fprintf(stderr, "    but the exit port of the transmission sphere is closed (0 mm).\n");
+                fprintf(stderr, "    This light is discarded.  Use -C 1 if the port was closed, or\n");
+                fprintf(stderr, "    give the diameter of the exit port if it was open.\n");
+            }
+
         {
             double mu_s, mu_sp, mu_a, m_r, m_t;
             double ur1, ut1, uru, utu, ru, tu;
@@ -1740,6 +1751,16 @@ int main(int argc, char **argv)
                     fprintf(stderr, "is not supported by iad.  Sorry.\n");
                     exit(EXIT_SUCCESS);
                 }
+
+                if (m.at_t == 0 && (m.m_t != 0 || m.num_spheres == 2))
+                    if (m.num_spheres > 0 && m.method != COMPARISON &&
+                        m.fraction_of_tu_in_mt == 0 && !warned_exit_port && cl_verbosity > 0) {
+                        warned_exit_port = 1;
+                        fprintf(stderr, "Warning: -C 0 means unscattered light leaves through the exit port,\n");
+                        fprintf(stderr, "    but the exit port of the transmission sphere is closed (0 mm).\n");
+                        fprintf(stderr, "    This light is discarded.  Use -C 1 if the port was closed, or\n");
+                        fprintf(stderr, "    give the diameter of the exit port if it was open.\n");
+                    }
 
                 if (rt_total == 1 && cl_verbosity > 0) {
                     Write_Header(m, r, params, command_line);
@@ -2302,6 +2323,7 @@ int main(int argc, char **argv)
 
     params = 0;
     rt_total = 0;
+    warned_exit_port = 0;
     mc_total = 0;
     if (Read_Header(stdin, &m, &params) != 0)
         exit(EXIT_FAILURE);
@@ -2609,6 +2631,16 @@ int main(int argc, char **argv)
                     fprintf(stderr, "is not supported by iad.  Sorry.\n");
                     exit(EXIT_SUCCESS);
                 }
+
+                if (m.at_t == 0 && (m.m_t != 0 || m.num_spheres == 2))
+                    if (m.num_spheres > 0 && m.method != COMPARISON &&
+                        m.fraction_of_tu_in_mt == 0 && !warned_exit_port && cl_verbosity > 0) {
+                        warned_exit_port = 1;
+                        fprintf(stderr, "Warning: -C 0 means unscattered light leaves through the exit port,\n");
+                        fprintf(stderr, "    but the exit port of the transmission sphere is closed (0 mm).\n");
+                        fprintf(stderr, "    This light is discarded.  Use -C 1 if the port was closed, or\n");
+                        fprintf(stderr, "    give the diameter of the exit port if it was open.\n");
+                    }
 
                 if (rt_total == 1 && cl_verbosity > 0) {
                     Write_Header(m, r, params, command_line);

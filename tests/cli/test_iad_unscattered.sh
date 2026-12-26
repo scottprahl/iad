@@ -40,4 +40,31 @@ while read -r spheres port baffle c C m_r m_t; do
 done < "$TEST_TMP/cases" > "$actual"
 
 compare_numeric_file "$expected" "$actual" 1.01e-4
+
+# warn once when light must leave through a closed port, and only then
+warnings() {
+    "$IAD_EXECUTABLE" -M 0 -q 8 -1 "$R_SPHERE" "$@" 2>&1 >/dev/null | grep -c "Warning: -C 0" || true
+}
+expect_warnings() {
+    count=$1
+    shift
+    [ "$(warnings "$@")" = "$count" ] || fail "expected $count warning(s) for $*"
+}
+CLOSED="100 20 0 5 0.97"
+OPEN="100 20 20 5 0.97"
+for spheres in 1 2; do
+    expect_warnings 1 -z -a 0.8 -b 1 -S $spheres -2 "$CLOSED" -C 0
+    expect_warnings 1 -r 0.1 -t 0.2 -S $spheres -2 "$CLOSED" -C 0
+    expect_warnings 0 -r 0.1 -t 0.2 -S $spheres -2 "$CLOSED"
+    expect_warnings 0 -r 0.1 -t 0.2 -S $spheres -2 "$OPEN" -C 0
+    expect_warnings 0 -r 0.1 -t 0.2 -S $spheres -2 "$CLOSED" -C 0 -V 0
+done
+expect_warnings 0 -r 0.1 -S 1 -2 "$CLOSED" -C 0
+expect_warnings 0 -r 0.1 -t 0.2 -S 1 -2 "$CLOSED" -C 0 -X
+expect_warnings 0 -z -a 0.8 -b 1 -S 0 -C 0
+
+# just one warning for a file with many rows
+count=$("$IAD_EXECUTABLE" -M 0 -C 0 -o "$TEST_TMP/rows.txt" \
+    "$ROOT_DIR/tests/rxt/convergence/two_sphere.rxt" 2>&1 >/dev/null | grep -c "Warning: -C 0" || true)
+[ "$count" = 1 ] || fail "expected 1 warning for a file, got $count"
 compare_numeric_file "$answers" "$found" 1e-3
