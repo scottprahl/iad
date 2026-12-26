@@ -52,11 +52,12 @@ TESTCLI = tests/cli/compare_numeric.py       tests/cli/lib.sh                   
         tests/cli/test_iad_one_sphere.sh     tests/cli/test_iad_one_sphere_no_mc.sh  \
         tests/cli/test_iad_options.sh        tests/cli/test_iad_two_sphere.sh        \
         tests/cli/test_iad_two_sphere_no_mc.sh  tests/cli/test_iad_slides.sh         \
-        tests/cli/test_mc_slides.sh             tests/cli/test_ez_rt_callers.sh
+        tests/cli/test_mc_slides.sh             tests/cli/test_ez_rt_callers.sh      \
+        tests/cli/test_iad_order.sh             tests/cli/test_iad_convergence.sh
 
 TESTEXP = tests/cli/expected/ad_basic.txt              tests/cli/expected/iad_basic.txt \
         tests/cli/expected/iad_basic_veryshort.txt     tests/cli/expected/iad_one_sphere_no_mc.txt \
-        tests/cli/expected/iad_two_sphere_no_mc.txt
+        tests/cli/expected/iad_two_sphere_no_mc.txt    tests/cli/expected/iad_convergence.txt
 
 RXT0 =  tests/rxt/0_sphere/basic_A.rxt   tests/rxt/0_sphere/basic_B.rxt   \
         tests/rxt/0_sphere/basic_C.rxt   tests/rxt/0_sphere/basic_D.rxt   \
@@ -92,6 +93,11 @@ RXT1 =  tests/rxt/1_sphere/510nm_phantom.rxt   tests/rxt/1_sphere/AMC.rxt       
 
 RXT2 =  tests/rxt/2_sphere/double.rxt    tests/rxt/2_sphere/example2.rxt \
         tests/rxt/2_sphere/sample_E.rxt
+
+RXTC =  tests/rxt/convergence/bad_geometry.rxt    tests/rxt/convergence/dual_beam.rxt           \
+        tests/rxt/convergence/low_absorption.rxt  tests/rxt/convergence/lost_light_1_sphere.rxt \
+        tests/rxt/convergence/medium_sample.rxt   tests/rxt/convergence/thick_sample.rxt        \
+        tests/rxt/convergence/thin_sample.rxt     tests/rxt/convergence/two_sphere.rxt
 
 export WSRC =  src/ad.w     src/ad_frsnl.w       src/ad_prime.w        src/iad_io.w          \
         src/ad_globl.w      src/ad_radau.w       src/iad_main.w                              \
@@ -160,6 +166,7 @@ dist:
 	mkdir -p    iad-$(VERSION)/tests/rxt/0_sphere
 	mkdir -p    iad-$(VERSION)/tests/rxt/1_sphere
 	mkdir -p    iad-$(VERSION)/tests/rxt/2_sphere
+	mkdir -p    iad-$(VERSION)/tests/rxt/convergence
 	mkdir -p    iad-$(VERSION)/src
 	ln $(MAIN)  iad-$(VERSION)
 	ln $(DOCS)  iad-$(VERSION)/docs
@@ -169,6 +176,7 @@ dist:
 	ln $(RXT0)    iad-$(VERSION)/tests/rxt/0_sphere
 	ln $(RXT1)    iad-$(VERSION)/tests/rxt/1_sphere
 	ln $(RXT2)    iad-$(VERSION)/tests/rxt/2_sphere
+	ln $(RXTC)    iad-$(VERSION)/tests/rxt/convergence
 	ln $(WSRC)  iad-$(VERSION)/src
 	ln $(HSRC)  iad-$(VERSION)/src
 	ln $(CSRC)  iad-$(VERSION)/src
@@ -188,6 +196,7 @@ windist: ad.exe iad.exe libiad.dll
 	mkdir -p      iad-win-$(VERSION)/tests/rxt/0_sphere
 	mkdir -p      iad-win-$(VERSION)/tests/rxt/1_sphere
 	mkdir -p      iad-win-$(VERSION)/tests/rxt/2_sphere
+	mkdir -p      iad-win-$(VERSION)/tests/rxt/convergence
 	mkdir -p      iad-win-$(VERSION)/src
 	ln ad.exe     iad-win-$(VERSION)
 	ln iad.exe    iad-win-$(VERSION)
@@ -200,6 +209,7 @@ windist: ad.exe iad.exe libiad.dll
 	ln $(RXT0)    iad-win-$(VERSION)/tests/rxt/0_sphere
 	ln $(RXT1)    iad-win-$(VERSION)/tests/rxt/1_sphere
 	ln $(RXT2)    iad-win-$(VERSION)/tests/rxt/2_sphere
+	ln $(RXTC)    iad-win-$(VERSION)/tests/rxt/convergence
 	ln $(WSRC)    iad-win-$(VERSION)/src
 	ln $(HSRC)    iad-win-$(VERSION)/src
 	ln $(CSRC)    iad-win-$(VERSION)/src

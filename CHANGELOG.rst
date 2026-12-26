@@ -15,8 +15,24 @@ Backwards-incompatible changes
     no way to report an error, so a failed inversion returned the initial
     guess as though it were an answer.  Use ``Spheres_Inverse_RT``
 
+Integrating spheres
+~~~~~~~~~~~~~~~~~~~
+These change the optical properties found from sphere measurements.
+
+*   fix one-sphere ``M_R`` when there is a baffle.  The first bounce was left out
+    of the signals for the standard and for the open port, so a 99% standard was
+    predicted to read less than 99%
+*   one-sphere ``M_T`` is the signal with the sample divided by the signal with
+    nothing in the sample port, so an empty port reads 1.  This matches the manual
+    and the two-sphere ``M_T``.  Since v3.16.1 it was also multiplied by the
+    reflectance of the wall or the standard
+*   fix two-sphere ``M_R`` and ``M_T``.  Light passing between the spheres now
+    includes the bounce off the wall, and only when that sphere has a baffle
+
 Inversion
 ~~~~~~~~~
+*   fix searches that stopped at zero absorption.  They failed, or reported no
+    absorption, for measurements that can be matched exactly
 *   replace the precomputed grid with an adaptive grid (``iad_agrid``) for initial guesses
 *   refine adaptive-grid cells that bracket the measurements, not just cells
     where the model bends.  A smooth cell containing the answer used to stay
