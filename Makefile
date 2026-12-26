@@ -174,6 +174,7 @@ dist:
 	ln $(CSRC)  iad-$(VERSION)/src
 	ln $(NRSRC) iad-$(VERSION)/src
 	ln $(OSRC)  iad-$(VERSION)/src
+	mkdir -p archives
 	zip -r archives/iad-$(VERSION) iad-$(VERSION)
 	rm -rf iad-$(VERSION)
 	cp archives/iad-$(VERSION).zip archives/iad-latest.zip
@@ -211,6 +212,7 @@ windist: ad.exe iad.exe libiad.dll
 	rm iad-win-$(VERSION)/src/*.bak
 	rm iad-win-$(VERSION)/tests/*.bak
 	rm iad-win-$(VERSION)/tests/rxt/*/*.bak
+	mkdir -p archives
 	zip -r archives/iad-win-$(VERSION) iad-win-$(VERSION)
 	rm -rf iad-win-$(VERSION)
 	cp archives/iad-win-$(VERSION).zip archives/iad-win-latest.zip
