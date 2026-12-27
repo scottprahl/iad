@@ -2128,8 +2128,7 @@ in the header or on the command line (the sample thickness, the anisotropy,
 the incidence angle, and so on).  This is how a single file can hold
 measurements of several different samples.  Table~\ref{labeltable} lists
 every label.  The comment line above the labels is not required, but
-\texttt{rxtformat.py} writes one naming each column, as in all the examples
-in this manual.
+all the examples in this manual have one that names each column.
 
 \begin{table}
 \centering
@@ -2167,7 +2166,7 @@ in this manual.
 \texttt{q} & quad pts & number of quadrature points & \texttt{-q}\\
 \end{tabular}
 \caption{Column labels for the data section of an \texttt{.rxt} file.  The
-name is the one \texttt{rxtformat.py} writes in the comment above the labels;
+name can be used in a comment above the labels;
 the option is the command-line switch that sets the same quantity for every
 line.  With \texttt{i}, the number of quadrature points is rounded up to a
 multiple of 12.  Before version 4, \texttt{M} was the number of spheres; use
@@ -2216,23 +2215,17 @@ L           r           t           w
 \end{verbatim}
 \end{minipage}
 \end{center}
-where the column of zeros for $M_U$ is no longer needed.  The script
-\texttt{rxtformat.py} in the top-level directory converts old files: it
-rewrites the header of an existing \texttt{.rxt} file, replacing the count
-with the equivalent label line and a comment naming each column.  It keeps
-every column, so the example above would become \texttt{L r t u w}; removing
-the unused \texttt{u} column is left to you.
+where the column of zeros for $M_U$ is no longer needed.  To convert an old
+file, replace the count with a line of labels.  If all of the columns are kept,
+then the labels for the example above are \texttt{L r t u w}.
 
 The oldest files begin with \texttt{IAD} rather than \texttt{IAD1} and have
 three more header values after the sphere blocks: the fraction of light that
 hits the sphere wall first, whether $M_R$ includes the specular reflection, and
 whether $M_T$ includes the unscattered transmission.  \iadprog{} no longer reads
-these files.  \texttt{rxtformat.py} converts them, moving the three values into
-constant columns labeled \texttt{f}, \texttt{c}, and \texttt{C} so that
-nothing the old file said is lost.
-\begin{verbatim}
-    prompt> python3 rxtformat.py --in-place old.rxt
-\end{verbatim}
+these files.  To convert one, change \texttt{IAD} to \texttt{IAD1}, replace the
+count with a line of labels, and move the three values from the header into
+constant columns labeled \texttt{f}, \texttt{c}, and \texttt{C}.
 
 \subsubsection{Optional wavelength entry}
 
