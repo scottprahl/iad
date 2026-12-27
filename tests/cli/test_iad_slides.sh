@@ -12,9 +12,8 @@
 # Slides: index 1.4, 1 mm thick, absorption from -E.
 #
 # No spheres are used, so no Monte Carlo lost-light estimate enters and every
-# number is deterministic.  -G n and -G f are omitted because they are
-# identical to -G t and -G b for reflectance and transmittance; the flip only
-# shows up in lost light, which test_mc_slides.sh covers.
+# number is deterministic.  test_iad_oblique_slides.sh covers -G n and -G f,
+# which turn the sample over to measure transmission.
 
 . "$(dirname "$0")/lib.sh"
 

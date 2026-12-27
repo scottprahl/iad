@@ -34,6 +34,9 @@ These change the optical properties found from sphere measurements.
 *   fix ``-i`` never finishing for samples with an index of 1 between slides
 *   fix unscattered light when the top slide absorbs.  This changes it by less than 0.001 at
     normal incidence
+*   ``iad -z`` turns the sample over for transmission with ``-G n`` and ``-G f``.  It gave the
+    transmission for ``-G t`` and ``-G b``
+*   test every ``-G`` option at several angles against Monte Carlo
 *   read data that start on the same line as the number of measurements.  They were skipped
 *   fix ``nan`` for ``-p 1``, and for two spheres when the detectors have no area
 *   remove the temporary ``-Y`` option, because the diffuse losses are correct

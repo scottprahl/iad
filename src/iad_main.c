@@ -1464,7 +1464,7 @@ int main(int argc, char **argv)
 
             Calculate_Mua_Musp(m, r, &mu_s, &mu_sp, &mu_a);
 
-            RT(r.method.quad_pts, &r.slab, &ur1, &ut1, &uru, &utu);
+            RT_Flip(m.flip_sample, r.method.quad_pts, &r.slab, &ur1, &ut1, &uru, &utu);
 
             Sp_mu_RT_Flip(m.flip_sample,
                 r.slab.n_top_slide, r.slab.n_slab, r.slab.n_bottom_slide,
