@@ -99,7 +99,7 @@ void Choose_Cone_Method(struct AD_slab_type *slab, struct AD_method_type *method
     if (slab->cos_angle == 0 || slab->cos_angle == 1) {
         Choose_Method(slab, method);
 
-        {
+        if (print_quadrature_angles) {
             double sum = 0;
 
             fprintf(stderr, "****Cone Angle          = %6.2f degrees, Cosine()=%6.4f\n",
@@ -115,7 +115,7 @@ void Choose_Cone_Method(struct AD_slab_type *slab, struct AD_method_type *method
         return;
     }
 
-    if (slab->n_slab == 1 && slab->n_top_slide == 1 && slab->n_bottom_slide == 1) {
+    if (slab->n_slab == 1) {
         nby2 = n / 2;
         Radau(0.0, slab->cos_angle, angle, weight, nby2);
 
@@ -136,7 +136,7 @@ void Choose_Cone_Method(struct AD_slab_type *slab, struct AD_method_type *method
 
         method->b_thinnest = Get_Start_Depth(angle[1], method->b_calc);
 
-        {
+        if (print_quadrature_angles) {
             double sum = 0;
 
             fprintf(stderr, "****Cone Angle          = %6.2f degrees, Cosine()=%6.4f\n",
@@ -179,7 +179,7 @@ void Choose_Cone_Method(struct AD_slab_type *slab, struct AD_method_type *method
 
     method->b_thinnest = Get_Start_Depth(angle[1], method->b_calc);
 
-    {
+    if (print_quadrature_angles) {
         double sum = 0;
 
         fprintf(stderr, "****Cone Angle          = %6.2f degrees, Cosine()=%6.4f\n",

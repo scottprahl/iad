@@ -38,6 +38,7 @@ extern double weight[MAX_QUAD_PTS + 1];
 extern double twoaw[MAX_QUAD_PTS + 1];
 extern int Martin_Hammer;
 extern int twoaw_changed;
+extern int print_quadrature_angles;
 #endif
 
 void Zero_Layer(int n, double **r, double **t);

@@ -11,6 +11,7 @@ double angle[MAX_QUAD_PTS + 1];
 double weight[MAX_QUAD_PTS + 1];
 double twoaw[MAX_QUAD_PTS + 1];
 int twoaw_changed = 1;
+int print_quadrature_angles = 0;
 int Martin_Hammer = 0;
 
 void Zero_Layer(int n, double **r, double **t)

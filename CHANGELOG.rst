@@ -26,6 +26,14 @@ These change the optical properties found from sphere measurements.
 *   ``Spheres_Inverse_RT`` stops as soon as lost light has settled
 *   ``mc_lost -L`` prints the lost light that ``iad`` uses.  The new ``-Q``, ``-E``, ``-F``,
     ``-f`` and ``-X`` options describe the second port, slide absorption, and the measurement
+*   fix the optical thickness found from unscattered transmission at an angle (``-i`` with
+    ``M_U``).  The angle outside the sample was used instead of the one inside, which made
+    ``mu_a`` 12% and ``mu_s'`` 31% too large for one sample at 60 degrees
+*   ``iad -i`` and ``ad -i`` no longer print a table of angles for every calculation.  Use
+    ``iad -x 1024`` to see it
+*   fix ``-i`` never finishing for samples with an index of 1 between slides
+*   fix unscattered light when the top slide absorbs.  This changes it by less than 0.001 at
+    normal incidence
 *   fix ``nan`` for ``-p 1``, and for two spheres when the detectors have no area
 *   remove the temporary ``-Y`` option, because the diffuse losses are correct
 *   fix one-sphere ``M_R`` when there is a baffle.  The first bounce was left out

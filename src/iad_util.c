@@ -17,9 +17,9 @@ double What_Is_B(struct AD_slab_type slab, double Tu)
 {
     double r1, r2, t1, t2, mu_in_slab;
 
-    Absorbing_Glass_RT(1.0, slab.n_top_slide, slab.n_slab, slab.cos_angle, slab.b_top_slide, &r1, &t1);
-
     mu_in_slab = Cos_Snell(1.0, slab.cos_angle, slab.n_slab);
+
+    Absorbing_Glass_RT(slab.n_slab, slab.n_top_slide, 1.0, mu_in_slab, slab.b_top_slide, &r1, &t1);
 
     Absorbing_Glass_RT(slab.n_slab, slab.n_bottom_slide, 1.0, mu_in_slab, slab.b_bottom_slide, &r2, &t2);
 
@@ -30,13 +30,13 @@ double What_Is_B(struct AD_slab_type slab, double Tu)
         return (0.001);
 
     if (r1 == 0 || r2 == 0)
-        return (-slab.cos_angle * log(Tu / t1 / t2));
+        return (-mu_in_slab * log(Tu / t1 / t2));
 
     {
         double B;
 
         B = t1 * t2;
-        return (-slab.cos_angle * log(2 * Tu / (B + sqrt(B * B + 4 * Tu * Tu * r1 * r2))));
+        return (-mu_in_slab * log(2 * Tu / (B + sqrt(B * B + 4 * Tu * Tu * r1 * r2))));
     }
 
 }
@@ -135,6 +135,7 @@ double bcalc2b(double bcalc)
 void Set_Debugging(unsigned long debug_level)
 {
     g_util_debugging = debug_level;
+    print_quadrature_angles = Debug(DEBUG_ANGLES);
 }
 
 int Debug(unsigned long mask)

@@ -215,13 +215,16 @@ buried its four numbers under the table and anything reading that output got
 the table first.  Diagnostics belong on |stderr|, where they can be watched or
 discarded without disturbing the answer.
 
+Even there it is thousands of lines for a single inversion, so nothing is printed unless
+|print_quadrature_angles| is set.  In \.{iad} this is done with \.{-x 1024}.
+
 The running total exists to be looked at: |twoaw| should sum to one, and a
 sum that does not is the quickest sign that the quadrature is wrong.  Its
 declaration used to sit after the first statement of the block, which is not
 allowed in the C this project claims to be written in.
 
 @<print angles@>=
-    {
+    if (print_quadrature_angles) {
         double sum = 0;
 
         fprintf(stderr, "****Cone Angle          = %6.2f degrees, Cosine()=%6.4f\n",
@@ -244,13 +247,16 @@ standard method for choosing the quadrature points.
         return;
     }
 
-@ When there is no index of refraction change, there is no critical angle
-to worry about.  Since we want the cone angle to be included as one of our
+@ When the index of refraction of the slab is one, there is no critical angle
+to worry about.  This is true even when there are slides, because light in the slab
+can always return to the air at the same angle.  Including the critical angle anyway would
+make the smallest angle zero, and then the starting layer would have no thickness and
+could never be doubled to the thickness of the slab.  Since we want the cone angle to be included as one of our
 angles, we use Radau quadrature.  That way both the cone angle and
 perpendicular angles are included.
 
 @<Special case when no index of refraction change@>=
-    if (slab->n_slab == 1 && slab->n_top_slide == 1 && slab->n_bottom_slide == 1) {
+    if (slab->n_slab == 1) {
         nby2 = n / 2;
         Radau(0.0, slab->cos_angle, angle, weight, nby2);
 

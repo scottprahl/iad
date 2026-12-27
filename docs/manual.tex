@@ -955,6 +955,11 @@ fixes its slide absorption at zero.
 Compares $M_R$ and $M_T$ with values from the ray tracer in \texttt{tests/ray\_trace}.
 It covers one and two spheres, slides on either or both sides, and absorbing slides.
 
+\item[\texttt{test\_iad\_oblique.sh}]
+Checks light incident at an angle: that unscattered transmission gives the right optical
+thickness, that unscattered light equals the total when nothing scatters, and that samples
+with an index of 1 between slides finish.
+
 \item[\texttt{test\_ad\_basic.sh}]
 Checks the forward adding-doubling executable \texttt{ad}.  This is not an
 \iadprog{} inversion test, but it validates the forward solver that
@@ -3323,7 +3328,8 @@ Python interface is being brought into parity with these same flags.
 \texttt{ -x 128              }& show sphere gain calculations                  \\
 \texttt{ -x 256              }& show every calculation                         \\
 \texttt{ -x 512              }& show Monte Carlo internals                     \\
-\texttt{ -x 1023             }& all of the above                               \\
+\texttt{ -x 1024             }& show quadrature angles for oblique light       \\
+\texttt{ -x 2047             }& all of the above                               \\
 \end{tabular}
 \end{center}
 

@@ -146,12 +146,13 @@ static double R1(double ni, double nt)
 void Sp_mu_RT(double n_top, double n_slab, double n_bottom,
     double tau_top, double tau_slab, double tau_bottom, double mu, double *r, double *t)
 {
-    double r_top, r_bottom, t_top, t_bottom, mu_slab, beer, denom, temp, mu_in_slab;
+    double r_front, r_top, r_bottom, t_top, t_bottom, mu_slab, beer, denom, temp, mu_in_slab;
     *r = 0;
     *t = 0;
-    Absorbing_Glass_RT(1.0, n_top, n_slab, mu, tau_top, &r_top, &t_top);
+    Absorbing_Glass_RT(1.0, n_top, n_slab, mu, tau_top, &r_front, &t_top);
 
     mu_in_slab = Cos_Snell(1.0, mu, n_slab);
+    Absorbing_Glass_RT(n_slab, n_top, 1.0, mu_in_slab, tau_top, &r_top, &t_top);
     Absorbing_Glass_RT(n_slab, n_bottom, 1.0, mu_in_slab, tau_bottom, &r_bottom, &t_bottom);
 
     mu_slab = Cos_Snell(1.0, mu, n_slab);
@@ -169,12 +170,12 @@ void Sp_mu_RT(double n_top, double n_slab, double n_bottom,
     }
 
     if (beer == 0.0) {
-        *r = r_top;
+        *r = r_front;
     }
     else {
         temp = t_top * beer;
         denom = 1 - r_top * r_bottom * beer * beer;
-        *r = r_top + r_bottom * temp * temp / denom;
+        *r = r_front + r_bottom * temp * temp / denom;
         *t = t_bottom * temp / denom;
     }
 

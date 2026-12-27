@@ -132,6 +132,7 @@ runs to the |a=1| edge, stops there, and reports only that it did not settle
 @d DEBUG_SPHERE_GAIN            128
 @d DEBUG_EVERY_CALC             256
 @d DEBUG_MC                     512
+@d DEBUG_ANGLES                1024
 @d DEBUG_ANY                      0xFFFFFFFF
 
 @d UNKNOWN                        0

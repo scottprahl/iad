@@ -396,12 +396,13 @@ The optical thickness of the slab is |tau_slab|.
 @ @<Definition for |Sp_mu_RT|@>=
     @<Prototype for |Sp_mu_RT|@>
 {
-    double r_top, r_bottom, t_top, t_bottom, mu_slab, beer, denom, temp, mu_in_slab;
+    double r_front, r_top, r_bottom, t_top, t_bottom, mu_slab, beer, denom, temp, mu_in_slab;
     *r=0;
     *t=0;
-    Absorbing_Glass_RT(1.0, n_top, n_slab, mu, tau_top, &r_top, &t_top);
+    Absorbing_Glass_RT(1.0, n_top, n_slab, mu, tau_top, &r_front, &t_top);
 
     mu_in_slab = Cos_Snell(1.0, mu, n_slab);
+    Absorbing_Glass_RT(n_slab, n_top, 1.0, mu_in_slab, tau_top, &r_top, &t_top);
     Absorbing_Glass_RT(n_slab, n_bottom, 1.0, mu_in_slab, tau_bottom, &r_bottom, &t_bottom);
 
     @<Calculate |beer|@>@;
@@ -436,9 +437,9 @@ version is now correct
     }
 
 @ If $r_{\rm top}$ is the reflection for the top and $r_{\rm bottom}$ is that for the
-bottom surface then the total reflection will be
+bottom surface, both for light inside the slab, then the total reflection will be
 $$
-r = r_{\rm top} + {r_{\rm bottom}t_{\rm top}^2 \exp(-2\tau/\mu) \over
+r = r_{\rm front} + {r_{\rm bottom}t_{\rm top}^2 \exp(-2\tau/\mu) \over
 1 - r_{\rm top}  r_{\rm bottom} \exp(-2\tau/\mu)}
 $$
 and the transmission is
@@ -446,8 +447,9 @@ $$
 t= {t_{\rm top} t_{\rm bottom} \exp(-\tau/\mu)\over
 1 - r_{\rm top}  r_{\rm bottom} \exp(-2\tau/\mu)}
 $$
-where $\mu$ is the angle inside the slab and $\tau$ is the optical
-thickness of the slab.
+where $\mu$ is the cosine of the angle inside the slab and $\tau$ is the optical
+thickness of the slab.  Here $r_{\rm front}$ is the reflection of the top for light
+arriving from the air.  It equals $r_{\rm top}$ unless the top slide absorbs light.
 
 I have already calculated the reflections and the exponential attenuation, so
 I can just plug into the formula after making sure that it is really necessary.
@@ -459,11 +461,11 @@ in the numerator of the fraction used to calculate the reflection.
 
 @<Calculate |r| and |t|@>=
     if (beer==0.0){
-        *r=r_top;
+        *r=r_front;
     } else {
         temp = t_top*beer;
         denom = 1 - r_top * r_bottom * beer * beer;
-        *r = r_top + r_bottom*temp * temp  / denom;
+        *r = r_front + r_bottom*temp * temp  / denom;
         *t = t_bottom*temp/ denom;
   }
 

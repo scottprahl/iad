@@ -139,6 +139,7 @@ up much space so here it is.
     double weight[MAX_QUAD_PTS+1];
     double twoaw[MAX_QUAD_PTS+1];
     int twoaw_changed=1;
+    int print_quadrature_angles=0;
     int Martin_Hammer=0;
 
 @ @<External variables to export from AD Globals@>=
@@ -148,6 +149,7 @@ up much space so here it is.
     extern double twoaw[MAX_QUAD_PTS+1];
     extern int Martin_Hammer;
     extern int twoaw_changed;
+    extern int print_quadrature_angles;
     #endif
 
 @*1 Global routines.

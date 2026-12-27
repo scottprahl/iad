@@ -87,11 +87,15 @@ a simple check to ensure that the the indices are different before
 calculating the bottom reflection.  Most of the time the |r1==r2|,
 but there are always those annoying special cases.
 
-@<Calculate specular reflection and transmission@>=
-    Absorbing_Glass_RT(1.0, slab.n_top_slide, slab.n_slab,
-                       slab.cos_angle, slab.b_top_slide, &r1, &t1);
+Both reflections are for light that is inside the sample, because they
+describe light that bounces back and forth there.  When the top slide absorbs light, this
+differs from the reflection of light arriving from the air.
 
+@<Calculate specular reflection and transmission@>=
     mu_in_slab = Cos_Snell(1.0, slab.cos_angle, slab.n_slab);
+
+    Absorbing_Glass_RT(slab.n_slab, slab.n_top_slide, 1.0,
+                       mu_in_slab, slab.b_top_slide, &r1, &t1);
 
     Absorbing_Glass_RT(slab.n_slab, slab.n_bottom_slide, 1.0,
                        mu_in_slab, slab.b_bottom_slide, &r2, &t2);
@@ -119,23 +123,24 @@ and the unscattered transmission is
 $$
 T_c = t_1 t_2 \exp(-b/\nu)
 $$
-where |b| is the optical thickness and $\nu$ is |slab.cos_angle|.  Clearly,
+where |b| is the optical thickness and $\nu$ is the cosine of the angle inside the
+sample, |mu_in_slab|.  Clearly,
 $$
 b = - \nu\ln\left({T_c\over t_1 t_2} \right)
 $$
 
 @<Solve if multiple internal reflections are not present@>=
     if (r1 == 0 || r2 == 0)
-        return (-slab.cos_angle*log(Tu / t1 / t2));
+        return (-mu_in_slab*log(Tu / t1 / t2));
 
 
 @ Well I kept putting it off, but now comes the time to solve
 the following equation for |b|
 $$
-T_c = {t_1 t_2\exp(-b)\over 1-r_1r_2 \exp(-2b)}
+T_c = {t_1 t_2\exp(-b/\nu)\over 1-r_1r_2 \exp(-2b/\nu)}
 $$
 We note immediately that this is a quadratic equation in
-$x=\exp(-b)$.
+$x=\exp(-b/\nu)$.
 $$
 r_1r_2T_c x^2 + t_1 t_2 x -T_c =0
 $$
@@ -181,7 +186,7 @@ $$
     double B;
 
     B = t1 * t2;
-    return (-slab.cos_angle*log(2 * Tu /(B+sqrt(B*B+ 4*Tu * Tu * r1 * r2))));
+    return (-mu_in_slab*log(2 * Tu /(B+sqrt(B*B+ 4*Tu * Tu * r1 * r2))));
 }
 
 @*1 Estimating R and T.
@@ -425,6 +430,7 @@ double bcalc2b(double bcalc)
     @<Prototype for |Set_Debugging|@>
 {
     g_util_debugging = debug_level;
+    print_quadrature_angles = Debug(DEBUG_ANGLES);
 }
 
 @
