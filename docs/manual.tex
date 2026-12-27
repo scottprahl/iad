@@ -698,26 +698,54 @@ In that case the correction is done even if the first fit fails, and only the la
 \subsection{What the marks mean}
 \label{marks}
 
-Each row of the output ends with a mark.
+Each row of the output ends with a mark.  Anything but \texttt{*} means that the row
+failed.  The marks are also shown on the screen while a file is processed, where a digit is the
+last digit of the number of Monte Carlo calculations done so far.
 
 \begin{center}
-\begin{tabular}{cp{9.5cm}}
-Mark & Meaning\\
+\small
+\begin{tabular}{cp{3.7cm}p{6.6cm}}
+Mark & Meaning & What to check\\
 \hline
-\texttt{*} & everything that was measured or given matches\\
-\texttt{x} & no sample was found that matches everything; the best one is shown\\
-\texttt{+} & the search reached the iteration limit\\
-\texttt{C} & the known values contradict each other\\
-\texttt{N} & not enough is known to find an answer\\
-\texttt{R}, \texttt{r} & $M_R$ is too large or too small\\
-\texttt{T}, \texttt{t} & $M_T$ is too large or too small\\
-\texttt{U}, \texttt{u} & $M_U$ is too large or too small\\
-\texttt{!} & $M_R+M_T>1$\\
-\texttt{L} & the lost light puts the measurements out of reach\\
-\texttt{m} & the lost-light correction failed\\
-\texttt{P} & the port sizes are not possible\\
+\rule{0pt}{2.6ex}\texttt{*} & everything that was measured or given matches & \\[1mm]
+\texttt{x} & no sample was found that matches everything; the best one is shown &
+   Compare the measured and fitted columns.  Known values may not suit the sample, or
+   \texttt{-e} may be too small for noisy data.\\[1mm]
+\texttt{+} & the search stopped after 200 iterations & As for \texttt{x}.\\[1mm]
+\texttt{R} & $M_R$ is too large & It must not exceed 1.  With two spheres, $M_R$ times the
+   reflectance of the standard must not exceed 1.\\[1mm]
+\texttt{r} & $M_R$ is too small & It is negative, or less than the surfaces of the sample reflect.  Check the
+   indices of refraction, the dark measurement, and \texttt{-c}, which is 0 when the specular reflection
+   leaves the sphere.\\[1mm]
+\texttt{T} & $M_T$ is too large & It is more than a clear sample transmits.  Check the 100\% measurement, the indices of
+   refraction, and \texttt{-C}.\\[1mm]
+\texttt{t} & $M_T$ is too small & It is negative.  Check the dark measurement.\\[1mm]
+\texttt{U} & $M_U$ is too large & The unscattered light included in $M_T$ (\texttt{-C} times $M_U$) is more than $M_T$.\\[1mm]
+\texttt{u} & $M_U$ is too small & It is negative.\\[1mm]
+\texttt{!} & $M_R+M_T>1$ & This is only tested without spheres.\\[1mm]
+\texttt{P} & the beam or port sizes are not possible & The beam must be wider than zero, narrower than both sample
+   ports, and no wider than the entrance port.  With \texttt{-C 0} it must fit through an open
+   exit port.  When two spheres are used together, both must have the same sample port diameter.\\[1mm]
+\texttt{?} & the description of a sphere is not possible & Each port must be less than 20\% of the area of its
+   sphere.  The reflectances of the walls, detectors, and standards must be between 0 and 1.\\[1mm]
+\texttt{C} & the known values contradict each other & Remember that $b=(\mu_a+\mu_s)d$ and
+   $a=\mu_s/(\mu_a+\mu_s)$.\\[1mm]
+\texttt{N} & not enough is known to find an answer & Different samples would match equally well.  Give one more measurement or
+   known value.\\[1mm]
+\texttt{L} & the lost light puts the measurements out of reach & Even a sample that absorbs nothing would be too dim.
+   Check the port and beam diameters and the sample thickness.  Use \texttt{-x 8} to see by how much the measurements are missed.\\[1mm]
+\texttt{m} & the lost-light correction failed & A search failed after lost light was included, although some sample
+   may match.  Use \texttt{-M 0} to see the results without lost light.\\
 \end{tabular}
 \end{center}
+
+The fitted values and the optical properties are zero when the measurements or the description of the
+experiment are refused.  For \texttt{x} and \texttt{+} they are the best that was found.  For
+\texttt{L} and \texttt{m} the optical properties are the last ones that worked, and the fitted values
+show what those properties give with the latest estimate of the lost light.
+
+A row is still marked \texttt{*} when \texttt{-M} stops the lost-light calculation before it has
+settled.  With \texttt{-M 0} or \texttt{-M 1}, \texttt{*} only means that the last search matched the measurements.
 
 \clearpage
 \section{Installation}
@@ -1088,14 +1116,14 @@ r
 \end{verbatim}
 and the output of \texttt{iad basic\_A} is
 \begin{verbatim}
-Meas    Calc    Meas    Calc    Calc    Calc    Calc    Error
-M_R     M_R     M_T     M_T     mu_a    mu_s'   g       Number
-[---]   [---]   [---]   [---]   [1/mm]  [1/mm]  [---]   [---]
-0.2993  0.2993  0.0000  0.0000  0.1008  1.0000  0.0000   0
-0.1722  0.1722  0.0000  0.0000  0.3022  1.0000  0.0000   0
-0.1308  0.1308  0.0000  0.0000  0.5036  1.0000  0.0000   0
-0.1096  0.1096  0.0000  0.0000  0.7049  1.0000  0.0000   0
-0.0966  0.0966  0.0000  0.0000  0.9062  1.0000  0.0000   0
+Meas    Calc    Meas    Calc    Calc    Calc    Calc    Mark
+M_R     M_R     M_T     M_T     mu_a    mu_s'   g
+[---]   [---]   [---]   [---]   [1/mm]  [1/mm]  [---]
+0.2993  0.2993  0.0000  0.0000  0.1008  1.0000  0.0000   *
+0.1722  0.1722  0.0000  0.0000  0.3022  1.0000  0.0000   *
+0.1308  0.1308  0.0000  0.0000  0.5036  1.0000  0.0000   *
+0.1096  0.1096  0.0000  0.0000  0.7049  1.0000  0.0000   *
+0.0966  0.0966  0.0000  0.0000  0.9062  1.0000  0.0000   *
 \end{verbatim}
 and the absorption coefficients are recovered with an error of about
 0.5\% when only the reflectance measurement is available.
@@ -3537,56 +3565,90 @@ Convert your data using the \iadprog{} program as outlined in Section 6.
 \section*{Appendix 1: Error Codes}
 \addcontentsline{toc}{section}{Appendix 1: Error Codes}
 
+\subsection*{Errors in one row}
 
-\begin{table}[!b]
+A row that fails does not stop \iadprog{}.  The mark at the end of the row says why it failed, and
+section~\ref{marks} explains what to check.  When a measurement is given on the command line, a sentence is printed as well.
+Programs that use the library \texttt{libiad} get a number instead.
+
 \begin{center}
-\begin{tabular}{cp{10cm}}
- Error & Description\\[3mm]
-
- 0     & No error\\[2mm]
-
- 1     & The algorithm did not converge after 5000 iterations.\\[2mm]
-
- 2     & Too little reflected light, $M_R < 0$.   \\
- 3     & Too much reflected light, $M_R > 1$.     \\
- 4     & Too little transmitted light, $M_T < 0$.  \\
- 5     & Too much transmitted light, $M_T > 1$.  \\
- 6     & Too little unscattered light, $M_U < 0$. \\
- 7     & Too much unscattered light, $M_U > 1$.    \\
- 8     & Too much light, $M_R+M_T > 1$.\\[2mm]
-
- 9     & Estimated non-absorbing sample but $M_T>M_U$  \\
- 10    & Estimated unscattered transmittance exceeds $M_T$\\
- 11    & Estimated Fresnel reflectance exceeds $M_R$.\\
- 12    & Estimated total reflectance $M_R>1$.  \\
- 13    & Estimated total transmittance $M_T>1$. \\
- 14    & Estimated total reflection and transmittance $M_R+M_T>1$. \\
- 15    & Estimated total light $M_R+M_T+M_U>1$.\\[2mm]
-
- 16    & Diameter of sample port is invalid. \\
- 17    & Diameter of entrance port is invalid. \\
- 18    & Diameter of detector port is invalid.\\[2mm]
-
- 19    & Reflectance of sphere wall is invalid. \\
- 20    & Reflectance of detector is invalid. \\
- 21    & Reflectance of calibration standard is invalid.\\[2mm]
-
- 22    & Internal value $\gamma$ is not valid. \\
- 23    & Internal value $f$ (fraction of light hitting the wall first) is invalid. \\
- 24    & Internal value for phase function is invalid.\\[2mm]
-
- 25    & Value for number of quadrature points must be a multiple of 4. \\
- 26    & Value for default anisotropy must be $-1<g<1$ \\
- 27    & Value for number of layers is too large.\\[2mm]
- 
- 28    & Insufficient memory to allocate necessary data structures.\\
- 29    & File error \\[2mm]
-
- 30    & Too much lost light.\\
- 31    & Too little reflectance for the measured transmittance \\[2mm]
+\begin{tabular}{ccl}
+Number & Mark & Meaning\\
+\hline
+\rule{0pt}{2.6ex}0 & \texttt{*} & success\\
+1 & \texttt{+} & the search reached the limit of 200 iterations\\[2mm]
+16 & \texttt{?} & the sample port is too large for the sphere\\
+17 & \texttt{?} & the entrance or exit port is too large for the sphere\\
+18 & \texttt{?} & the detector port is too large for the sphere\\
+19 & \texttt{?} & the reflectance of a sphere wall is not between 0 and 1\\
+20 & \texttt{?} & the reflectance of a detector is not between 0 and 1\\
+21 & \texttt{?} & the standard for $M_R$ is not between 0 and 1\\
+23 & \texttt{?} & the fraction for \texttt{-f} is not between 0 and 1\\
+25 & \texttt{?} & there are fewer than four quadrature points\\
+39 & \texttt{?} & the standard for $M_T$ is not between 0 and 1\\[2mm]
+32 & \texttt{r} & $M_R$ is too small\\
+33 & \texttt{R} & $M_R$ is too large\\
+34 & \texttt{t} & $M_T$ is too small\\
+35 & \texttt{T} & $M_T$ is too large\\
+36 & \texttt{u} & $M_U$ is too small\\
+37 & \texttt{U} & $M_U$ is too large\\
+38 & \texttt{!} & $M_R+M_T>1$ without spheres\\[2mm]
+40 & \texttt{x} & the search stopped without a match\\
+41 & \texttt{m} & the lost-light correction failed\\
+47 & \texttt{L} & the lost light puts the measurements out of reach\\[2mm]
+42 & \texttt{P} & the beam is not narrower than a sample port\\
+43 & \texttt{P} & the beam is wider than the entrance port\\
+44 & \texttt{P} & the sample ports of the two spheres differ\\
+45 & \texttt{P} & the beam is wider than the open exit port\\
+46 & \texttt{P} & the beam has no width\\[2mm]
+48 & \texttt{C} & the known values contradict each other\\
+49 & \texttt{N} & not enough is known\\
 \end{tabular}
 \end{center}
-\end{table}
+
+\subsection*{Errors that stop the program}
+
+These are printed on the screen.  When a data file is at fault, the rows before the bad one have already been analyzed and saved.
+
+\begin{center}
+\small
+\begin{tabular}{p{5cm}p{6.1cm}}
+Message & Cause\\
+\hline
+\rule{0pt}{2.6ex}\texttt{Error in the command line} & The value of an option is not a number or is outside the limits shown.  This is also printed when known
+   values on the command line contradict each other.\\[1mm]
+\texttt{Error in the command-line argument for -1} (or \texttt{-2}) & A sphere needs five numbers in one pair of quotes.\\[1mm]
+\texttt{the number of quadrature points must be a multiple of 12} & Oblique light (\texttt{-i}) needs \texttt{-q} 12, 24, \ldots\\[1mm]
+\texttt{unknown option} & There is no such option.  All of the options are listed.\\[1mm]
+\texttt{A dual-beam measurement is specified, but} \ldots & \texttt{-X} cannot be used with two spheres, with light that hits the wall first
+   (\texttt{-f}), or with a sphere that has no sample port.\\[1mm]
+\texttt{Could not open} \ldots & The data file does not exist, or the output file cannot be written.\\[1mm]
+\texttt{The -o option cannot be used with multiple input files} & Analyze the files one at a time, or leave out \texttt{-o}.\\[1mm]
+\texttt{iad input files must begin with IAD1} & It is not a data file, or it is a very old one (section~\ref{nummeasures}).\\[1mm]
+\texttt{is not a number} & There is text where a number should be.  The line of the file is given.  Comments must start with \texttt{\#}.\\[1mm]
+\texttt{there should be} \ldots{} \texttt{values, but this has} \ldots & A row does not have one value for each column.\\[1mm]
+\texttt{column} \ldots{} \texttt{but must be} \ldots & The value is outside the limits for that column, which are those of the option with the same letter.\\[1mm]
+\texttt{should be the number of measurements in each row (1 to 7) or a letter for each column} & The line before the data is wrong, or the header has too
+   many or too few numbers.\\[1mm]
+\texttt{Column labels must have at least one 'r', 't', or 'u'} & There is no column of measurements.\\[1mm]
+\texttt{legend variable} \ldots{} \texttt{unimplemented} & Table~\ref{labeltable} has the letters that can be used.\\
+\end{tabular}
+\end{center}
+
+A data file with a header but no rows is not an error.  The output just has no rows.
+
+\subsection*{Warnings}
+
+These do not stop the calculation.  They are not printed with \texttt{-V 0}.
+
+\begin{itemize}
+\item \texttt{-C 0 means unscattered light leaves through the exit port}, but that port is closed or
+      narrower than the beam.  Use \texttt{-C 1} if the port was closed.
+\item \texttt{the beam is wider than the exit port}, and the port holds the standard.  All of the unscattered light is assumed to hit
+      the standard, although some of it hits the wall.
+\item \texttt{More is known than needed to find a, b, and g}.  The errors in $M_R$ and $M_T$ are made as small as possible
+      together.
+\end{itemize}
 
 \clearpage
 \section*{Appendix 2: Optical Properties}

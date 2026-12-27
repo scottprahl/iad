@@ -6,8 +6,8 @@ v4.0.0 (29 Jul 2026)
 
 Backwards-incompatible changes
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-*   remove the faulty power-law forms of ``-F`` (``-F 'P 500 1.0 -1.3'`` and
-    ``-F 'R 500 1.0 -1.3'``); the other uses of ``-F`` are unchanged
+*   remove the faulty power law for ``mu_s'`` (``-F 'R 500 1.0 -1.3'``).  The one for ``mu_s``
+    (``-F 'P 500 1.0 -1.3'``) and the other uses of ``-F`` are unchanged
 *   only ``M_R`` with a known ``a``, ``mu_a``, ``mu_s``, or ``mu_s'`` now uses the real thickness of
     the sample.  It used to assume that the sample was infinitely thick.  For example,
     ``iad -r 0.3 -F 2 -g 0.5`` now finds ``mu_a=0.033`` and not 0.194 per mm.  Add ``-t 0`` if
