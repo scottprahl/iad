@@ -234,7 +234,8 @@ static void print_error_legend(void)
     fprintf(stderr, "   x  ==> No solution found      ");
     fprintf(stderr, "   m  ==> Lost-light correction failed\n");
     fprintf(stderr, "   P  ==> Port geometry is wrong ");
-    fprintf(stderr, "   L  ==> Lost light puts data out of reach\n\n");
+    fprintf(stderr, "   L  ==> Lost light puts data out of reach\n");
+    fprintf(stderr, "   ?  ==> Sphere description is wrong\n\n");
 }
 
 static char what_char(int err)
