@@ -4,11 +4,11 @@ These do not depend on the version of Python, so the wheel works with all of the
 `make clib` copies the C files into the directory `csrc`.
 """
 
-import glob
 import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 from setuptools import Distribution, setup
 from setuptools.command.bdist_wheel import bdist_wheel
@@ -20,8 +20,8 @@ PROGRAM = "mc_lost.exe" if sys.platform == "win32" else "mc_lost"
 
 def version():
     """Return the version of the C code, 4-0-0 becomes 4.0.0."""
-    with open("csrc/version.c", encoding="utf-8") as file:
-        return re.search(r'VersionShort = "([^"]+)"', file.read())[1].replace("-", ".")
+    text = Path("csrc/version.c").read_text(encoding="utf-8")
+    return re.search(r'VersionShort = "([^"]+)"', text)[1].replace("-", ".")
 
 
 class Build(build_py):
@@ -30,8 +30,8 @@ class Build(build_py):
     def run(self):
         """Create the library and the program."""
         super().run()
-        out = os.path.join(self.build_lib, "iadpython_clib")
-        os.makedirs(out, exist_ok=True)
+        out = Path(self.build_lib) / "iadpython_clib"
+        out.mkdir(parents=True, exist_ok=True)
 
         compiler = os.environ.get("CC", "gcc" if sys.platform == "win32" else "cc").split()
         # the same as in src/Makefile, but optimized
@@ -41,12 +41,12 @@ class Build(build_py):
         else:
             flags.append("-fPIC")
 
-        main = "mc_lost_main.c"
-        code = sorted(name for name in glob.glob("csrc/*.c") if os.path.basename(name) != main)
-        library = os.path.join(out, LIBRARY)
-        program = os.path.join(out, PROGRAM)
+        main = Path("csrc/mc_lost_main.c")
+        code = sorted(str(name) for name in Path("csrc").glob("*.c") if name != main)
+        library = str(out / LIBRARY)
+        program = str(out / PROGRAM)
         subprocess.check_call([*compiler, *flags, "-shared", "-o", library, *code, "-lm"])
-        subprocess.check_call([*compiler, *flags, "-o", program, os.path.join("csrc", main), *code, "-lm"])
+        subprocess.check_call([*compiler, *flags, "-o", program, str(main), *code, "-lm"])
 
 
 class Wheel(bdist_wheel):

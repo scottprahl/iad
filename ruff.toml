@@ -1,0 +1,4 @@
+# Python files should use pathlib and not open() or os.path, see "make pathlib-check"
+extend-include = ["iadplus", "iadsum"]
+extend-exclude = ["archives", "docs", "python/build", "python/csrc"]
+lint.select = ["PTH"]

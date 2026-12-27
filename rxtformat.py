@@ -41,9 +41,9 @@ not a number or has the wrong number of values.
 """
 
 import argparse
-import os
 import re
 import sys
+from pathlib import Path
 
 # Each header slot: the description to write, and the patterns that count as
 # an existing description of that slot.  For the first six slots anything in
@@ -733,7 +733,7 @@ def main():
             print("skipping %s: not a .rxt file" % path, file=sys.stderr)
             continue
         try:
-            with open(path, encoding="utf-8", newline="") as handle:
+            with Path(path).open(encoding="utf-8", newline="") as handle:
                 original = handle.read()
             formatted = format_rxt(
                 original,
@@ -750,9 +750,9 @@ def main():
                 would_change += 1
         elif args.in_place:
             if formatted != original:
-                with open(path, "w", encoding="utf-8", newline="") as handle:
+                with Path(path).open("w", encoding="utf-8", newline="") as handle:
                     handle.write(formatted)
-                print("reformatted %s" % os.path.basename(path))
+                print("reformatted %s" % Path(path).name)
         else:
             sys.stdout.write(formatted)
 

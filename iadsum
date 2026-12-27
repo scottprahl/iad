@@ -32,6 +32,7 @@ in the iadpython repository.
 # pylint: disable=consider-using-f-string
 
 from datetime import datetime
+from pathlib import Path
 import argparse
 import shlex
 import os
@@ -46,7 +47,7 @@ from enum import Enum
 import numpy as np
 
 if not os.access(os.environ.get('MPLCONFIGDIR', ''), os.W_OK):
-    os.environ['MPLCONFIGDIR'] = os.path.join(tempfile.gettempdir(), 'iad-matplotlib')
+    os.environ['MPLCONFIGDIR'] = str(Path(tempfile.gettempdir()) / 'iad-matplotlib')
 
 import matplotlib
 
@@ -204,7 +205,7 @@ def plot_results(results, item, bp, ylabel, figure_ext='.svg'):
     plt.legend()
     plt.savefig(out_filename)
     plt.close()
-    return os.path.basename(out_filename)
+    return Path(out_filename).name
 
 def append_graph_cell(nb, header, graph):
     """Append a Markdown image cell to a summary notebook.
@@ -230,12 +231,11 @@ def append_file_cell(nb, header, file):
         header: Markdown-style comment header for the code cell.
         file: Path to the file whose basename should be opened by the notebook.
     """
-    base = os.path.basename(file)
+    base = Path(file).name
     cell_text = header + '\n'
-    cell_text += 'with open("' + base + '", "r", encoding="utf-8") as file:\n'
-    cell_text += '    file_contents = file.read()\n'
+    cell_text += 'from pathlib import Path\n'
     cell_text += '\n'
-    cell_text += 'print(file_contents)\n'
+    cell_text += 'print(Path(%r).read_text(encoding="utf-8"))\n' % base
     nb.cells.append(new_code_cell(cell_text))
 
 
@@ -366,7 +366,7 @@ def output_version(output_filename):
         ValueError: If the output file does not contain the expected version
             header.
     """
-    with open(output_filename, 'r', encoding='utf-8') as file:
+    with Path(output_filename).open('r', encoding='utf-8') as file:
         first_line = file.readline()
 
     match = re.search(r'Inverse Adding-Doubling iadp (\S+)', first_line)
@@ -455,7 +455,7 @@ def write_html_summary(html_path, summary_command, version_links,
         links: Iterable of ``(display_path, href_path)`` report links.
         graph_items: Iterable of ``(header, graph_filename)`` pairs.
     """
-    with open(html_path, 'w', encoding='utf-8') as file:
+    with Path(html_path).open('w', encoding='utf-8') as file:
         file.write('<!doctype html>\n<html lang="en">\n<head>\n')
         file.write('<meta charset="utf-8">\n')
         file.write('<title>Summary of Inverse Adding-Doubling Analysis</title>\n')
@@ -549,8 +549,8 @@ def write_pdf_summary(pdf_path, summary_command, version_links,
             ``(header, graph_filename)`` pairs.
         summary_dir: Directory containing the generated graph PDFs.
     """
-    tex_path = os.path.splitext(pdf_path)[0] + '.tex'
-    with open(tex_path, 'w', encoding='utf-8') as file:
+    tex_path = Path(pdf_path).with_suffix('.tex')
+    with tex_path.open('w', encoding='utf-8') as file:
         file.write(r'\documentclass[11pt]{article}' + '\n')
         file.write(r'\usepackage[margin=1in]{geometry}' + '\n')
         file.write(r'\usepackage{graphicx}' + '\n')
@@ -595,16 +595,16 @@ def write_pdf_summary(pdf_path, summary_command, version_links,
 
         file.write(r'\end{document}' + '\n')
 
-    command = ['pdflatex', '-interaction=batchmode', os.path.basename(tex_path)]
+    command = ['pdflatex', '-interaction=batchmode', tex_path.name]
     print('running:', ' '.join(command), flush=True)
     try:
         subprocess.run(command, cwd=summary_dir, check=True,
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                        text=True)
     except subprocess.CalledProcessError as error:
-        log_path = os.path.splitext(tex_path)[0] + '.log'
-        if os.path.exists(log_path):
-            with open(log_path, 'r', encoding='utf-8', errors='replace') as log_file:
+        log_path = tex_path.with_suffix('.log')
+        if log_path.exists():
+            with log_path.open('r', encoding='utf-8', errors='replace') as log_file:
                 lines = log_file.readlines()
             print(''.join(lines[-80:]))
         elif error.stdout:
@@ -648,7 +648,7 @@ def _read_rxt_column(input_filename, label):
     label_index = None
     values = []
 
-    with open(input_filename, 'r', encoding='utf-8') as file:
+    with Path(input_filename).open('r', encoding='utf-8') as file:
         for line in file:
             stripped = line.strip()
             if not stripped:
@@ -687,14 +687,14 @@ def get_thickness(output_filename, input_filename=None):
         ValueError: If thickness cannot be determined.
     """
     pattern = r'Sample thickness\s*=\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)'
-    with open(output_filename, 'r', encoding='utf-8') as file:
+    with Path(output_filename).open('r', encoding='utf-8') as file:
         for line in file:
             match = re.search(pattern, line)
             if match:
                 return float(match.group(1))
             if 'Sample thickness' in line and 'varies with input row' in line:
                 if input_filename is None:
-                    input_filename = os.path.splitext(output_filename)[0] + '.rxt'
+                    input_filename = Path(output_filename).with_suffix('.rxt')
                 return _read_rxt_column(input_filename, 'd')
 
     raise ValueError('Could not determine sample thickness from %s' % output_filename)
@@ -716,7 +716,7 @@ def summary_metadata(txts, report_links):
     """
     commands = []
     for txt in txts:
-        with open(txt, 'r', encoding='utf-8') as file:
+        with Path(txt).open('r', encoding='utf-8') as file:
             file.readline()
             second_line = file.readline()
             cmd = re.sub(r'^# ', '', second_line)
@@ -765,12 +765,10 @@ def create_summary_directory(directory):
         Base path for summary artifacts, without extension.
     """
     base='summary'
-    notebook_dir = os.path.join(directory, base)
+    notebook_dir = Path(directory) / base
+    notebook_dir.mkdir(parents=True, exist_ok=True)
 
-    if not os.path.exists(notebook_dir):
-        os.makedirs(notebook_dir)
-
-    return os.path.join(notebook_dir, base)
+    return str(notebook_dir / base)
 
 
 def find_reports_in_dir(directory):
@@ -783,16 +781,12 @@ def find_reports_in_dir(directory):
         List of report paths, excluding checkpoint and summary directories.
     """
     report_paths = []
-    for root, dirs, files in os.walk(directory):
-        if '.ipynb_checkpoints' in dirs:
-            dirs.remove('.ipynb_checkpoints')  # Skip .ipynb_checkpoints directory
-        if 'summary' in dirs:
-            dirs.remove('summary')  # Skip summary directory
-        for file in files:
-            ext = os.path.splitext(file)[1].lower()
-            stem = os.path.splitext(file)[0]
-            if ext in REPORT_EXTENSIONS and not stem.endswith(PLOT_SUFFIXES):
-                report_paths.append(os.path.join(root, file))
+    for path in sorted(Path(directory).rglob('*')):
+        if {'.ipynb_checkpoints', 'summary'} & set(path.relative_to(directory).parts[:-1]):
+            continue
+        if path.suffix.lower() in REPORT_EXTENSIONS and not path.stem.endswith(PLOT_SUFFIXES):
+            if path.is_file():
+                report_paths.append(path)
     return report_paths
 
 
@@ -807,7 +801,7 @@ def report_output_mode(report_paths):
     """
     counts = {'notebook': 0, 'html': 0, 'pdf': 0}
     for path in report_paths:
-        ext = os.path.splitext(path)[1].lower()
+        ext = Path(path).suffix.lower()
         counts[REPORT_EXTENSIONS[ext]] += 1
 
     # Tie-break in favor of richer editable formats.
@@ -822,19 +816,17 @@ def txt_for_report(report_path):
             report.
 
     Returns:
-        Matching ``.txt`` path, or an empty string when no unambiguous sibling
+        Matching ``.txt`` path, or ``None`` when no unambiguous sibling
         exists.
     """
-    stem_txt = os.path.splitext(report_path)[0] + '.txt'
-    if os.path.exists(stem_txt):
+    stem_txt = report_path.with_suffix('.txt')
+    if stem_txt.exists():
         return stem_txt
 
-    directory = os.path.dirname(report_path)
-    txts = [os.path.join(directory, item) for item in os.listdir(directory)
-            if item.endswith('.txt')]
+    txts = list(report_path.parent.glob('*.txt'))
     if len(txts) == 1:
         return txts[0]
-    return ''
+    return None
 
 def read_txt(txt_path):
     """Read an ``iad`` output file and derive additional optical properties.
@@ -872,26 +864,6 @@ def read_txt(txt_path):
 
     return [lam, mr,cr,mt,ct,mua,musp,g,mus,b,a,success]
 
-def get_directory_list(path):
-    """Split a path into all directory components.
-
-    Args:
-        path: Path to split.
-
-    Returns:
-        List of path components from root to leaf.
-    """
-    directories = []
-    while True:
-        path, directory = os.path.split(path)
-        if directory != "":
-            directories.append(directory)
-        else:
-            if path != "":
-                directories.append(path)
-            break
-    return list(reversed(directories))
-
 def main():
     """Run the ``iadsum`` command-line interface.
 
@@ -915,7 +887,7 @@ def main():
     parser.set_defaults(output_mode=None)
     args = parser.parse_args()
 
-    abs_dir = os.path.abspath(args.directory)
+    abs_dir = Path(args.directory).resolve()
     abs_reports = find_reports_in_dir(abs_dir)
     if not abs_reports:
         print('no iadplus reports found in "%s"' % args.directory)
@@ -929,7 +901,7 @@ def main():
     seen_txts = set()
     for report_path in abs_reports:
         txt_path = txt_for_report(report_path)
-        if txt_path and os.path.exists(txt_path) and os.path.getsize(txt_path) > 0:
+        if txt_path and txt_path.exists() and txt_path.stat().st_size > 0:
             if txt_path not in seen_txts:
                 report_txt_pairs.append((report_path, txt_path))
                 seen_txts.add(txt_path)
@@ -941,17 +913,17 @@ def main():
         return
 
     abs_txts = [txt for _, txt in report_txt_pairs]
-    bp = create_summary_directory(args.directory)
-    summary_dir = os.path.dirname(bp)
+    bp = create_summary_directory(abs_dir)
+    summary_dir = Path(bp).parent
     report_links = [
-        (os.path.relpath(report, os.getcwd()), os.path.relpath(report, summary_dir))
+        (os.path.relpath(report), os.path.relpath(report, summary_dir))
         for report, _ in report_txt_pairs
     ]
 
     results={}
     for _, txt_path in report_txt_pairs:
-        print('reading ', os.path.relpath(txt_path, os.getcwd()))
-        key = get_directory_list(txt_path)[-2]
+        print('reading ', os.path.relpath(txt_path))
+        key = txt_path.parent.name
         results[key] = read_txt(txt_path)
 
     figure_ext = '.pdf' if output_mode == 'pdf' else '.svg'
@@ -997,7 +969,7 @@ def main():
             append_graph_cell(nb, '## ' + header, graph)
 
         output_path = bp + '.ipynb'
-        with open(output_path, "w", encoding="utf-8") as f:
+        with Path(output_path).open("w", encoding="utf-8") as f:
             nbformat.write(nb, f)
     elif output_mode == 'html':
         output_path = bp + '.html'
@@ -1008,7 +980,7 @@ def main():
         write_pdf_summary(output_path, summary_command, version_links,
                           commands, links, graph_groups, summary_dir)
 
-    print('created: ' + os.path.abspath(output_path))
+    print('created: %s' % Path(output_path).resolve())
 
 if __name__ == "__main__":
     main()

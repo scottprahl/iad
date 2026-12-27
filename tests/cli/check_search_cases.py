@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 TRUTH = {"a": 0.8, "b": 2.0, "g": 0.5, "A": 0.4, "F": 1.6, "j": 0.8}
 AGREE = {"r": 0.11018, "t": 0.32195, "u": 0.12792}
@@ -68,7 +69,7 @@ def main():
     """Compare all the cases with the table."""
     iad, table = sys.argv[1:3]
     cases, failing = [], []
-    with open(table, encoding="utf-8") as file:
+    with Path(table).open(encoding="utf-8") as file:
         for line in file:
             if line.strip() and not line.startswith("#"):
                 known, measured, kind, search, *note = line.split()

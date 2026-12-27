@@ -23,6 +23,7 @@
     make test            # visually check for failures
     make longtest        # visually check for failures
     make wintest         # visually check for failures
+    make pathlib-check   # Python files use pathlib
 
 # verify first page of source listing is still correct
     open docs/ad_src.pdf

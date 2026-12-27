@@ -158,6 +158,10 @@ clib: mc_lost lib
 	cd python ; MACOSX_DEPLOYMENT_TARGET=11.0 uv build --out-dir dist
 	uv run --no-project --isolated --with python/dist/*.whl python -I python/check_clib.py
 
+.PHONY: pathlib-check
+pathlib-check:
+	uvx ruff check --no-cache
+
 install: ad iad mc_lost
 	mkdir -p $(BIN_INSTALL)
 	rm -f $(BIN_INSTALL)/ad
@@ -420,6 +424,7 @@ help::
 	echo "  install-lib   install interface and library programs";\
 	echo "  lib           create library binary and interface files";\
 	echo "  clib          build and check the compiled package for iadpython (needs uv)";\
+	echo "  pathlib-check check that the Python files use pathlib (needs uv)";\
 	echo "  windist       create a windows distribution";\
 	echo "CLEANING";\
 	echo "  clean-generated-dry-run  list generated files that would be removed";\

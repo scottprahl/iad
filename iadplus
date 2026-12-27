@@ -43,6 +43,7 @@ in the iadpython repository.
 # pylint: disable=consider-using-f-string
 
 from datetime import datetime
+from pathlib import Path
 import argparse
 import os
 import sys
@@ -56,7 +57,7 @@ import html
 import numpy as np
 
 if not os.access(os.environ.get('MPLCONFIGDIR', ''), os.W_OK):
-    os.environ['MPLCONFIGDIR'] = os.path.join(tempfile.gettempdir(), 'iad-matplotlib')
+    os.environ['MPLCONFIGDIR'] = str(Path(tempfile.gettempdir()) / 'iad-matplotlib')
 
 import matplotlib
 
@@ -297,8 +298,8 @@ def grid_header(filename_base):
         shaded in the graph, otherwise ``PLAIN_GRID_HEADER``.
     """
     gridname = filename_base + '.grid'
-    if os.path.exists(gridname):
-        with open(gridname, 'r', encoding='utf-8') as file:
+    if Path(gridname).exists():
+        with Path(gridname).open('r', encoding='utf-8') as file:
             for line in file:
                 if not line.startswith('#'):
                     return GRID_HEADER if line.count(',') >= 5 else PLAIN_GRID_HEADER
@@ -316,14 +317,14 @@ def plot_gridlines(filename_base):
     """
     gridname = filename_base + '.grid'
 
-    if not os.path.exists(gridname) or os.path.getsize(gridname) == 0:
+    if not Path(gridname).exists() or Path(gridname).stat().st_size == 0:
         print('no grid file "%s"' % gridname)
         return
 
     data = np.loadtxt(gridname, skiprows=2, delimiter=',').T
     a, b, g, mr, mt = data[:5]
 
-    with open(gridname, 'r') as file:
+    with Path(gridname).open('r', encoding='utf-8') as file:
         cmd = file.readline()
     cmd = cmd[2:]
     cmd = cmd.replace('-J ', '')
@@ -361,7 +362,7 @@ def plot_gridlines(filename_base):
         plt.gca().add_patch(poly)
 
     plt.plot(r, t, 'k', lw=0.5)
-    plt.title(os.path.basename(filename_base) + ".rxt (assuming g=%.3f)" % g_value)
+    plt.title(Path(filename_base).name + ".rxt (assuming g=%.3f)" % g_value)
     plt.grid(False)
 
 def plot_grid(mr, cr, mt, ct, status, filename_base, figure_ext):
@@ -401,7 +402,7 @@ def plot_grid(mr, cr, mt, ct, status, filename_base, figure_ext):
     plt.legend()
     plt.savefig(out_filename, dpi=300, bbox_inches='tight')
     plt.close()
-    return os.path.basename(out_filename)
+    return Path(out_filename).name
 
 def plot_rt(lam, mr, mt, filename_base, figure_ext):
     """Plot measured reflection, transmission, and their sum.
@@ -427,7 +428,7 @@ def plot_rt(lam, mr, mt, filename_base, figure_ext):
     plt.grid(True)
     plt.savefig(out_filename, dpi=300)
     plt.close()
-    return os.path.basename(out_filename)
+    return Path(out_filename).name
 
 def plot_rt_sum(lam, mr, mt, status, filename_base, figure_ext):
     """Plot the measured total ``M_R + M_T``.
@@ -451,7 +452,7 @@ def plot_rt_sum(lam, mr, mt, status, filename_base, figure_ext):
     plt.ylabel('$M_R + M_T$', fontsize=axis_label_size)
     plt.savefig(out_filename, dpi=300)
     plt.close()
-    return os.path.basename(out_filename)
+    return Path(out_filename).name
 
 def plot_rt_missing(lam, mr, mt, status, filename_base, figure_ext):
     """Plot the measured shortfall ``1 - M_R - M_T``.
@@ -480,7 +481,7 @@ def plot_rt_missing(lam, mr, mt, status, filename_base, figure_ext):
     plt.ylabel('$1 - M_R - M_T$', fontsize=axis_label_size)
     plt.savefig(out_filename, dpi=300)
     plt.close()
-    return os.path.basename(out_filename)
+    return Path(out_filename).name
 
 def plot_r(lam, mr, cr, status, filename_base, figure_ext):
     """Plot measured and fitted reflectance.
@@ -505,7 +506,7 @@ def plot_r(lam, mr, cr, status, filename_base, figure_ext):
     plt.legend()
     plt.savefig(out_filename, dpi=300)
     plt.close()
-    return os.path.basename(out_filename)
+    return Path(out_filename).name
 
 
 def plot_t(lam, mt, ct, status, filename_base, figure_ext):
@@ -531,7 +532,7 @@ def plot_t(lam, mt, ct, status, filename_base, figure_ext):
     plt.legend()
     plt.savefig(out_filename, dpi=300)
     plt.close()
-    return os.path.basename(out_filename)
+    return Path(out_filename).name
 
 
 def plot_mua(lam, mua, status, filename_base, figure_ext):
@@ -554,7 +555,7 @@ def plot_mua(lam, mua, status, filename_base, figure_ext):
     plt.ylabel('Absorption Coefficient (mm⁻¹)', fontsize=axis_label_size)
     plt.savefig(out_filename, dpi=300)
     plt.close()
-    return os.path.basename(out_filename)
+    return Path(out_filename).name
 
 # Define the function you want to fit
 def scattering_model(x, a, b):
@@ -617,7 +618,7 @@ def plot_musp(lam, musp, status, filename_base, figure_ext, fit=False):
     add_x_label(lam)
     plt.savefig(out_filename, dpi=300)
     plt.close()
-    return os.path.basename(out_filename)
+    return Path(out_filename).name
 
 
 def plot_mus(lam, mus, status, filename_base, figure_ext, fit=False):
@@ -643,7 +644,7 @@ def plot_mus(lam, mus, status, filename_base, figure_ext, fit=False):
     add_x_label(lam)
     plt.savefig(out_filename, dpi=300)
     plt.close()
-    return os.path.basename(out_filename)
+    return Path(out_filename).name
 
 
 def plot_g(lam, g, status, filename_base, figure_ext):
@@ -666,7 +667,7 @@ def plot_g(lam, g, status, filename_base, figure_ext):
     plt.ylabel('Scattering Anisotropy', fontsize=axis_label_size)
     plt.savefig(out_filename, dpi=300)
     plt.close()
-    return os.path.basename(out_filename)
+    return Path(out_filename).name
 
 def plot_a(lam, a, status, filename_base, figure_ext):
     """Plot estimated single-scattering albedo.
@@ -689,7 +690,7 @@ def plot_a(lam, a, status, filename_base, figure_ext):
                fontsize=axis_label_size)
     plt.savefig(out_filename, dpi=300)
     plt.close()
-    return os.path.basename(out_filename)
+    return Path(out_filename).name
 
 def plot_b(lam, b, status, filename_base, figure_ext):
     """Plot estimated optical thickness.
@@ -711,7 +712,7 @@ def plot_b(lam, b, status, filename_base, figure_ext):
     plt.ylabel(r'Optical Thickness $(\mu_a+\mu_s)d$', fontsize=axis_label_size)
     plt.savefig(out_filename, dpi=300)
     plt.close()
-    return os.path.basename(out_filename)
+    return Path(out_filename).name
 
 def append_graph_cell(nb, header, graph):
     """Append a Markdown image cell to a notebook.
@@ -742,12 +743,11 @@ def append_file_cell(nb, header, file):
         header: Markdown-style comment header for the code cell.
         file: Path to the file whose basename should be opened by the notebook.
     """
-    base = os.path.basename(file)
+    base = Path(file).name
     cell_text = header + '\n'
-    cell_text += 'with open(%r, "r", encoding="utf-8") as file:\n' % base
-    cell_text += '    file_contents = file.read()\n'
+    cell_text += 'from pathlib import Path\n'
     cell_text += '\n'
-    cell_text += 'print(file_contents)\n'
+    cell_text += 'print(Path(%r).read_text(encoding="utf-8"))\n' % base
     nb.cells.append(new_code_cell(cell_text))
 
 
@@ -783,10 +783,10 @@ def create_report_notebook(input_filename, output_filename, graph_groups, iadplu
             append_graph_cell(nb, '## ' + header, graph)
 
     nb.cells.append(new_markdown_cell("## Input file\n"))
-    append_file_cell(nb, '# input file', os.path.basename(input_filename))
+    append_file_cell(nb, '# input file', Path(input_filename).name)
 
     nb.cells.append(new_markdown_cell("## Output file\n"))
-    append_file_cell(nb, '# output file', os.path.basename(output_filename))
+    append_file_cell(nb, '# output file', Path(output_filename).name)
     return nb
 
 
@@ -860,7 +860,7 @@ def parse_output_header(output_filename):
     """
     table_rows = []
 
-    with open(output_filename, 'r', encoding='utf-8') as file:
+    with Path(output_filename).open('r', encoding='utf-8') as file:
         for line_number, line in enumerate(file, start=1):
             if line_number <= 2:
                 continue
@@ -990,7 +990,7 @@ def html_file_section(header, filename):
     Returns:
         HTML section with escaped file contents.
     """
-    with open(filename, 'r', encoding='utf-8') as file:
+    with Path(filename).open('r', encoding='utf-8') as file:
         contents = file.read()
     return '<h2>%s</h2>\n<pre>%s</pre>' % (html_escape(header), html_escape(contents))
 
@@ -1148,7 +1148,7 @@ def output_version(output_filename):
         ValueError: If the output file does not contain the expected version
             header.
     """
-    with open(output_filename, 'r', encoding='utf-8') as file:
+    with Path(output_filename).open('r', encoding='utf-8') as file:
         first_line = file.readline()
 
     match = re.search(r'Inverse Adding-Doubling iadp (\S+)', first_line)
@@ -1212,9 +1212,9 @@ def display_input_path(input_name):
         Relative path when the absolute path is under the current directory,
         otherwise the original path.
     """
-    if os.path.isabs(input_name):
+    if Path(input_name).is_absolute():
         try:
-            return os.path.relpath(input_name, os.getcwd())
+            return os.path.relpath(input_name)
         except ValueError:
             return input_name
     return input_name
@@ -1232,7 +1232,7 @@ def iad_command_line(engine, input_name, iad_args):
         Shell-quoted command string suitable for report provenance.
     """
     display_name = input_name
-    if not os.path.exists(display_name) and not display_name.endswith('.rxt'):
+    if not Path(display_name).exists() and not display_name.endswith('.rxt'):
         display_name += '.rxt'
 
     command = ['./iad' if engine == 'iad' else engine]
@@ -1254,11 +1254,11 @@ def iad_executable(engine):
         installations on ``PATH`` continue to work.
     """
     if engine == 'iadp':
-        local_iadp = shutil.which('iadp', path=os.path.dirname(sys.executable))
+        local_iadp = shutil.which('iadp', path=str(Path(sys.executable).parent))
         return local_iadp or shutil.which('iadp') or 'iadp'
 
     local_iad = './iad'
-    if os.path.isfile(local_iad) and os.access(local_iad, os.X_OK):
+    if Path(local_iad).is_file() and os.access(local_iad, os.X_OK):
         return local_iad
     return 'iad'
 
@@ -1456,7 +1456,7 @@ def _read_rxt_column(input_filename, label):
     label_index = None
     values = []
 
-    with open(input_filename, 'r', encoding='utf-8') as file:
+    with Path(input_filename).open('r', encoding='utf-8') as file:
         for line in file:
             stripped = line.strip()
             if not stripped:
@@ -1495,14 +1495,14 @@ def get_thickness(output_filename, input_filename=None):
         ValueError: If thickness cannot be determined.
     """
     pattern = r'Sample thickness\s*=\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)'
-    with open(output_filename, 'r', encoding='utf-8') as file:
+    with Path(output_filename).open('r', encoding='utf-8') as file:
         for line in file:
             match = re.search(pattern, line)
             if match:
                 return float(match.group(1))
             if 'Sample thickness' in line and 'varies with input row' in line:
                 if input_filename is None:
-                    input_filename = os.path.splitext(output_filename)[0] + '.rxt'
+                    input_filename = Path(output_filename).with_suffix('.rxt')
                 return _read_rxt_column(input_filename, 'd')
 
     raise ValueError('Could not determine sample thickness from %s' % output_filename)
@@ -1526,7 +1526,7 @@ def append_header(nb, input_filename, output_filename, iadplus_command, iad_comm
 
     today = datetime.today()
     formatted_date = '%d %s' % (today.day, today.strftime('%b %Y'))
-    rxt_name = os.path.basename(input_filename)
+    rxt_name = Path(input_filename).name
 
     cell_text = "# Inverse Adding-Doubling Analysis of %s\n\n" % rxt_name
     cell_text += "Created on %s\n\n" % formatted_date
@@ -1548,7 +1548,7 @@ def write_verbatim_file(file, filename, replace_tabs=False):
         replace_tabs: When true, replace tab characters with spaces.
     """
     file.write(r'\begin{Verbatim}[fontsize=\small]' + '\n')
-    with open(filename, 'r', encoding='utf-8') as input_file:
+    with Path(filename).open('r', encoding='utf-8') as input_file:
         for line in input_file:
             if replace_tabs:
                 line = line.replace('\t', ' ')
@@ -1655,7 +1655,7 @@ def write_latex_output_file(file, filename):
         file: Open writable text file for the generated ``.tex`` report.
         filename: Path to the final ``iad`` ``.txt`` output file.
     """
-    with open(filename, 'r', encoding='utf-8') as input_file:
+    with Path(filename).open('r', encoding='utf-8') as input_file:
         lines = input_file.readlines()
 
     header_index = None
@@ -1735,9 +1735,9 @@ def write_latex_report(tex_path, input_filename, output_filename, graph_groups, 
 
     today = datetime.today()
     formatted_date = '%d %s' % (today.day, today.strftime('%b %Y'))
-    rxt_name = os.path.basename(input_filename)
+    rxt_name = Path(input_filename).name
 
-    with open(tex_path, 'w', encoding='utf-8') as file:
+    with Path(tex_path).open('w', encoding='utf-8') as file:
         file.write(r'\documentclass[11pt]{article}' + '\n')
         file.write(r'\usepackage[margin=1in]{geometry}' + '\n')
         file.write(r'\usepackage{graphicx}' + '\n')
@@ -1809,9 +1809,9 @@ def write_html_report(html_path, input_filename, output_filename, graph_groups, 
 
     today = datetime.today()
     formatted_date = '%d %s' % (today.day, today.strftime('%b %Y'))
-    rxt_name = os.path.basename(input_filename)
+    rxt_name = Path(input_filename).name
 
-    with open(html_path, 'w', encoding='utf-8') as file:
+    with Path(html_path).open('w', encoding='utf-8') as file:
         file.write('<!doctype html>\n')
         file.write('<html lang="en">\n<head>\n')
         file.write('<meta charset="utf-8">\n')
@@ -1868,14 +1868,13 @@ def run_pdflatex(tex_path):
             status.
         FileNotFoundError: If ``pdflatex`` is not available.
     """
-    tex_dir = os.path.dirname(tex_path)
-    tex_file = os.path.basename(tex_path)
-    pdf_path = os.path.splitext(tex_path)[0] + '.pdf'
-    command = ['pdflatex', '-interaction=batchmode', tex_file]
+    tex_path = Path(tex_path)
+    pdf_path = tex_path.with_suffix('.pdf')
+    command = ['pdflatex', '-interaction=batchmode', tex_path.name]
     for _ in range(2):
         print('running:', ' '.join(command), flush=True)
         try:
-            subprocess.run(command, cwd=tex_dir, check=True,
+            subprocess.run(command, cwd=tex_path.parent, check=True,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            text=True)
         except subprocess.CalledProcessError as error:
@@ -1901,57 +1900,56 @@ def create_output_directory(input_name, directory, subdirectory, suffix):
     """
     
     # ensure that file.rxt exists and support omitting .rxt
-    if os.path.exists(input_name):
-        if not os.path.isfile(input_name) or not input_name.endswith('.rxt'):
+    if Path(input_name).exists():
+        if not Path(input_name).is_file() or not input_name.endswith('.rxt'):
             return '', ''
     elif not input_name.endswith('.rxt'):
         input_name += '.rxt'
-        if not os.path.exists(input_name):
+        if not Path(input_name).exists():
             print('input file "%s" not found' % input_name)
             return '', ''
     else:
         print('input file "%s" not found' % input_name)
         return '', ''
     
-    local_dir = os.path.dirname(input_name)
+    local_dir = Path(input_name).parent
 
     # extract the 'name' from 'path/to/name.rxt'
-    base = os.path.splitext(os.path.basename(input_name))[0]
+    base = Path(input_name).stem
 
     if subdirectory is None:
         if directory is None:
             # output directory will be in same directory as file_name
-            output_dir = os.path.join(local_dir, base + suffix)
+            output_dir = local_dir / (base + suffix)
         else:
-            output_dir = os.path.join(local_dir, directory)
-            if os.path.exists(output_dir) and os.path.isfile(output_dir):
+            output_dir = local_dir / directory
+            if output_dir.is_file():
                 print("Sorry, but '%s' is an existing file!" % output_dir)
                 print("Use a new or existing directory with --dir option.")
                 sys.exit()
     else:
         # output directory will be in subdir/file_name
-            output_dir = os.path.join(subdirectory, base)
+        output_dir = Path(subdirectory) / base
 
-    if not os.path.exists(output_dir):
-        os.makedirs(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
 
     # copy file.rxt to output directory
     shutil.copy(input_name, output_dir)
 
     # if file.txt exists, copy it to the output directory
-    txt_name = os.path.join(local_dir, base + '.txt')
-    output_txt_name = os.path.join(output_dir, base + '.txt')
-    if os.path.exists(txt_name) and not os.path.exists(output_txt_name):
+    txt_name = local_dir / (base + '.txt')
+    output_txt_name = output_dir / (base + '.txt')
+    if txt_name.exists() and not output_txt_name.exists():
         shutil.copy(txt_name, output_dir)
 
     # if file.grid exists, copy it to the output directory
-    grid_name = os.path.join(local_dir, base + '.grid')
-    output_grid_name = os.path.join(output_dir, base + '.grid')
-    if os.path.exists(grid_name) and not os.path.exists(output_grid_name):
+    grid_name = local_dir / (base + '.grid')
+    output_grid_name = output_dir / (base + '.grid')
+    if grid_name.exists() and not output_grid_name.exists():
         shutil.copy(grid_name, output_dir)
 
     # the base name for all created files
-    base_path = os.path.join(output_dir, base)
+    base_path = str(output_dir / base)
 
     return base, base_path
 
@@ -1965,10 +1963,10 @@ def txt_matches_iad_command(txt_path, command_str):
     Returns:
         True when the header contains ``command_str``.
     """
-    if not os.path.exists(txt_path) or os.path.getsize(txt_path) == 0:
+    if not Path(txt_path).exists() or Path(txt_path).stat().st_size == 0:
         return False
 
-    with open(txt_path, 'r', encoding='utf-8') as file:
+    with Path(txt_path).open('r', encoding='utf-8') as file:
         for line in file:
             if not line.startswith('#'):
                 break
@@ -2135,7 +2133,7 @@ Examples:
         artifact_base_path = base_path
         if args.output_mode == 'pdf':
             artifact_base = latex_artifact_name(base)
-            artifact_base_path = os.path.join(os.path.dirname(base_path), artifact_base)
+            artifact_base_path = str(Path(base_path).parent / artifact_base)
 
         # doing the iad analysis can be slow, avoid if possible
         txt_path = base_path + '.txt'
@@ -2199,7 +2197,7 @@ Examples:
         a = mus / safe_denominator
 
         if (args.output_mode == 'pdf' and artifact_base_path != base_path
-                and os.path.exists(base_path + '.grid')):
+                and Path(base_path + '.grid').exists()):
             shutil.copy(base_path + '.grid', artifact_base_path + '.grid')
 
         rt_graph = plot_rt(lam, mr, mt, artifact_base_path, figure_ext)
@@ -2240,7 +2238,7 @@ Examples:
             nb = create_report_notebook(base_path + '.rxt', txt_path, graph_groups,
                                         iadplus_command, iad_command)
             ipynb_path = base_path + '.ipynb'
-            with open(ipynb_path, "w", encoding="utf-8") as f:
+            with Path(ipynb_path).open("w", encoding="utf-8") as f:
                 nbformat.write(nb, f)
 
             outputs.append(ipynb_path)
@@ -2251,7 +2249,7 @@ Examples:
             outputs.append(html_path)
 
     for output in outputs:
-        print('created: ' + os.path.abspath(output))
+        print('created: %s' % Path(output).resolve())
 
 
 if __name__ == "__main__":
