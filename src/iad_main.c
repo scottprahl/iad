@@ -102,7 +102,8 @@ static void print_usage(void)
     fprintf(stdout, "  -s #             specify type of search to do\n");
     fprintf(stdout, "  -S #             number of spheres used\n");
     fprintf(stdout, "  -t #             total transmission measurement\n");
-    fprintf(stdout, "  -T #             actual transmission for 100%% measurement (only for M_T)\n");
+    fprintf(stdout, "  -T #             reflectance of the standard in the exit port (only for M_T,\n");
+    fprintf(stdout, "                       and unused when that port is closed)\n");
     fprintf(stdout, "  -u #             unscattered transmission measurement\n");
     fprintf(stdout, "  -v               version information\n");
     fprintf(stdout, "  -V 0             verbosity low --- no output to stdout\n");
@@ -390,7 +391,7 @@ static void print_long_error(int err)
         fprintf(stderr, "Failed Search, reflectance standard is not between 0 and 1\n");
         break;
     case IAD_TSTD_NOT_VALID:
-        fprintf(stderr, "Failed Search, transmittance standard is not between 0 and 1\n");
+        fprintf(stderr, "Failed Search, reflectance of the exit port standard is not between 0 and 1\n");
         break;
     case IAD_QUAD_PTS_NOT_VALID:
         fprintf(stderr, "Failed Search, number of quadrature points is not valid\n");

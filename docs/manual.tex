@@ -993,7 +993,7 @@ inputs, and ignoring non-\texttt{.rxt} files.
 
 \item[\texttt{test\_iad\_options.sh}]
 Checks option parsing and error handling.  It covers help and version output,
-standard reflectance/transmittance options \texttt{-R} and \texttt{-T},
+reflectance standard options \texttt{-R} and \texttt{-T},
 unscattered collection fractions \texttt{-c} and \texttt{-C}, wall-first light
 \texttt{-f}, fixed-property constraints, power-law scattering with wavelength,
 wall-reflectance shorthands \texttt{-w} and \texttt{-W}, search override
@@ -2149,7 +2149,8 @@ every line.  The one exception is \texttt{w} with two spheres.
 or two spheres are used, unless there is also a \texttt{W} column.  Then
 \texttt{w} is only for $M_R$ and \texttt{W} is for $M_T$
 (section~\ref{wallreflectivity}).
-\item \texttt{R} is the standard for $M_R$ and \texttt{T} is the standard for $M_T$.
+\item \texttt{R} is the reflectance of the standard for $M_R$ and \texttt{T} is the reflectance of the
+standard in the exit port for $M_T$.
 Neither changes the other, and the same is true of \texttt{-R} and \texttt{-T}.
 \end{itemize}
 A label line can also supply, line by line, values that are otherwise fixed
@@ -2170,8 +2171,8 @@ all the examples in this manual have one that names each column.
 \texttt{u} & M\_U & measured unscattered transmittance $M_U$ & \texttt{-u}\\
 \texttt{w} & r\_w & wall reflectance of both spheres, unless \texttt{W} is present & \texttt{-w}\\
 \texttt{W} & t\_w & wall reflectance of the transmittance sphere & \texttt{-W}\\
-\texttt{R} & rstd & value of the 100\% reflection standard & \texttt{-R}\\
-\texttt{T} & tstd & value of the 100\% transmission standard & \texttt{-T}\\[2mm]
+\texttt{R} & rstd & reflectance of the standard for $M_R$ & \texttt{-R}\\
+\texttt{T} & tstd & reflectance of the standard in the exit port & \texttt{-T}\\[2mm]
 \texttt{n} & n\_sample & index of refraction of the sample & \texttt{-n}\\
 \texttt{N} & n\_slide & index of refraction of the slides & \texttt{-N}\\
 \texttt{d} & d\_sample & thickness of the sample [mm] & \texttt{-d}\\
@@ -2800,9 +2801,12 @@ behavior.
                  much these corrections change the optical properties.
     \item[-t \#] Total transmission measurement, $M_T$.\\[1mm]
                  This enables command-line inversion and must be between \texttt{0} and \texttt{1}.
-    \item[-T \#] Actual transmittance for the 100\% transmission standard.\\[1mm]
-                 The value must be between \texttt{0} and \texttt{1}.  It is used
-                 only for $M_T$.  The default is \texttt{1}, which is right for most experiments.
+    \item[-T \#] Reflectance of the standard in the exit port of the transmission sphere.\\[1mm]
+                 The value must be between \texttt{0} and \texttt{1}, and the default is \texttt{1}.
+                 It is used only for $M_T$, and only when the exit port has a size.  When the diameter
+                 of the port is zero, the port is part of the wall and \texttt{-T} does nothing.
+                 This is not the transmittance of something in the sample port
+                 (section~\ref{calstandards}).
     \item[-u \#] Unscattered transmission measurement, $M_U$.\\[1mm]
                  This enables command-line inversion and must be between \texttt{0} and \texttt{1}.
     \item[-v] version information
@@ -3218,14 +3222,22 @@ The \texttt{-u \#} option allows you to specify a unscattered transmittance to b
 used in the calculation.  This number must be between 0 and 1.
 
 \subsubsection{Calibration Standards}
-The \texttt{-R \#} and \texttt{-T \#} options specify the actual reflectance
-and transmittance of the standards that define the 100\% measurement for the
-reflection and transmission channels.  Both values must be between 0 and 1.
+\label{calstandards}
+Both \texttt{-R \#} and \texttt{-T \#} are reflectances.  The first is for the standard that
+replaces the sample in the 100\% measurement for $M_R$.  The second is for the standard in the
+exit port of the transmission sphere, which reflects the unscattered light during the
+100\% measurement for $M_T$.  Both values must be between 0 and 1.
 They are independent: \texttt{-R} is only for $M_R$ and \texttt{-T} is only for
 $M_T$, just like the \texttt{R} and \texttt{T} columns in a file.  The default
-for \texttt{-T} is 1, which is right for most experiments.  Therefore, when one
+for \texttt{-T} is 1.  Nothing changes with \texttt{-T} when the exit port is closed
+(a diameter of zero) because then the wall reflects this light.  Therefore, when one
 sphere is used for both measurements, giving \texttt{-w} once and \texttt{-R} once
 describes both of them.
+
+The 100\% measurement for $M_T$ is made with nothing in the sample port.  If something was there,
+like a cuvette filled with water, then $M_T$ is too large and \texttt{-T} cannot correct it.
+Multiply $M_T$ by the transmittance of whatever was in the port (about 0.92 for a glass cuvette
+filled with water).
 
 \subsubsection{Unscattered Collection Fractions}
 The \texttt{-c \#} and \texttt{-C \#} options specify how much of the
@@ -3586,7 +3598,7 @@ Number & Mark & Meaning\\
 21 & \texttt{?} & the standard for $M_R$ is not between 0 and 1\\
 23 & \texttt{?} & the fraction for \texttt{-f} is not between 0 and 1\\
 25 & \texttt{?} & there are fewer than four quadrature points\\
-39 & \texttt{?} & the standard for $M_T$ is not between 0 and 1\\[2mm]
+39 & \texttt{?} & the standard in the exit port is not between 0 and 1\\[2mm]
 32 & \texttt{r} & $M_R$ is too small\\
 33 & \texttt{R} & $M_R$ is too large\\
 34 & \texttt{t} & $M_T$ is too small\\
