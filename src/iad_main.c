@@ -219,21 +219,21 @@ static void print_error_legend(void)
     if (Debug(DEBUG_ANY))
         return;
     fprintf(stderr, "----------------- Sorry, but ... errors encountered ---------------\n");
-    fprintf(stderr, "   *  ==> Success          ");
+    fprintf(stderr, "   *  ==> Success                ");
     fprintf(stderr, "  0-9 ==> Monte Carlo Iteration\n");
-    fprintf(stderr, "   R  ==> M_R is too big   ");
+    fprintf(stderr, "   R  ==> M_R is too big         ");
     fprintf(stderr, "   r  ==> M_R is too small\n");
-    fprintf(stderr, "   T  ==> M_T is too big   ");
+    fprintf(stderr, "   T  ==> M_T is too big         ");
     fprintf(stderr, "   t  ==> M_T is too small\n");
-    fprintf(stderr, "   U  ==> M_U is too big   ");
+    fprintf(stderr, "   U  ==> M_U is too big         ");
     fprintf(stderr, "   u  ==> M_U is too small\n");
-    fprintf(stderr, "   !  ==> M_R + M_T > 1    ");
+    fprintf(stderr, "   !  ==> M_R + M_T > 1          ");
     fprintf(stderr, "   +  ==> Hit iteration limit\n");
-    fprintf(stderr, "   C  ==> Constraints disagree");
-    fprintf(stderr, " N  ==> Not enough is known\n");
-    fprintf(stderr, "   x  ==> No solution found");
+    fprintf(stderr, "   C  ==> Constraints disagree   ");
+    fprintf(stderr, "   N  ==> Not enough is known\n");
+    fprintf(stderr, "   x  ==> No solution found      ");
     fprintf(stderr, "   m  ==> Lost-light correction failed\n");
-    fprintf(stderr, "   P  ==> Port geometry is wrong");
+    fprintf(stderr, "   P  ==> Port geometry is wrong ");
     fprintf(stderr, "   L  ==> Lost light puts data out of reach\n\n");
 }
 
