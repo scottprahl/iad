@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -89,9 +90,10 @@ TRACKED_GENERATED_EXTRAS = [
     "docs/manual.pdf",
 ]
 
+# archives of older versions cannot be rebuilt, so only those that "make dists" creates are here
 ARCHIVE_PATTERNS = [
-    "archives/iad-*.zip",
-    "archives/iad-win-*.zip",
+    "archives/iad-{version}.zip",
+    "archives/iad-win-{version}.zip",
     "archives/iad-latest.zip",
     "archives/iad-win-latest.zip",
     "iad-*",
@@ -131,6 +133,15 @@ def tracked_generated_from_cweb() -> set[Path]:
     return generated
 
 
+def archive_patterns() -> list[str]:
+    """Return the patterns for the version in the Makefile."""
+    makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+    found = re.search(r"^(?:export\s+)?VERSION\s*[:?]?=\s*(\d+-\d+-\d+\w*)\s*$", makefile, re.MULTILINE)
+    if found is None:
+        raise SystemExit("no VERSION in the Makefile, so no archives were removed")
+    return [pattern.format(version=found[1]) for pattern in ARCHIVE_PATTERNS]
+
+
 def matches(path: Path, patterns: list[str]) -> bool:
     text = path.as_posix()
     for pattern in patterns:
@@ -156,6 +167,7 @@ def collect_candidates(include_tracked_generated: bool, include_archives: bool) 
         if ".git" not in path.relative_to(ROOT).parts
     ]
 
+    archives = archive_patterns() if include_archives else []
     candidates: set[Path] = set()
     for path in all_paths:
         if path.as_posix() in NEVER_REMOVE:
@@ -164,7 +176,7 @@ def collect_candidates(include_tracked_generated: bool, include_archives: bool) 
             continue
         if matches(path, SAFE_PATTERNS):
             candidates.add(path)
-        if include_archives and matches(path, ARCHIVE_PATTERNS):
+        if matches(path, archives):
             candidates.add(path)
 
     if include_tracked_generated:
@@ -195,7 +207,7 @@ def main() -> int:
     parser.add_argument(
         "--include-archives",
         action="store_true",
-        help="also remove generated release archives and staging directories",
+        help="also remove the archives of the current version and staging directories",
     )
     args = parser.parse_args()
 

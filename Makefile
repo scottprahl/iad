@@ -430,7 +430,7 @@ help::
 	echo "  clean-generated-dry-run  list generated files that would be removed";\
 	echo "  clean-generated          remove ignored build/doc/test outputs";\
 	echo "  clean-generated-all      remove generated outputs and tracked generated deliverables";\
-	echo "  clean-generated-archives remove generated release archives";\
+	echo "  clean-generated-archives remove archives of the current version and latest";\
 	echo "  scratch-build            remove generated deliverables, then rebuild tidy/docs/all";\
 	echo "TESTING";\
 	echo "  longtest      run iad program on a bunch of test files";\
