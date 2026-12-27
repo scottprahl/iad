@@ -11,7 +11,7 @@
 #include "iad_util.h"
 #include "mc_lost.h"
 
-static void print_usage(void)
+static void print_usage(int status)
 {
     fprintf(stderr, "lost \n\n");
     fprintf(stderr, "lost finds the lost R and T from optical properties and port sizes\n\n");
@@ -49,7 +49,7 @@ static void print_usage(void)
     fprintf(stderr, "  mc_lost -a 0.3 -b 2.0 -t 2 -B 10 -P 11 &2 > rt.out\n");
     fprintf(stderr, "  mc_lost -a 0.3 -b 2.0 -t 2 -B 10 -P 11 -m\n");
     fprintf(stderr, "  mc_lost -a 0.3 -b 2.0 -N 1.5 -T 1 -j 1 -k 0   (slide on top only)\n");
-    exit(EXIT_SUCCESS);
+    exit(status);
 }
 
 int main(int argc, char **argv)
@@ -186,10 +186,13 @@ int main(int argc, char **argv)
             t_slide = strtod(optarg, NULL);
             break;
 
-        default:
         case 'h':
         case 'v':
-            print_usage();
+            print_usage(EXIT_SUCCESS);
+            break;
+
+        default:               /* unknown option or missing value */
+            print_usage(EXIT_FAILURE);
             break;
         }
     }

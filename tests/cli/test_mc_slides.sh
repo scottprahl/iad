@@ -19,6 +19,14 @@ if [ ! -x "$MC_LOST_EXECUTABLE" ]; then
     exit 0
 fi
 
+# a script can only tell that an option is wrong from the exit code
+"$MC_LOST_EXECUTABLE" -h >/dev/null 2>&1 || fail "mc_lost -h should succeed"
+for bad in -Z -a; do
+    if "$MC_LOST_EXECUTABLE" "$bad" >/dev/null 2>&1; then
+        fail "mc_lost $bad should fail"
+    fi
+done
+
 # common sample: weakly absorbing, 2 mm slides, 25.4 mm port
 mc_common="-a 0.954 -b 1.111 -g 0 -n 1.3382 -t 2.735 -P 25.4 -B 2 -p 200000 -s 12345"
 
