@@ -783,16 +783,37 @@ void print_maybe(char c, char *format, double x) {
         printf(" (varies with input row)\n");
 }
 
-@ @<Prototype for |Read_Data_Legend|@>=
+@ The line after the sphere parameters is either a list of column letters or
+the number of measurements in each row.  Only the number is read in the second
+case because the data may start on the same line.  Anything else that follows
+the number on that line is ignored.
+
+@<Prototype for |Read_Data_Legend|@>=
     int Read_Data_Legend(FILE *fp)
 
 @ @<Definition for |Read_Data_Legend|@>=
     @<Prototype for |Read_Data_Legend|@>
 {
-    int n=0;
-    char c;
+    int c, n;
 
     skip_white(fp);
+    c = fgetc(fp);
+
+    if (c >= '1' && c <= '7') {
+        n = c - '0';
+        COLUMN_LABELS[0] = '\0';
+
+        do c = fgetc(fp); while (c == ' ' || c == '\t');
+
+        if (isdigit(c) || c == '.' || c == '-' || c == '+')
+            ungetc(c, fp);
+        else
+            while (c != EOF && c != '\n' && c != '\r') c = fgetc(fp);
+
+        return n;
+    }
+
+    ungetc(c, fp);
     if (fgets(COLUMN_LABELS, MAX_COLUMNS, fp) == NULL) {
         fprintf(stderr, "could not read Data Legend String in file\n");
         exit(EXIT_FAILURE);
@@ -800,14 +821,5 @@ void print_maybe(char c, char *format, double x) {
 
     remove_whitespace(COLUMN_LABELS);
     remove_comment(COLUMN_LABELS);
-    c = COLUMN_LABELS[0];
-    
-    if (c=='1' || c=='2' || c=='3' || c=='4' || c=='5' || c=='6' || c=='7') {
-        n = COLUMN_LABELS[0] - '0';
-        COLUMN_LABELS[0] = '\0';
-    } else {
-        n = strlen(COLUMN_LABELS);
-    }
-
-    return n;
+    return strlen(COLUMN_LABELS);
 }
