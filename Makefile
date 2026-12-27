@@ -48,6 +48,7 @@ TEST =  tests/Makefile      tests/valid.bat
 
 TESTCLI = tests/cli/compare_numeric.py       tests/cli/lib.sh                        \
         tests/cli/run_cli_tests.sh           tests/cli/test_ad_basic.sh              \
+        tests/cli/test_exit_codes.sh                                             \
         tests/cli/test_iad_basic.sh          tests/cli/test_iad_files.sh             \
         tests/cli/test_iad_forward.sh        tests/cli/test_iad_no_sphere.sh         \
         tests/cli/test_iad_one_sphere.sh     tests/cli/test_iad_one_sphere_no_mc.sh  \

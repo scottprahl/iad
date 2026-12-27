@@ -314,7 +314,7 @@ that this strips any quotes from the command line.
                     fprintf(stderr, "Error in the command line\n");
                     fprintf(stderr, "    unscattered refl fraction '-c %s'\n", optarg);
                     fprintf(stderr, "    must be between 0 and 1\n");
-                    exit(EXIT_SUCCESS);
+                    exit(EXIT_FAILURE);
                 }
                 break;
 
@@ -324,7 +324,7 @@ that this strips any quotes from the command line.
                     fprintf(stderr, "Error in the command line\n");
                     fprintf(stderr, "    unscattered trans fraction '-C %s'\n", optarg);
                     fprintf(stderr, "    must be between 0 and 1\n");
-                    exit(EXIT_SUCCESS);
+                    exit(EXIT_FAILURE);
                 }
                 break;
 
@@ -369,7 +369,7 @@ that this strips any quotes from the command line.
                 if (cl_default_fr < 0.0 || cl_default_fr > 1.0) {
                     fprintf(stderr, "Error in the command-line argument: ");
                     fprintf(stderr, "'-f %s' The argument must be between 0 and 1.\n", optarg);
-                    exit(EXIT_SUCCESS);
+                    exit(EXIT_FAILURE);
                 }
                 break;
 
@@ -647,6 +647,8 @@ that this strips any quotes from the command line.
 
             default:
                 fprintf(stderr, "unknown option '%c'\n", c);
+                print_usage();
+                exit(EXIT_FAILURE);
 
             case 'h':
                 print_usage();
@@ -1712,7 +1714,7 @@ properties can be determined.
         if (cl_quadrature_points != UNINITIALIZED && cl_quadrature_points % 12 != 0) {
             fprintf(stderr, "If you use the -i option to specify an oblique incidence angle, then\n");
             fprintf(stderr, "the number of quadrature points must be a multiple of 12\n");
-            exit(EXIT_SUCCESS);
+            exit(EXIT_FAILURE);
         }
     }
 
@@ -1912,21 +1914,21 @@ means no slide, and overrides any index.
         fprintf(stderr, "Alternatively, bite the bullet and enter your sphere parameters,\n");
         fprintf(stderr, "with the knowledge that only the beam diameter and sample port\n");
         fprintf(stderr, "diameter will be used to estimate lost light from the edges.\n");
-        exit(EXIT_SUCCESS);
+        exit(EXIT_FAILURE);
     }
 
     if (cl_method == COMPARISON && m.num_spheres == 2) {
         fprintf(stderr, "A dual-beam measurement is specified, but a two sphere experiment\n");
         fprintf(stderr, "is specified. Since this seems impossible, I will make it\n");
         fprintf(stderr, "impossible for you unless you specify 0 or 1 sphere.\n");
-        exit(EXIT_SUCCESS);
+        exit(EXIT_FAILURE);
     }
 
     if (cl_method == COMPARISON && m.f_r != 0) {
         fprintf(stderr, "A dual-beam measurement is specified, but a fraction of light\n");
         fprintf(stderr, "is specified to hit the sphere wall first.  This situation\n");
         fprintf(stderr, "is not supported by iad.  Sorry.\n");
-        exit(EXIT_SUCCESS);
+        exit(EXIT_FAILURE);
     }
 
 @ With \.{-C 0} all the unscattered light leaves through the exit port of the transmission

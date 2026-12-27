@@ -163,7 +163,8 @@ Command line and output
 
 Fixes
 ~~~~~
-*   ``mc_lost`` exits with an error code when an option is unknown or has no value
+*   ``ad``, ``iad``, and ``mc_lost`` exit with an error code when an option is unknown or has no
+    value.  ``iad`` also does for every other error in the command line
 *   fix ``-o outfile`` placed after the input filename (POSIX getopt on macOS/BSD)
 *   fix missing break in ``-x`` option parsing
 *   flag ``M_R + M_T > 1`` with ``!`` when no spheres are used, instead of

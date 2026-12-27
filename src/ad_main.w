@@ -195,6 +195,8 @@ of the bottom slide.  The slides are assumed to have no absorption.
                 
             default:
                 fprintf(stderr, "unknown option '%c'\n", c);
+                print_usage();
+                exit(EXIT_FAILURE);
 
             case 'h':
                 print_usage();

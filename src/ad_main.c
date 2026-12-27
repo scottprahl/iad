@@ -15,7 +15,7 @@
 #include "version.h"
 
 /*10:*/
-#line 241 "../src/ad_main.w"
+#line 243 "../src/ad_main.w"
 
 
 static void print_version(void)
@@ -32,7 +32,7 @@ fprintf(stdout,"FOR A PARTICULAR PURPOSE.\n");
 #line 32 "../src/ad_main.w"
 
 /*11:*/
-#line 253 "../src/ad_main.w"
+#line 255 "../src/ad_main.w"
 
 static void print_usage(void)
 {
@@ -79,7 +79,7 @@ fprintf(stdout,"Report bugs to <scott.prahl@oit.edu>\n\n");
 #line 33 "../src/ad_main.w"
 
 /*12:*/
-#line 296 "../src/ad_main.w"
+#line 298 "../src/ad_main.w"
 
 static char*strdup_together(char*s,char*t)
 {
@@ -106,7 +106,7 @@ return both;
 #line 34 "../src/ad_main.w"
 
 /*13:*/
-#line 321 "../src/ad_main.w"
+#line 323 "../src/ad_main.w"
 
 
 static double my_strtod(const char*str)
@@ -138,7 +138,7 @@ return val;
 #line 35 "../src/ad_main.w"
 
 /*14:*/
-#line 349 "../src/ad_main.w"
+#line 351 "../src/ad_main.w"
 
 static void validate_slab(struct AD_slab_type slab,int nstreams,int machine)
 {
@@ -286,6 +286,8 @@ exit(EXIT_SUCCESS);
 
 default:
 fprintf(stderr,"unknown option '%c'\n",c);
+print_usage();
+exit(EXIT_FAILURE);
 
 case'h':
 print_usage();
@@ -304,7 +306,7 @@ argv+= optind;
 
 if(argc>=1){
 /*8:*/
-#line 212 "../src/ad_main.w"
+#line 214 "../src/ad_main.w"
 
 if(argc> 1){
 fprintf(stderr,"Only a single file can be processed at a time\n");
@@ -327,7 +329,7 @@ g_out_name= strdup_together(argv[0],".rt");
 #line 50 "../src/ad_main.w"
 
 /*9:*/
-#line 232 "../src/ad_main.w"
+#line 234 "../src/ad_main.w"
 
 
 if(g_out_name!=NULL){
