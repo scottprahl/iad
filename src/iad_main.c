@@ -641,6 +641,7 @@ int main(int argc, char **argv)
     int warned_exit_port = 0;
     int read_status = 0;
     int warned_extra = 0;
+    int mc_unsettled = 0;
     int mc_total = 0;
     int file_index = 0;
     int file_count = 1;
@@ -1686,6 +1687,7 @@ int main(int argc, char **argv)
             double LR = 0;
             double LT = 0;
             int skip = FALSE;
+            int unsettled = FALSE;
 
             if (cl_wave_limit[0] != UNINITIALIZED) {
                 if (m.lambda != 0) {
@@ -1875,6 +1877,7 @@ int main(int argc, char **argv)
                     {
                         int mc_failed = 0;
                         int mc_unreachable = 0;
+                        int settled = 0;
                         int pinned = 0;
                         struct measure_type good_m = m;
                         struct invert_type good_r = r;
@@ -2050,6 +2053,7 @@ int main(int argc, char **argv)
 
                                 if (Debug(DEBUG_ITERATIONS))
                                     fprintf(stderr, "found!\n");
+                                settled = 1;
                                 break;
 
                             }
@@ -2155,11 +2159,16 @@ int main(int argc, char **argv)
                             }
 
                         }
+                        else if (!settled && r.MC_iterations > 0)
+                            unsettled = TRUE;
                     }
                 }
 
                 if (!r.found && r.error == IAD_NO_ERROR)
                     r.error = IAD_SEARCH_STALLED;
+
+                if (unsettled && r.error == IAD_NO_ERROR)
+                    mc_unsettled++;
 
                 calculate_coefficients(m, r, &LR, &LT, &mu_sp, &mu_a);
                 print_optical_property_result(stdout, m, r, LR, LT, mu_a, mu_sp, rt_total);
@@ -2174,6 +2183,12 @@ int main(int argc, char **argv)
                 else
                     print_dot(start_time, r.error, mc_total, TRUE, cl_verbosity);
             }
+        }
+
+        if (mc_unsettled > 0 && cl_verbosity > 0) {
+            fprintf(stderr, "\nWarning: lost light was still changing in %d of %d rows when the limit on\n",
+                mc_unsettled, rt_total);
+            fprintf(stderr, "    iterations (-M) was reached.  These rows may be wrong although marked '*'.\n");
         }
 
         if (cl_verbosity > 0)
@@ -2416,6 +2431,7 @@ int main(int argc, char **argv)
     rt_total = 0;
     warned_exit_port = 0;
     warned_extra = 0;
+    mc_unsettled = 0;
     mc_total = 0;
     if (Read_Header(stdin, &m, &params) != 0)
         exit(EXIT_FAILURE);
@@ -2623,6 +2639,7 @@ int main(int argc, char **argv)
             double LR = 0;
             double LT = 0;
             int skip = FALSE;
+            int unsettled = FALSE;
 
             if (cl_wave_limit[0] != UNINITIALIZED) {
                 if (m.lambda != 0) {
@@ -2812,6 +2829,7 @@ int main(int argc, char **argv)
                     {
                         int mc_failed = 0;
                         int mc_unreachable = 0;
+                        int settled = 0;
                         int pinned = 0;
                         struct measure_type good_m = m;
                         struct invert_type good_r = r;
@@ -2987,6 +3005,7 @@ int main(int argc, char **argv)
 
                                 if (Debug(DEBUG_ITERATIONS))
                                     fprintf(stderr, "found!\n");
+                                settled = 1;
                                 break;
 
                             }
@@ -3092,11 +3111,16 @@ int main(int argc, char **argv)
                             }
 
                         }
+                        else if (!settled && r.MC_iterations > 0)
+                            unsettled = TRUE;
                     }
                 }
 
                 if (!r.found && r.error == IAD_NO_ERROR)
                     r.error = IAD_SEARCH_STALLED;
+
+                if (unsettled && r.error == IAD_NO_ERROR)
+                    mc_unsettled++;
 
                 calculate_coefficients(m, r, &LR, &LT, &mu_sp, &mu_a);
                 print_optical_property_result(stdout, m, r, LR, LT, mu_a, mu_sp, rt_total);
@@ -3114,6 +3138,12 @@ int main(int argc, char **argv)
         }
 
         m.rw_t = file_rw_t;
+    }
+
+    if (mc_unsettled > 0 && cl_verbosity > 0) {
+        fprintf(stderr, "\nWarning: lost light was still changing in %d of %d rows when the limit on\n",
+            mc_unsettled, rt_total);
+        fprintf(stderr, "    iterations (-M) was reached.  These rows may be wrong although marked '*'.\n");
     }
 
     if (read_status != 1) {

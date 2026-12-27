@@ -745,7 +745,8 @@ experiment are refused.  For \texttt{x} and \texttt{+} they are the best that wa
 show what those properties give with the latest estimate of the lost light.
 
 A row is still marked \texttt{*} when \texttt{-M} stops the lost-light calculation before it has
-settled.  With \texttt{-M 0} or \texttt{-M 1}, \texttt{*} only means that the last search matched the measurements.
+settled, because the last search did match the measurements.  A warning says how many rows this happened to.
+There is no warning for \texttt{-M 0}, which ignores lost light.
 
 \clearpage
 \section{Installation}
@@ -3648,6 +3649,8 @@ These do not stop the calculation.  They are not printed with \texttt{-V 0}.
       the standard, although some of it hits the wall.
 \item \texttt{More is known than needed to find a, b, and g}.  The errors in $M_R$ and $M_T$ are made as small as possible
       together.
+\item \texttt{lost light was still changing}.  The limit on lost-light calculations (\texttt{-M}) was reached before the
+      results settled.  Some rows marked \texttt{*} may be wrong.  Use a larger limit.
 \end{itemize}
 
 \clearpage

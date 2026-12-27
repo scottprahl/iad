@@ -50,6 +50,7 @@ int main (int argc, char **argv)
         @<Insist that the spheres be described@>@;
         @<Count command-line measurements@>@;
         @<Calculate and write optical properties@>@;
+        @<Say when the lost light was still changing@>@;
         @<Explain the single command-line error@>@;
         exit(EXIT_SUCCESS);
     }
@@ -148,6 +149,7 @@ irrelevant.  |last_error| is therefore the only error there was.
     int warned_exit_port = 0;
     int read_status = 0;
     int warned_extra = 0;
+    int mc_unsettled = 0;
     int mc_total = 0;
     int file_index = 0;
     int file_count = 1;
@@ -1130,6 +1132,7 @@ We scan for it explicitly before the "too many files" check.
     rt_total = 0;
     warned_exit_port = 0;
     warned_extra = 0;
+    mc_unsettled = 0;
     mc_total = 0;
     if (Read_Header (stdin, &m, &params) != 0)
         exit(EXIT_FAILURE);
@@ -1141,6 +1144,7 @@ We scan for it explicitly before the "too many files" check.
         @<Calculate and write optical properties@>@;
         m.rw_t = file_rw_t;
     }
+    @<Say when the lost light was still changing@>@;
 
     if (read_status != 1) {
         fprintf(stderr, "    The rest of the input file was not read\n");
@@ -1207,6 +1211,9 @@ measurements.
         if (!r.found && r.error == IAD_NO_ERROR)
             r.error = IAD_SEARCH_STALLED;
 
+        if (unsettled && r.error == IAD_NO_ERROR)
+            mc_unsettled++;
+
         calculate_coefficients(m,r,&LR,&LT,&mu_sp,&mu_a);
         print_optical_property_result(stdout,m,r,LR,LT,mu_a,mu_sp,rt_total);
 
@@ -1243,12 +1250,25 @@ are columns in the data file, only the rows that contradict are marked.
         fprintf(stderr, "    minimized together, and '*' means that everything given is matched.\n");
     }
 
+@ A row is marked \.{*} when the last fit matches the measurements, even if \.{-M} stopped
+the calculation while the lost light was still changing.  The properties may
+then be wrong, so say so once for each file.  Nothing is said about \.{-M 0} because then lost
+light was ignored on purpose.
+
+@<Say when the lost light was still changing@>=
+    if (mc_unsettled > 0 && cl_verbosity > 0) {
+        fprintf(stderr, "\nWarning: lost light was still changing in %d of %d rows when the limit on\n",
+            mc_unsettled, rt_total);
+        fprintf(stderr, "    iterations (-M) was reached.  These rows may be wrong although marked '*'.\n");
+    }
+
 @   @<Local Variables for Calculation@>=
     double mu_a=0;
     double mu_sp=0;
     double LR=0;
     double LT=0;
     int skip = FALSE;
+    int unsettled = FALSE;
 
 @ @<Command-line changes to |r|@>=
 
@@ -1370,6 +1390,7 @@ if (m.num_spheres > 0 && (r.found || r.extra > 0) && r.error == IAD_NO_ERROR) {
     {
     int mc_failed = 0;
     int mc_unreachable = 0;
+    int settled = 0;
     int pinned = 0;
     struct measure_type good_m = m;
     struct invert_type good_r = r;
@@ -1477,6 +1498,7 @@ if (m.num_spheres > 0 && (r.found || r.extra > 0) && r.error == IAD_NO_ERROR) {
 
             if (Debug(DEBUG_ITERATIONS))
                 fprintf(stderr, "found!\n");
+            settled = 1;
             break;
 
         } else {
@@ -1498,7 +1520,8 @@ if (m.num_spheres > 0 && (r.found || r.extra > 0) && r.error == IAD_NO_ERROR) {
         if (r.error == IAD_NO_ERROR)
             r.error = IAD_MC_DID_NOT_CONVERGE;
         @<Fall back on the last fit that worked@>@;
-    }
+    } else if (!settled && r.MC_iterations > 0)
+        unsettled = TRUE;
     }
 }
 

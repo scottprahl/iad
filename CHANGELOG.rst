@@ -145,6 +145,8 @@ Library
 
 Command line and output
 ~~~~~~~~~~~~~~~~~~~~~~~
+*   warn when ``-M`` stops the lost-light calculation while the lost light is still changing.  Such
+    rows are still marked ``*``
 *   stop with an error when a line in a ``.rxt`` file has a missing or extra value.  The values
     were taken from the next line, and every row after that was wrong
 *   stop with an error, and not only a message, when something in a ``.rxt`` file is not a number
