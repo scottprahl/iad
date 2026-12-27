@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
-#include "nr_util.h"
+#include "util_alloc.h"
 #include "ad_globl.h"
 #include "ad_frsnl.h"
 #include "iad_type.h"

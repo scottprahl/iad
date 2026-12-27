@@ -4,7 +4,7 @@
 #include <math.h>
 #include "ad_globl.h"
 #include "ad_matrx.h"
-#include "nr_util.h"
+#include "util_alloc.h"
 
 void Copy_Matrix(int n, double **A, double **B)
 {

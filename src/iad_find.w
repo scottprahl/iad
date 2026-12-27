@@ -4,10 +4,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "ad_globl.h"
-#include "nr_util.h"
-#include "nr_mnbrk.h"
-#include "nr_brent.h"
-#include "nr_amoeb.h"
+#include "util_alloc.h"
+#include "util_mnbrk.h"
+#include "util_brent.h"
+#include "util_amoeb.h"
 #include "iad_type.h"
 #include "iad_util.h"
 #include "iad_calc.h"

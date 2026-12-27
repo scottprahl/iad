@@ -117,6 +117,13 @@ Inversion
     since the lost-light Monte Carlo starts from a fixed seed.  The standalone
     ``mc_lost`` takes ``-s`` to choose a seed, where zero draws one from the clock
 
+Library
+~~~~~~~
+*   rewrite the minimization, root finding, and Gauss-Legendre routines from published algorithms, and
+    remove two unused files (``nr_hj`` and ``nr_amotr``)
+*   rename the ``nr_`` files to ``util_``.  ``nr_util`` is now ``util_alloc``, without
+    the functions that were not used
+
 Command line and output
 ~~~~~~~~~~~~~~~~~~~~~~~
 *   ``iad *`` processes every ``.rxt`` file matched by the glob and ignores the rest

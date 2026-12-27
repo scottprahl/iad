@@ -11,7 +11,7 @@ This is the place to put code to implement other phase functions.
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
-#include "nr_util.h"
+#include "util_alloc.h"
 #include "ad_globl.h"
 #include "ad_phase.h"
 

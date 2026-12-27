@@ -11,7 +11,7 @@ boundary conditions into the adding-doubling algorithm.
 #include "ad_bound.h"
 #include "ad_frsnl.h"
 #include "ad_matrx.h"
-#include "nr_util.h"
+#include "util_alloc.h"
 
     @<Prototype for |A_Add_Slide|@>;
     @<Prototype for |B_Add_Slide|@>;

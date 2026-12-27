@@ -12,7 +12,7 @@ code.
 #include <float.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include "nr_util.h"
+#include "util_alloc.h"
 #include "ad_globl.h"
 #include "ad_prime.h"
 #include "ad_matrx.h"

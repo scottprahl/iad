@@ -13,7 +13,7 @@ Note, it really doesn't help to change the method from
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
-#include "nr_util.h"
+#include "util_alloc.h"
 #include "ad_globl.h"
 #include "ad_frsnl.h"
 #include "iad_type.h"
@@ -25,7 +25,7 @@ Note, it really doesn't help to change the method from
 #include "stdlib.h"
 #include "mc_lost.h"
 
-@<Definition for |determine_search|@>@;
+    @<Definition for |determine_search|@>@;
     @<Definition for |everything_matches|@>@;
     @<Definition for |find_properties|@>@;
     @<Definition for |Inverse_RT|@>@;

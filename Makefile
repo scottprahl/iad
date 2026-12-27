@@ -30,8 +30,8 @@ export AD_OBJ  = src/ad_bound.o src/ad_doubl.o src/ad_frsnl.o src/ad_globl.o \
                  src/ad_matrx.o  src/ad_phase.o src/ad_prime.o src/ad_radau.o src/ad_start.o \
                  src/ad_cone.o   src/ad_layers.o
 
-export NR_OBJ  = src/nr_amoeb.o  src/nr_amotr.o src/nr_brent.o src/nr_gaulg.o src/nr_mnbrk.o \
-                src/nr_rtsaf.o  src/nr_util.o  src/nr_hj.o
+export UTIL_OBJ  = src/util_amoeb.o  src/util_brent.o src/util_gaulg.o src/util_mnbrk.o \
+                src/util_rtsaf.o  src/util_alloc.o  src/util_zbrent.o
 
 MAIN = Makefile INSTALL.md README.rst License CITATION.cff iadplus iadsum
 
@@ -116,11 +116,10 @@ export WSRC =  src/ad.w     src/ad_frsnl.w       src/ad_prime.w        src/iad_i
         src/ad_doubl.w      src/ad_phase.w       src/iad_find.w        src/iad_agrid.w       \
         src/mc_lost.w
 
-export NRSRC = src/nr_amoeb.c src/nr_amotr.h     src/nr_gaulg.c        src/nr_mnbrk.h  \
-        src/nr_util.c       src/nr_util.h        \
-        src/nr_amoeb.h      src/nr_brent.c       src/nr_gaulg.h        src/nr_rtsaf.c  \
-        src/nr_amotr.c      src/nr_brent.h       src/nr_mnbrk.c        src/nr_rtsaf.h  \
-        src/nr_hj.c         src/nr_hj.h          src/nr_zbrent.h       src/nr_zbrent.c \
+export UTILSRC = src/util_alloc.c   src/util_alloc.h     src/util_amoeb.c      src/util_amoeb.h \
+        src/util_brent.c    src/util_brent.h     src/util_gaulg.c      src/util_gaulg.h \
+        src/util_mnbrk.c    src/util_mnbrk.h     src/util_rtsaf.c      src/util_rtsaf.h \
+        src/util_zbrent.c   src/util_zbrent.h \
         src/mc_lost_main.c  src/version.h        src/mc_test.c         src/lib_test.c
 
 export CSRC  = src/ad_frsnl.c      src/ad_globl.c       src/ad_matrx.c        src/ad_start.c        \
@@ -188,7 +187,7 @@ dist:
 	ln $(WSRC)  iad-$(VERSION)/src
 	ln $(HSRC)  iad-$(VERSION)/src
 	ln $(CSRC)  iad-$(VERSION)/src
-	ln $(NRSRC) iad-$(VERSION)/src
+	ln $(UTILSRC) iad-$(VERSION)/src
 	ln $(OSRC)  iad-$(VERSION)/src
 	mkdir -p archives
 	zip -r archives/iad-$(VERSION) iad-$(VERSION)
@@ -221,7 +220,7 @@ windist: ad.exe iad.exe libiad.dll
 	ln $(WSRC)    iad-win-$(VERSION)/src
 	ln $(HSRC)    iad-win-$(VERSION)/src
 	ln $(CSRC)    iad-win-$(VERSION)/src
-	ln $(NRSRC)   iad-win-$(VERSION)/src
+	ln $(UTILSRC)   iad-win-$(VERSION)/src
 	ln $(OSRC)    iad-win-$(VERSION)/src
 	src/toDOS.pl  iad-win-$(VERSION)/src/*.c
 	src/toDOS.pl  iad-win-$(VERSION)/src/*.h
@@ -235,27 +234,27 @@ windist: ad.exe iad.exe libiad.dll
 	rm -rf iad-win-$(VERSION)
 	cp archives/iad-win-$(VERSION).zip archives/iad-win-latest.zip
 
-ad: $(WSRC) $(NRSRC) Makefile
+ad: $(WSRC) $(UTILSRC) Makefile
 	cd src ; make ad
 	cp src/ad ad
 
-iad: $(WSRC) $(NRSRC) Makefile
+iad: $(WSRC) $(UTILSRC) Makefile
 	cd src ; make iad
 	cp src/iad iad
 
-ad.exe: $(WSRC) $(NRSRC)
+ad.exe: $(WSRC) $(UTILSRC)
 	cd src ; make clean
 	cd src ; make CC="x86_64-w64-mingw32-gcc" ad
 	mv src/ad.exe ad.exe
 	cd src ; make clean
 
-iad.exe: $(WSRC) $(NRSRC)
+iad.exe: $(WSRC) $(UTILSRC)
 	cd src ; make clean
 	cd src ; make CC="x86_64-w64-mingw32-gcc" iad
 	mv src/iad.exe iad.exe
 	cd src ; make clean
 
-libiad.dll: $(WSRC) $(NRSRC)
+libiad.dll: $(WSRC) $(UTILSRC)
 	cd src ; make clean
 	cd src ; make CC="x86_64-w64-mingw32-gcc" libiad.dll
 	mv src/libiad.dll .
@@ -387,7 +386,7 @@ test1_nomc: iad
 test2_nomc: iad
 	IAD_EXECUTABLE=$(IAD_EXECUTABLE) tests/cli/run_cli_tests.sh batch tests/rxt/2_sphere nomc
 
-layertest: $(WSRC) $(NRSRC)
+layertest: $(WSRC) $(UTILSRC)
 	cd src ; make layer_test
 	src/layer_test
 

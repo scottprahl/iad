@@ -21,7 +21,7 @@ of size |n| by |n|.
 #include <math.h>
 #include "ad_globl.h"
 #include "ad_matrx.h"
-#include "nr_util.h"
+#include "util_alloc.h"
 
 	@<Definition for |Copy_Matrix|@>@;
 	@<Definition for |One_Minus|@>@;

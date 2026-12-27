@@ -6,7 +6,7 @@
 #include "ad_bound.h"
 #include "ad_frsnl.h"
 #include "ad_matrx.h"
-#include "nr_util.h"
+#include "util_alloc.h"
 
 static void A_Add_Slide(int n, double **R12, double **R21, double **T12, double **T21,
     double *R10, double *T01, double **R20, double **T02, double **atemp, double **btemp);

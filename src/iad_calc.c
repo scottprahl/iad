@@ -4,7 +4,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include "nr_zbrent.h"
+#include "util_zbrent.h"
 #include "ad_globl.h"
 #include "ad_frsnl.h"
 #include "ad_prime.h"

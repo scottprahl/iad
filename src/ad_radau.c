@@ -4,9 +4,9 @@
 
 #include "ad_globl.h"
 #include "ad_radau.h"
-#include "nr_gaulg.h"
-#include "nr_rtsaf.h"
-#include "nr_util.h"
+#include "util_gaulg.h"
+#include "util_rtsaf.h"
+#include "util_alloc.h"
 
 static int local_n_size;
 

@@ -9,7 +9,7 @@
 #include "ad_phase.h"
 #include "ad_doubl.h"
 #include "ad_bound.h"
-#include "nr_util.h"
+#include "util_alloc.h"
 
 int main(int argc, char **argv)
 {
@@ -77,8 +77,8 @@ int main(int argc, char **argv)
     }
     printf("The h++ redistribution matrix is (cf 5.64)\n");
     wrmatrix(N_QUAD_PT, hpart);
-    free_matrix(h, -N_QUAD_PT, N_QUAD_PT, -N_QUAD_PT, N_QUAD_PT);
-    free_matrix(hpart, 1, N_QUAD_PT, 1, N_QUAD_PT);
+    free_dmatrix(h, -N_QUAD_PT, N_QUAD_PT, -N_QUAD_PT, N_QUAD_PT);
+    free_dmatrix(hpart, 1, N_QUAD_PT, 1, N_QUAD_PT);
 
     {
         double **temp;
@@ -112,7 +112,7 @@ int main(int argc, char **argv)
 
         printf("T for dtau=0.25 after incorporating 2mu[i]w[i] (cf 5.66)\n");
         wrmatrix(N_QUAD_PT, t);
-        free_matrix(temp, 1, N_QUAD_PT, 1, N_QUAD_PT);
+        free_dmatrix(temp, 1, N_QUAD_PT, 1, N_QUAD_PT);
     }
 
     Double_Once(N_QUAD_PT, r, t);

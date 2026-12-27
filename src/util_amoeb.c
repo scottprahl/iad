@@ -29,8 +29,8 @@
 
 #include <math.h>
 #include <stdlib.h>
-#include "nr_amoeb.h"
-#include "nr_util.h"
+#include "util_amoeb.h"
+#include "util_alloc.h"
 #include "ad_globl.h"
 #include "iad_type.h"
 

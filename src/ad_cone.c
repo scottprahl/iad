@@ -3,7 +3,7 @@
 #include <math.h>
 #include <float.h>
 #include <stdio.h>
-#include "nr_util.h"
+#include "util_alloc.h"
 #include "ad_globl.h"
 #include "ad_matrx.h"
 #include "ad_bound.h"

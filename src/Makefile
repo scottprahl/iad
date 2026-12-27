@@ -21,27 +21,27 @@ IAD_OBJ = iad_util.o  iad_calc.o iad_find.o iad_pub.o  iad_io.o   mc_lost.o iad_
 AD_OBJ  = ad_bound.o ad_doubl.o ad_frsnl.o ad_globl.o ad_matrx.o \
           ad_phase.o  ad_prime.o ad_radau.o ad_start.o ad_cone.o  ad_layers.o
 
-NR_OBJ  = nr_amoeb.o  nr_amotr.o nr_brent.o nr_gaulg.o  nr_mnbrk.o     nr_rtsaf.o \
-          nr_util.o   nr_hj.o    nr_zbrent.o
+UTIL_OBJ  = util_amoeb.o  util_brent.o util_gaulg.o  util_mnbrk.o     util_rtsaf.o \
+          util_alloc.o   util_zbrent.o
 
-ad: $(AD_OBJ) $(NR_OBJ) ad_main.o version.o
+ad: $(AD_OBJ) $(UTIL_OBJ) ad_main.o version.o
 	$(CC) -o $@ $^ -lm
 
-iad: $(AD_OBJ) $(IAD_OBJ) $(NR_OBJ) iad_main.o version.o
+iad: $(AD_OBJ) $(IAD_OBJ) $(UTIL_OBJ) iad_main.o version.o
 	$(CC) -o $@ $^ -lm
 
-libiad.a : $(AD_OBJ) $(IAD_OBJ) $(NR_OBJ) libiad.h version.o
-	$(AR) cr libiad.a $(AD_OBJ) $(IAD_OBJ) $(NR_OBJ) version.o
+libiad.a : $(AD_OBJ) $(IAD_OBJ) $(UTIL_OBJ) libiad.h version.o
+	$(AR) cr libiad.a $(AD_OBJ) $(IAD_OBJ) $(UTIL_OBJ) version.o
 	ranlib libiad.a
 
-libiad.so: $(AD_OBJ) $(IAD_OBJ) $(NR_OBJ) libiad.h version.o
-	$(CC) $(SHARED_LIB_OPT) -o libiad.so $(AD_OBJ) $(IAD_OBJ) $(NR_OBJ) version.o
+libiad.so: $(AD_OBJ) $(IAD_OBJ) $(UTIL_OBJ) libiad.h version.o
+	$(CC) $(SHARED_LIB_OPT) -o libiad.so $(AD_OBJ) $(IAD_OBJ) $(UTIL_OBJ) version.o
 
-libiad.dylib: $(AD_OBJ) $(IAD_OBJ) $(NR_OBJ) libiad.h version.o
-	$(CC) $(DYNAMIC_LIB_OPT) -o libiad.dylib $(AD_OBJ) $(IAD_OBJ) $(NR_OBJ) version.o
+libiad.dylib: $(AD_OBJ) $(IAD_OBJ) $(UTIL_OBJ) libiad.h version.o
+	$(CC) $(DYNAMIC_LIB_OPT) -o libiad.dylib $(AD_OBJ) $(IAD_OBJ) $(UTIL_OBJ) version.o
 
-libiad.dll: $(AD_OBJ) $(IAD_OBJ) $(NR_OBJ) libiad.h version.o
-	$(CC) -shared -o libiad.dll $(AD_OBJ) $(IAD_OBJ) $(NR_OBJ) version.o
+libiad.dll: $(AD_OBJ) $(IAD_OBJ) $(UTIL_OBJ) libiad.h version.o
+	$(CC) -shared -o libiad.dll $(AD_OBJ) $(IAD_OBJ) $(UTIL_OBJ) version.o
 
 # lib_ad.h and lib_iad.h fall out of ctangle alongside ad_prime.c and
 # iad_pub.c, but the %.c %.h pattern rule only knows about matching stems, so
@@ -123,7 +123,7 @@ iad_doc: iad.w
 #	gs -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -sOutputFile=docs/iad_src.pdf src/iad_toc.pdf src/iad_body.pdf src/iad_index.pdf &> /dev/null
 #	rm -f src/iad_body.pdf src/iad_toc.pdf src/iad_index.pdf src/iad.pdf
 
-adchapter: $(AD_OBJ) $(NR_OBJ) ad_chapter.o version.o
+adchapter: $(AD_OBJ) $(UTIL_OBJ) ad_chapter.o version.o
 	$(CC) -o $@ $^ -lm
 
 # The recipe used to re-tangle ad_layers.w and ad_layers_test.w and rebuild
@@ -134,16 +134,16 @@ adchapter: $(AD_OBJ) $(NR_OBJ) ad_chapter.o version.o
 # ran on every invocation, whether or not the .w had changed, and replaced the
 # tidied ad_layers.c, ad_layers.h and ad_layers_test.c with raw ctangle
 # output.  `make executables' left three modified files behind for no reason.
-layer_test: $(AD_OBJ) $(NR_OBJ) version.o ad_layers_test.o
+layer_test: $(AD_OBJ) $(UTIL_OBJ) version.o ad_layers_test.o
 	$(CC) -o $@ $^ -lm
 
-cone_test: $(AD_OBJ) $(NR_OBJ) ad_cone_test.o version.o
+cone_test: $(AD_OBJ) $(UTIL_OBJ) ad_cone_test.o version.o
 	$(CC) -o $@ $^ -lm
 
-oblique_test: $(AD_OBJ) $(NR_OBJ) ad_oblique_test.o version.o
+oblique_test: $(AD_OBJ) $(UTIL_OBJ) ad_oblique_test.o version.o
 	$(CC) -o $@ $^ -lm
 
-mc_test: $(AD_OBJ) $(IAD_OBJ) $(NR_OBJ) version.o mc_lost.o mc_test.o
+mc_test: $(AD_OBJ) $(IAD_OBJ) $(UTIL_OBJ) version.o mc_lost.o mc_test.o
 	$(CC) -o $@ $^ -lm
 
 # lib_test exercises the library entry points against these objects rather
@@ -151,10 +151,10 @@ mc_test: $(AD_OBJ) $(IAD_OBJ) $(NR_OBJ) version.o mc_lost.o mc_test.o
 # from.  It deliberately does not depend on lib_iad.h: that header is a
 # by-product of ctangle, and asking for it would re-tangle iad_pub.w and
 # leave raw output in the tidied iad_pub.c and iad_pub.h.
-lib_test: $(AD_OBJ) $(IAD_OBJ) $(NR_OBJ) version.o lib_test.o
+lib_test: $(AD_OBJ) $(IAD_OBJ) $(UTIL_OBJ) version.o lib_test.o
 	$(CC) -o $@ $^ -lm
 
-mc_lost: $(AD_OBJ) $(IAD_OBJ) $(NR_OBJ) version.o mc_lost.o mc_lost_main.o
+mc_lost: $(AD_OBJ) $(IAD_OBJ) $(UTIL_OBJ) version.o mc_lost.o mc_lost_main.o
 	$(CC) -o $@ $^ -lm
 
 # ctangle rule to make .c and .h files
@@ -163,32 +163,32 @@ mc_lost: $(AD_OBJ) $(IAD_OBJ) $(NR_OBJ) version.o mc_lost.o mc_lost_main.o
 
 # non-trivial dependencies
 ad_globl.o : ad_globl.c ad_globl.h ad_frsnl.h
-ad_bound.o : ad_bound.c ad_bound.h ad_globl.h ad_matrx.h ad_frsnl.h nr_util.h
-ad_doubl.o : ad_doubl.c ad_doubl.h ad_globl.h ad_matrx.h nr_util.h
+ad_bound.o : ad_bound.c ad_bound.h ad_globl.h ad_matrx.h ad_frsnl.h util_alloc.h
+ad_doubl.o : ad_doubl.c ad_doubl.h ad_globl.h ad_matrx.h util_alloc.h
 ad_start.o : ad_start.c ad_start.h ad_globl.h ad_frsnl.h ad_radau.h ad_phase.h \
-             ad_matrx.h nr_util.h nr_gaulg.h
+             ad_matrx.h util_alloc.h util_gaulg.h
 ad_cone.o  : ad_cone.c ad_cone.h ad_globl.h ad_bound.h ad_matrx.h ad_doubl.h \
-             ad_start.h nr_util.h
+             ad_start.h util_alloc.h
 ad_prime.o : ad_prime.c ad_prime.h ad_globl.h ad_bound.h ad_start.h ad_doubl.h \
              ad_matrx.h ad_cone.h
 ad_main.o  : ad_main.c ad_globl.h ad_prime.h ad_cone.h version.h
-ad_layers.o: ad_layers.c ad_layers.h nr_util.h ad_globl.h ad_bound.h ad_doubl.h \
+ad_layers.o: ad_layers.c ad_layers.h util_alloc.h ad_globl.h ad_bound.h ad_doubl.h \
              ad_prime.h ad_matrx.h
 
 iad_calc.o : iad_calc.c iad_calc.h ad_globl.h ad_frsnl.h ad_prime.h iad_type.h \
-             iad_util.h nr_util.h nr_zbrent.h mc_lost.h
+             iad_util.h util_alloc.h util_zbrent.h mc_lost.h
 iad_pub.o  : iad_pub.c iad_pub.h ad_globl.h ad_frsnl.h iad_type.h iad_util.h iad_calc.h \
-             iad_find.h iad_io.h nr_util.h mc_lost.h
+             iad_find.h iad_io.h util_alloc.h mc_lost.h
 iad_util.o : iad_util.c iad_util.h ad_globl.h ad_frsnl.h ad_bound.h iad_type.h \
-             iad_calc.h iad_pub.h nr_util.h
+             iad_calc.h iad_pub.h util_alloc.h
 iad_find.o : iad_find.c iad_find.h ad_globl.h iad_type.h iad_util.h iad_calc.h \
-             nr_mnbrk.h nr_brent.h nr_amoeb.h nr_util.h iad_agrid.h
+             util_mnbrk.h util_brent.h util_amoeb.h util_alloc.h iad_agrid.h
 iad_agrid.o : iad_agrid.c iad_agrid.h ad_globl.h iad_type.h iad_util.h iad_calc.h
 iad_main.o : iad_main.c ad_globl.h ad_frsnl.h ad_prime.h iad_type.h iad_pub.h iad_io.h \
              iad_calc.h iad_util.h mc_lost.h
 iad_io.o   : iad_io.c iad_io.h ad_globl.h iad_type.h iad_pub.h version.h
 
-nr_amoeb.o :  iad_type.h
+util_amoeb.o :  iad_type.h
 mc_lost.o  :  iad_type.h iad_util.h
 
 mc_lost_main.o : iad_type.h ad_globl.h ad_prime.h iad_type.h mc_lost.h ad_cone.h
@@ -205,7 +205,7 @@ version.c : ../Makefile
 version.o : version.c version.h
 
 clean:
-	rm -f $(AD_OBJ) $(IAD_OBJ) $(NR_OBJ) iad_main.o
+	rm -f $(AD_OBJ) $(IAD_OBJ) $(UTIL_OBJ) iad_main.o
 	rm -f version.o version.c ad_main.o ad_cone_test.o ad_oblique_test.o
 	rm -f mc_lost_main.o ad_layers_test.o lib_test.o
 	rm -f cone_test layer_test mc_test oblique_test mc_lost lib_test
@@ -246,7 +246,7 @@ tidy-src:
 # 		{ echo '/* Autogenerated v$(VERSION) from https://github.com/scottprahl/iad */\n'; cat "$$file"; } > temp && mv temp "$$file"; \
 # 	done
 
-	@for w in $(CSRC) $(HSRC) $(NRSRC); do \
+	@for w in $(CSRC) $(HSRC) $(UTILSRC); do \
 		echo "gindent $$w"; \
 		gindent $(INDENT_OPT) "../$$w" || exit 1; \
 	done

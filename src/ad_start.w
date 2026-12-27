@@ -16,8 +16,8 @@ Added printing of intermediate results for Martin Hammer.
 #include "ad_phase.h"
 #include "ad_radau.h"
 #include "ad_start.h"
-#include "nr_gaulg.h"
-#include "nr_util.h"
+#include "util_gaulg.h"
+#include "util_alloc.h"
 
     @<Definition for |Get_Start_Depth|@>@;
     @<Definition for |Quadrature|@>@;
@@ -528,8 +528,8 @@ if (Martin_Hammer!=0) {
     printf("G from equation 5.56\n");
     wrmatrix(n,Ginv);
 
-    free_matrix(Ginv,1,n,1,n);
-    free_matrix(G2,1,n,1,n);
+    free_dmatrix(Ginv,1,n,1,n);
+    free_dmatrix(G2,1,n,1,n);
     }
 }
 #endif
@@ -586,8 +586,8 @@ if (Martin_Hammer==5) {
     printf("1/G\n");
     wrmatrix(n,Ginv);
 
-    free_matrix(T2,1,n,1,n);
-    free_matrix(Ginv,1,n,1,n);
+    free_dmatrix(T2,1,n,1,n);
+    free_dmatrix(Ginv,1,n,1,n);
     }
 }
 #endif
