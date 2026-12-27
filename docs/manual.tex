@@ -2171,6 +2171,8 @@ Older \texttt{.rxt} files end the header with a single number from 1 to 7
 instead of column labels.  The number says how many measurements are on each
 data line, always in the fixed order $M_R$, $M_T$, $M_U$, $r_w$, $t_w$, rstd,
 tstd, and a wavelength is recognized by the rule given in the next section.
+Each row must be on a line of its own, unless the data starts on the same line
+as this number.
 \iadprog{} still reads these files, but the form is deprecated: the order
 cannot be changed, so a file with $r_w$ but no $M_U$ must still carry a
 column of zeros for $M_U$, and nothing in the file says what the fifth or

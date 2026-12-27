@@ -129,6 +129,10 @@ Library
 
 Command line and output
 ~~~~~~~~~~~~~~~~~~~~~~~
+*   stop with an error when a line in a ``.rxt`` file has a missing or extra value.  The values
+    were taken from the next line, and every row after that was wrong
+*   stop with an error, and not only a message, when something in a ``.rxt`` file is not a number
+*   read files that give the number of measurements as ``2.00``.  This added a false first row
 *   ``iad *`` processes every ``.rxt`` file matched by the glob and ignores the rest
 *   accept several input files in one invocation and print each filename as it is processed
 *   ``iad -z`` now prints intrinsic, derived, sphere, and calculated R/T quantities

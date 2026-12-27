@@ -2,9 +2,12 @@
 
 #define _CRT_SECURE_NO_WARNINGS
 #define MAX_COLUMNS 256
+#define MAX_WORD 64
 char COLUMN_LABELS[MAX_COLUMNS] = "";
 int COLUMN_IS_CONSTANT[MAX_COLUMNS] = { 0 };
 double COLUMN_CONSTANT_VALUE[MAX_COLUMNS] = { 0 };
+
+static int TERSE_ROW = 0;
 
 #include <string.h>
 #include <stdio.h>
@@ -21,17 +24,26 @@ double COLUMN_CONSTANT_VALUE[MAX_COLUMNS] = { 0 };
 
 long get_current_line_number(FILE *file)
 {
-    long line_number = 0;
-    long current_position = ftell(file);
+    long line_number = 1;
+    long i, current_position = ftell(file);
+    int c, previous = 0;
+
     fseek(file, 0, SEEK_SET);
-    int c;
-    while ((c = fgetc(file)) != EOF && ftell(file) < current_position) {
-        if (c == '\n') {
+    for (i = 0; i < current_position; i++) {
+        c = fgetc(file);
+        if (c == '\r' || (c == '\n' && previous != '\r'))
             line_number++;
-        }
+        previous = c;
     }
     fseek(file, current_position, SEEK_SET);
-    return line_number + 1;
+    return line_number;
+}
+
+static void start_error(FILE *fp)
+{
+    fprintf(stderr, "\nIAD ERROR: ");
+    if (ftell(fp) >= 0)
+        fprintf(stderr, "line %ld of the input file: ", get_current_line_number(fp));
 }
 
 int skip_white(FILE *fp)
@@ -56,19 +68,83 @@ int skip_white(FILE *fp)
     return 0;
 }
 
+static void read_word(FILE *fp, char *word)
+{
+    int n = 0;
+    int c = fgetc(fp);
+
+    while (c != EOF && c != '#' && !isspace(c)) {
+        if (n < MAX_WORD - 1)
+            word[n++] = (char) c;
+        c = fgetc(fp);
+    }
+    word[n] = '\0';
+    if (c != EOF)
+        ungetc(c, fp);
+}
+
+static int is_number(char *word, double *x)
+{
+    char *end;
+    *x = strtod(word, &end);
+    return end != word && *end == '\0';
+}
+
 int read_number(FILE *fp, double *x)
 {
-    long line_no = 0;
+    char word[MAX_WORD];
 
     if (skip_white(fp))
         return 1;
 
-    if (fscanf(fp, "%lf", x))
+    read_word(fp, word);
+    if (is_number(word, x))
         return 0;
 
-    line_no = get_current_line_number(fp);
-    fprintf(stderr, "\nIAD ERROR: Bad number on line %ld in input file.", line_no);
+    start_error(fp);
+    fprintf(stderr, "'%s' is not a number\n", word);
     return 1;
+}
+
+static int read_row(FILE *fp, double *values, int *count, int quiet)
+{
+    char word[MAX_WORD];
+    double x;
+    int c;
+
+    *count = 0;
+    if (skip_white(fp))
+        return 1;
+
+    while (TRUE) {
+        do
+            c = fgetc(fp);
+        while (c == ' ' || c == '\t');
+        if (c != EOF)
+            ungetc(c, fp);
+        if (c == EOF || c == '#' || isspace(c))
+            return 0;
+
+        read_word(fp, word);
+        if (!is_number(word, &x)) {
+            if (!quiet) {
+                start_error(fp);
+                fprintf(stderr, "'%s' is not a number\n", word);
+            }
+            return 2;
+        }
+        if (*count < MAX_COLUMNS)
+            values[(*count)++] = x;
+        if (TERSE_ROW > 0 && *count == TERSE_ROW + (values[0] > 1 ? 1 : 0))
+            return 0;
+    }
+}
+
+static int wrong_count(FILE *fp, int count, int needed)
+{
+    start_error(fp);
+    fprintf(stderr, "there should be %d values, but this has %d\n", needed, count);
+    return 2;
 }
 
 int check_magic(FILE *fp)
@@ -182,16 +258,17 @@ void analyze_constant_columns(FILE *fp, struct measure_type m, struct invert_typ
         return;
 
     while (TRUE) {
-        double value;
-        int count;
+        double values[MAX_COLUMNS];
+        int count, found;
+
+        if (read_row(fp, values, &found, TRUE) != 0 || found != params) {
+            fseek(fp, original_position, SEEK_SET);
+            return;
+        }
 
         for (count = 0; count < params; count++) {
             unsigned char label = (unsigned char) COLUMN_LABELS[count];
-            if (read_number(fp, &value)) {
-                fseek(fp, original_position, SEEK_SET);
-                return;
-            }
-            if (COLUMN_IS_CONSTANT[label] && fabs(value - COLUMN_CONSTANT_VALUE[label]) > 1e-12)
+            if (COLUMN_IS_CONSTANT[label] && fabs(values[count] - COLUMN_CONSTANT_VALUE[label]) > 1e-12)
                 COLUMN_IS_CONSTANT[label] = FALSE;
         }
     }
@@ -210,26 +287,39 @@ void print_maybe(char c, char *format, double x)
 
 int Read_Data_Legend(FILE *fp)
 {
-    int c, n;
+    char word[MAX_WORD];
+    double x;
+    int c;
 
     skip_white(fp);
     c = fgetc(fp);
 
-    if (c >= '1' && c <= '7') {
-        n = c - '0';
+    if (isdigit(c)) {
+        ungetc(c, fp);
+        read_word(fp, word);
+        x = strtod(word, NULL);
+        if (x != 1 && x != 2 && x != 3 && x != 4 && x != 5 && x != 6 && x != 7) {
+            start_error(fp);
+            fprintf(stderr, "'%s' should be the number of measurements in each row (1 to 7)\n", word);
+            fprintf(stderr, "    or a letter for each column\n");
+            exit(EXIT_FAILURE);
+        }
         COLUMN_LABELS[0] = '\0';
+        TERSE_ROW = 0;
 
         do
             c = fgetc(fp);
         while (c == ' ' || c == '\t');
 
-        if (isdigit(c) || c == '.' || c == '-' || c == '+')
+        if (isdigit(c) || c == '.' || c == '-' || c == '+') {
             ungetc(c, fp);
+            TERSE_ROW = (int) x;
+        }
         else
             while (c != EOF && c != '\n' && c != '\r')
                 c = fgetc(fp);
 
-        return n;
+        return (int) x;
     }
 
     ungetc(c, fp);
@@ -245,12 +335,18 @@ int Read_Data_Legend(FILE *fp)
 
 int Read_Data_Line_Per_Labels(FILE *fp, struct measure_type *m, struct invert_type *r, int params)
 {
-    int count = 0;
-    double x;
+    double values[MAX_COLUMNS];
+    int count, found;
     int W_unread = 1;
-    while (count < params) {
-        if (read_number(fp, &x))
-            return 1;
+    int status = read_row(fp, values, &found, FALSE);
+
+    if (status != 0)
+        return status;
+    if (found != params)
+        return wrong_count(fp, found, params);
+
+    for (count = 0; count < params; count++) {
+        double x = values[count];
         char c = COLUMN_LABELS[count];
         if (FALSE)
             fprintf(stderr, "count = %2d, option = %c, value = %10.5f\n", count, c, x);
@@ -356,10 +452,9 @@ int Read_Data_Line_Per_Labels(FILE *fp, struct measure_type *m, struct invert_ty
             W_unread = 0;
             break;
         default:
-            fprintf(stderr, "legend variable '%c' unimplemented", c);
-            return 1;
+            fprintf(stderr, "legend variable '%c' unimplemented\n", c);
+            return 2;
         }
-        count++;
     }
     return 0;
 }
@@ -676,6 +771,9 @@ void Write_Header(struct measure_type m, struct invert_type r, int params, char 
 
 int Read_Data_Line(FILE *fp, struct measure_type *m, struct invert_type *r, int params)
 {
+    double values[MAX_COLUMNS];
+    int status, count, first = 0;
+
     r->default_a = UNINITIALIZED;
     r->default_b = UNINITIALIZED;
     r->default_g = UNINITIALIZED;
@@ -690,48 +788,38 @@ int Read_Data_Line(FILE *fp, struct measure_type *m, struct invert_type *r, int 
     if (strlen(COLUMN_LABELS) > 0)
         return Read_Data_Line_Per_Labels(fp, m, r, params);
 
-    if (read_number(fp, &m->m_r))
-        return 1;
-    if (m->m_r > 1) {
-        m->lambda = m->m_r;
-        if (read_number(fp, &m->m_r))
-            return 1;
+    status = read_row(fp, values, &count, FALSE);
+    if (status != 0)
+        return status;
+
+    if (values[0] > 1) {
+        m->lambda = values[0];
+        first = 1;
     }
+    if (count != params + first)
+        return wrong_count(fp, count, params + first);
 
+    m->m_r = values[first];
     m->given |= GIVEN_M_R;
-    if (params == 1)
-        return 0;
 
-    if (read_number(fp, &m->m_t))
-        return 1;
-    m->given |= GIVEN_M_T;
-    if (params == 2)
-        return 0;
-
-    if (read_number(fp, &m->m_u))
-        return 1;
-    m->given |= GIVEN_M_U;
-    if (params == 3)
-        return 0;
-
-    if (read_number(fp, &m->rw_r))
-        return 1;
-    m->rw_t = m->rw_r;
-    if (params == 4)
-        return 0;
-
-    if (read_number(fp, &m->rw_t))
-        return 1;
-    if (params == 5)
-        return 0;
-
-    if (read_number(fp, &m->rstd_r))
-        return 1;
-    if (params == 6)
-        return 0;
-
-    if (read_number(fp, &m->rstd_t))
-        return 1;
+    if (params >= 2) {
+        m->m_t = values[first + 1];
+        m->given |= GIVEN_M_T;
+    }
+    if (params >= 3) {
+        m->m_u = values[first + 2];
+        m->given |= GIVEN_M_U;
+    }
+    if (params >= 4) {
+        m->rw_r = values[first + 3];
+        m->rw_t = m->rw_r;
+    }
+    if (params >= 5)
+        m->rw_t = values[first + 4];
+    if (params >= 6)
+        m->rstd_r = values[first + 5];
+    if (params >= 7)
+        m->rstd_t = values[first + 6];
     return 0;
 }
 

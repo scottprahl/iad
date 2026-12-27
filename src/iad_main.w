@@ -144,6 +144,7 @@ irrelevant.  |last_error| is therefore the only error there was.
     int params = 0;
     int rt_total = 0;
     int warned_exit_port = 0;
+    int read_status = 0;
     int warned_extra = 0;
     int mc_total = 0;
     int file_index = 0;
@@ -1130,9 +1131,14 @@ We scan for it explicitly before the "too many files" check.
         exit(EXIT_FAILURE);
 
     start_time = clock();
-    while (Read_Data_Line (stdin, &m, &r, params) == 0) {
+    while ((read_status = Read_Data_Line (stdin, &m, &r, params)) == 0) {
         @<Command-line changes to |m|@>@;
         @<Calculate and write optical properties@>@;
+    }
+
+    if (read_status != 1) {
+        fprintf(stderr, "    The rest of the input file was not read\n");
+        exit(EXIT_FAILURE);
     }
 
 @ Need to explicitly reset |r.search| each time through the loop,
