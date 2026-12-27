@@ -119,6 +119,9 @@ Inversion
 
 Library
 ~~~~~~~
+*   ``make clib`` builds a Python package with ``libiad`` and ``mc_lost`` for ``iadpython``
+*   ``Struct_Sizes`` in ``libiad`` gives the sizes of its structures, so that other languages can
+    check that their copies match
 *   rewrite the minimization, root finding, and Gauss-Legendre routines from published algorithms, and
     remove two unused files (``nr_hj`` and ``nr_amotr``)
 *   rename the ``nr_`` files to ``util_``.  ``nr_util`` is now ``util_alloc``, without

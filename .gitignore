@@ -87,3 +87,10 @@ libiad.so
 libiad.dll
 libiad.a
 libiad.h
+
+# Python package, the C files are copied from src
+python/License
+python/csrc/
+python/build/
+python/dist/
+python/*.egg-info/

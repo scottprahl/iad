@@ -25,6 +25,7 @@ Note, it really doesn't help to change the method from
 #include "stdlib.h"
 #include "mc_lost.h"
 
+    @<Sizes of the structures@>@;
     @<Definition for |determine_search|@>@;
     @<Definition for |everything_matches|@>@;
     @<Definition for |find_properties|@>@;
@@ -54,6 +55,18 @@ header files as well.
     @<Prototype for |MinMax_MR_MT|@>;
     @<Prototype for |Calculate_Minimum_MR|@>;
 
+
+@ A program in another language that uses \.{libiad} needs its own copy of these structures.  If the
+two do not match then the results are wrong, and nothing says so.  These sizes let such
+a program check.
+
+@<Sizes of the structures@>=
+    int Struct_Sizes[4] = {
+        sizeof(struct AD_slab_type),
+        sizeof(struct AD_method_type),
+        sizeof(struct measure_type),
+        sizeof(struct invert_type)
+    };
 
 @ Here is the header file needed to access one interesting routine in the
 \.{libiad.so} library.

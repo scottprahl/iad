@@ -15,6 +15,13 @@
 #include "stdlib.h"
 #include "mc_lost.h"
 
+int Struct_Sizes[4] = {
+    sizeof(struct AD_slab_type),
+    sizeof(struct AD_method_type),
+    sizeof(struct measure_type),
+    sizeof(struct invert_type)
+};
+
 static int known(double x)
 {
     return x != UNINITIALIZED;

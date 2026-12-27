@@ -145,6 +145,18 @@ lib :
 	cd src ; make libiad$(LIB_EXT)
 	cp src/libiad$(LIB_EXT) .
 
+# The wheel has libiad and mc_lost for iadpython.  One works with every version of Python, but only
+# on this type of computer.
+.PHONY: clib
+clib: mc_lost lib
+	rm -rf python/csrc python/build python/dist
+	mkdir -p python/csrc
+	cp src/ad_*.[ch] src/iad_*.[ch] src/util_*.[ch] src/mc_lost.[ch] src/mc_lost_main.c src/version.[ch] python/csrc
+	rm -f python/csrc/ad_main.c python/csrc/iad_main.c python/csrc/ad_chapter.c python/csrc/ad_*_test.c
+	cp License python
+	cd python ; MACOSX_DEPLOYMENT_TARGET=11.0 uv build --out-dir dist
+	uv run --no-project --isolated --with python/dist/*.whl python -I python/check_clib.py
+
 install: ad iad mc_lost
 	mkdir -p $(BIN_INSTALL)
 	rm -f $(BIN_INSTALL)/ad
@@ -406,6 +418,7 @@ help::
 	echo "  install       install ad and iad programs";\
 	echo "  install-lib   install interface and library programs";\
 	echo "  lib           create library binary and interface files";\
+	echo "  clib          build and check the compiled package for iadpython (needs uv)";\
 	echo "  windist       create a windows distribution";\
 	echo "CLEANING";\
 	echo "  clean-generated-dry-run  list generated files that would be removed";\

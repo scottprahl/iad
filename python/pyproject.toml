@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "iadpython-clib"
+dynamic = ["version"]
+description = "Compiled libiad and mc_lost for iadpython"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["License"]
+authors = [{ name = "Scott Prahl", email = "scott.prahl@oit.edu" }]
+
+[project.urls]
+Homepage = "https://github.com/scottprahl/iad"
+
+[tool.setuptools]
+packages = ["iadpython_clib"]
