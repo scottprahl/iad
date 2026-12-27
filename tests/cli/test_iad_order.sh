@@ -18,21 +18,21 @@
 
 announce "row order does not change the answer"
 
-order_src="$ROOT_DIR/tests/rxt/1_sphere/homa2.rxt"
+order_src="$ROOT_DIR/tests/rxt/1_sphere/vio_A.rxt"
 cp "$order_src" "$TEST_TMP/order.rxt"
 
 data_rows() {
     grep -E '^[[:space:]]*[0-9]' "$1" | sort -g
 }
 
-# the fixture's data rows run from 530 to 580, so the split has to fall inside
+# the fixture's data rows run from 650 to 850, so the split has to fall inside
 # that range -- a split outside it puts every row in one half and the test
 # passes without comparing anything
 "$IAD_EXECUTABLE" -M 0 -o "$TEST_TMP/order_whole.txt" "$TEST_TMP/order.rxt" >/dev/null 2>&1 ||
     fail "iad failed on the whole file"
-"$IAD_EXECUTABLE" -M 0 -l '0 552' -o "$TEST_TMP/order_lo.txt" "$TEST_TMP/order.rxt" >/dev/null 2>&1 ||
+"$IAD_EXECUTABLE" -M 0 -l '0 750' -o "$TEST_TMP/order_lo.txt" "$TEST_TMP/order.rxt" >/dev/null 2>&1 ||
     fail "iad failed on the lower half"
-"$IAD_EXECUTABLE" -M 0 -l '552.0001 100000' -o "$TEST_TMP/order_hi.txt" "$TEST_TMP/order.rxt" >/dev/null 2>&1 ||
+"$IAD_EXECUTABLE" -M 0 -l '750.5 100000' -o "$TEST_TMP/order_hi.txt" "$TEST_TMP/order.rxt" >/dev/null 2>&1 ||
     fail "iad failed on the upper half"
 
 data_rows "$TEST_TMP/order_whole.txt" > "$TEST_TMP/order_whole.rows"

@@ -23,7 +23,7 @@ Backwards-incompatible changes
 *   ``-R`` changes only the standard for ``M_R``, and ``-T`` only the one for ``M_T``, like the ``R``
     and ``T`` columns.  Either one alone used to change both
 *   a value in a column has the same limits as the option with the same letter
-*   test fixtures moved from ``test/`` to ``tests/rxt/{0,1,2}_sphere``
+*   test fixtures moved from ``test/`` to ``tests/rxt/{0,1,2}_sphere``, and only a few are included
 *   remove ``Spheres_Inverse_RT2`` from ``libiad``.  It was an unfinished
     second pass at ``Spheres_Inverse_RT``: it never read four of its six
     illumination values, discarded the slide thicknesses it was given, and had

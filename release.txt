@@ -21,7 +21,8 @@
     make realclean
     make
     make test            # visually check for failures
-    make longtest        # visually check for failures
+    make rxt-check       # test files match ../iad_rxt
+    make longtest        # visually check for failures, uses ../iad_rxt
     make wintest         # visually check for failures
     make pathlib-check   # Python files use pathlib
 

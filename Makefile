@@ -68,45 +68,24 @@ TESTEXP = tests/cli/expected/ad_basic.txt              tests/cli/expected/iad_ba
         tests/cli/expected/iad_two_sphere_no_mc.txt    tests/cli/expected/iad_convergence.txt \
         tests/cli/expected/iad_unscattered.txt         tests/cli/expected/search_cases.txt
 
-RXT0 =  tests/rxt/0_sphere/basic_A.rxt   tests/rxt/0_sphere/basic_B.rxt   \
-        tests/rxt/0_sphere/basic_C.rxt   tests/rxt/0_sphere/basic_D.rxt   \
-        tests/rxt/0_sphere/basic_E.rxt   tests/rxt/0_sphere/fairway_A.rxt \
-        tests/rxt/0_sphere/kenlee_A.rxt  tests/rxt/0_sphere/kenlee_B.rxt  \
-        tests/rxt/0_sphere/kenlee_C.rxt  tests/rxt/0_sphere/mayna.rxt     \
-        tests/rxt/0_sphere/newton.rxt    tests/rxt/0_sphere/sample_A.rxt  \
-        tests/rxt/0_sphere/sample_B.rxt  tests/rxt/0_sphere/sevick_A.rxt  \
-        tests/rxt/0_sphere/sevick_B.rxt  tests/rxt/0_sphere/uterus.rxt
+# These are copies of the base files in the private repository iad_rxt, made by "make sync-rxt".
+# Long tests use every file in iad_rxt when it is next to this directory.
+RXT_REPO = ../iad_rxt
+RXT_DIR  = $(shell if [ -f $(RXT_REPO)/index.csv ]; then echo $(RXT_REPO); else echo tests/rxt; fi)
 
-RXT1 =  tests/rxt/1_sphere/510nm_phantom.rxt   tests/rxt/1_sphere/AMC.rxt            \
-        tests/rxt/1_sphere/basic_F.rxt         tests/rxt/1_sphere/biopix_851nm_B.rxt \
-        tests/rxt/1_sphere/combo_0.rxt         tests/rxt/1_sphere/combo_1.rxt        \
-        tests/rxt/1_sphere/combo_2.rxt         tests/rxt/1_sphere/fairway_B.rxt      \
-        tests/rxt/1_sphere/fairway_C.rxt       tests/rxt/1_sphere/fairway_D.rxt      \
-        tests/rxt/1_sphere/fairway_E.rxt       tests/rxt/1_sphere/homa.rxt           \
-        tests/rxt/1_sphere/homa2.rxt           tests/rxt/1_sphere/honoh.rxt          \
-        tests/rxt/1_sphere/il_A.rxt            tests/rxt/1_sphere/il_B.rxt           \
-        tests/rxt/1_sphere/il_C.rxt            tests/rxt/1_sphere/ink_A.rxt          \
-        tests/rxt/1_sphere/ink_B.rxt           tests/rxt/1_sphere/ink_C.rxt          \
-        tests/rxt/1_sphere/mutest.rxt          tests/rxt/1_sphere/royston1.rxt       \
-        tests/rxt/1_sphere/royston2.rxt        tests/rxt/1_sphere/royston3_A.rxt     \
-        tests/rxt/1_sphere/royston3_B.rxt      tests/rxt/1_sphere/royston3_C.rxt     \
-        tests/rxt/1_sphere/royston3_D.rxt      tests/rxt/1_sphere/royston3_E.rxt     \
-        tests/rxt/1_sphere/royston9_A.rxt      tests/rxt/1_sphere/royston9_B.rxt     \
-        tests/rxt/1_sphere/royston9_C.rxt      tests/rxt/1_sphere/royston9_D.rxt     \
-        tests/rxt/1_sphere/sample_C.rxt        tests/rxt/1_sphere/sample_D.rxt       \
-        tests/rxt/1_sphere/sample_F.rxt        tests/rxt/1_sphere/sample_G.rxt       \
-        tests/rxt/1_sphere/terse_A.rxt         tests/rxt/1_sphere/terse_B.rxt        \
-        tests/rxt/1_sphere/tio2_vis.rxt        tests/rxt/1_sphere/ville1.rxt         \
-        tests/rxt/1_sphere/vio_A.rxt           tests/rxt/1_sphere/vio_B.rxt          \
-        tests/rxt/1_sphere/x_bad_data.rxt
+RXT0 =  tests/rxt/0_sphere/basic_A.rxt   tests/rxt/0_sphere/basic_B.rxt \
+        tests/rxt/0_sphere/basic_C.rxt   tests/rxt/0_sphere/basic_D.rxt \
+        tests/rxt/0_sphere/basic_E.rxt   tests/rxt/0_sphere/sample_A.rxt \
+        tests/rxt/0_sphere/sample_B.rxt
 
-RXT2 =  tests/rxt/2_sphere/double.rxt    tests/rxt/2_sphere/example2.rxt \
-        tests/rxt/2_sphere/sample_E.rxt
+RXT1 =  tests/rxt/1_sphere/bad_geometry.rxt         tests/rxt/1_sphere/dual_beam.rxt \
+        tests/rxt/1_sphere/lost_light_1_sphere.rxt  tests/rxt/1_sphere/low_absorption.rxt \
+        tests/rxt/1_sphere/medium_sample.rxt        tests/rxt/1_sphere/sample_C.rxt \
+        tests/rxt/1_sphere/sample_D.rxt             tests/rxt/1_sphere/sample_F.rxt \
+        tests/rxt/1_sphere/terse_A.rxt              tests/rxt/1_sphere/thick_sample.rxt \
+        tests/rxt/1_sphere/thin_sample.rxt          tests/rxt/1_sphere/vio_A.rxt
 
-RXTC =  tests/rxt/convergence/bad_geometry.rxt    tests/rxt/convergence/dual_beam.rxt           \
-        tests/rxt/convergence/low_absorption.rxt  tests/rxt/convergence/lost_light_1_sphere.rxt \
-        tests/rxt/convergence/medium_sample.rxt   tests/rxt/convergence/thick_sample.rxt        \
-        tests/rxt/convergence/thin_sample.rxt     tests/rxt/convergence/two_sphere.rxt
+RXT2 =  tests/rxt/2_sphere/sample_E.rxt    tests/rxt/2_sphere/two_sphere.rxt
 
 export WSRC =  src/ad.w     src/ad_frsnl.w       src/ad_prime.w        src/iad_io.w          \
         src/ad_globl.w      src/ad_radau.w       src/iad_main.w                              \
@@ -162,6 +141,25 @@ clib: mc_lost lib
 pathlib-check:
 	uvx ruff check --no-cache
 
+# copy the test files that are shipped from ../iad_rxt
+.PHONY: sync-rxt
+sync-rxt:
+	@test -f $(RXT_REPO)/index.csv || { echo "no $(RXT_REPO)"; exit 1; }
+	for n in 0 1 2; do cp $(RXT_REPO)/$${n}_sphere/base/*.rxt tests/rxt/$${n}_sphere; done
+	@$(MAKE) --no-print-directory rxt-check
+
+# the shipped files must match ../iad_rxt and be listed in RXT0, RXT1, and RXT2
+.PHONY: rxt-check
+rxt-check:
+	@if [ ! -f $(RXT_REPO)/index.csv ]; then echo "no $(RXT_REPO); skipping"; exit 0; fi; \
+	for f in $(RXT0) $(RXT1) $(RXT2); do \
+	  base=$$(echo $$f | sed 's|tests/rxt/\(._sphere\)/|$(RXT_REPO)/\1/base/|'); \
+	  cmp $$base $$f || { echo "Change files in $(RXT_REPO), then run 'make sync-rxt'"; exit 1; }; done; \
+	listed=$$(echo $(RXT0) $(RXT1) $(RXT2) | wc -w); \
+	there=$$(ls $(RXT_REPO)/[012]_sphere/base/*.rxt | wc -l); \
+	[ $$listed -eq $$there ] || { echo "RXT0, RXT1, and RXT2 list $$listed files, but $(RXT_REPO) has $$there"; exit 1; }; \
+	echo "test files match $(RXT_REPO)"
+
 install: ad iad mc_lost
 	mkdir -p $(BIN_INSTALL)
 	rm -f $(BIN_INSTALL)/ad
@@ -190,7 +188,6 @@ dist:
 	mkdir -p    iad-$(VERSION)/tests/rxt/0_sphere
 	mkdir -p    iad-$(VERSION)/tests/rxt/1_sphere
 	mkdir -p    iad-$(VERSION)/tests/rxt/2_sphere
-	mkdir -p    iad-$(VERSION)/tests/rxt/convergence
 	mkdir -p    iad-$(VERSION)/src
 	ln $(MAIN)  iad-$(VERSION)
 	ln $(DOCS)  iad-$(VERSION)/docs
@@ -200,7 +197,6 @@ dist:
 	ln $(RXT0)    iad-$(VERSION)/tests/rxt/0_sphere
 	ln $(RXT1)    iad-$(VERSION)/tests/rxt/1_sphere
 	ln $(RXT2)    iad-$(VERSION)/tests/rxt/2_sphere
-	ln $(RXTC)    iad-$(VERSION)/tests/rxt/convergence
 	ln $(WSRC)  iad-$(VERSION)/src
 	ln $(HSRC)  iad-$(VERSION)/src
 	ln $(CSRC)  iad-$(VERSION)/src
@@ -220,7 +216,6 @@ windist: ad.exe iad.exe libiad.dll
 	mkdir -p      iad-win-$(VERSION)/tests/rxt/0_sphere
 	mkdir -p      iad-win-$(VERSION)/tests/rxt/1_sphere
 	mkdir -p      iad-win-$(VERSION)/tests/rxt/2_sphere
-	mkdir -p      iad-win-$(VERSION)/tests/rxt/convergence
 	mkdir -p      iad-win-$(VERSION)/src
 	ln ad.exe     iad-win-$(VERSION)
 	ln iad.exe    iad-win-$(VERSION)
@@ -233,7 +228,6 @@ windist: ad.exe iad.exe libiad.dll
 	ln $(RXT0)    iad-win-$(VERSION)/tests/rxt/0_sphere
 	ln $(RXT1)    iad-win-$(VERSION)/tests/rxt/1_sphere
 	ln $(RXT2)    iad-win-$(VERSION)/tests/rxt/2_sphere
-	ln $(RXTC)    iad-win-$(VERSION)/tests/rxt/convergence
 	ln $(WSRC)    iad-win-$(VERSION)/src
 	ln $(HSRC)    iad-win-$(VERSION)/src
 	ln $(CSRC)    iad-win-$(VERSION)/src
@@ -385,23 +379,23 @@ lib_test:
 	src/lib_test
 
 longtest: iad mc_lost
-	IAD_EXECUTABLE=$(IAD_EXECUTABLE) tests/cli/run_cli_tests.sh batch tests/rxt nomc
+	IAD_EXECUTABLE=$(IAD_EXECUTABLE) tests/cli/run_cli_tests.sh batch $(RXT_DIR) nomc
 	IAD_EXECUTABLE=$(IAD_EXECUTABLE) tests/cli/run_cli_tests.sh long
 
 test0: iad
-	IAD_EXECUTABLE=$(IAD_EXECUTABLE) tests/cli/run_cli_tests.sh batch tests/rxt/0_sphere
+	IAD_EXECUTABLE=$(IAD_EXECUTABLE) tests/cli/run_cli_tests.sh batch $(RXT_DIR)/0_sphere
 
 test1: iad
-	IAD_EXECUTABLE=$(IAD_EXECUTABLE) tests/cli/run_cli_tests.sh batch tests/rxt/1_sphere
+	IAD_EXECUTABLE=$(IAD_EXECUTABLE) tests/cli/run_cli_tests.sh batch $(RXT_DIR)/1_sphere
 
 test2: iad
-	IAD_EXECUTABLE=$(IAD_EXECUTABLE) tests/cli/run_cli_tests.sh batch tests/rxt/2_sphere
+	IAD_EXECUTABLE=$(IAD_EXECUTABLE) tests/cli/run_cli_tests.sh batch $(RXT_DIR)/2_sphere
 
 test1_nomc: iad
-	IAD_EXECUTABLE=$(IAD_EXECUTABLE) tests/cli/run_cli_tests.sh batch tests/rxt/1_sphere nomc
+	IAD_EXECUTABLE=$(IAD_EXECUTABLE) tests/cli/run_cli_tests.sh batch $(RXT_DIR)/1_sphere nomc
 
 test2_nomc: iad
-	IAD_EXECUTABLE=$(IAD_EXECUTABLE) tests/cli/run_cli_tests.sh batch tests/rxt/2_sphere nomc
+	IAD_EXECUTABLE=$(IAD_EXECUTABLE) tests/cli/run_cli_tests.sh batch $(RXT_DIR)/2_sphere nomc
 
 layertest: $(WSRC) $(UTILSRC)
 	cd src ; make layer_test
@@ -435,11 +429,13 @@ help::
 	echo "TESTING";\
 	echo "  longtest      run iad program on a bunch of test files";\
 	echo "  shorttest     same as test below";\
-	echo "  test0         run tests/rxt/0_sphere files";\
-	echo "  test1         run tests/rxt/1_sphere files";\
-	echo "  test2         run tests/rxt/2_sphere files";\
-	echo "  test1_nomc    run tests/rxt/1_sphere files with -M 0";\
-	echo "  test2_nomc    run tests/rxt/2_sphere files with -M 0";\
+	echo "  test0         run files without spheres";\
+	echo "  test1         run files with one sphere";\
+	echo "  test2         run files with two spheres";\
+	echo "  test1_nomc    run files with one sphere and -M 0";\
+	echo "  test2_nomc    run files with two spheres and -M 0";\
+	echo "  sync-rxt      copy test files from ../iad_rxt";\
+	echo "  rxt-check     check that test files match ../iad_rxt";\
 	echo "  veryshorttest github action test target";\
 	echo "  wintest       windows command-line and file tests using wine";\
 	echo "MAINTENANCE";\

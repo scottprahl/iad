@@ -883,31 +883,32 @@ target after ordinary code changes.
 
 \item[\texttt{make longtest}]
 Builds \iadprog{} and \texttt{mc\_lost}, processes every \texttt{.rxt} file
-under \texttt{tests/rxt} with Monte Carlo disabled, and then runs the Monte
-Carlo slide tests.  The batch pass is a broad compatibility test for the file
+with Monte Carlo disabled, and then runs the Monte
+Carlo slide tests.  Only a few files come with \iadprog{}.  The others are in a
+separate repository, \texttt{iad\_rxt}, which this target and those below use
+when it is next to the \texttt{iad} directory.  The batch pass is a broad compatibility test for the file
 parser, header interpretation, wavelength-row processing, output-file creation,
-and the many historical data-file formats represented in the test directory.
+and the many historical data-file formats.
 Everything here is deterministic, but it takes far longer than
 \texttt{make test}.
 
 \item[\texttt{make test0}]
-Runs the batch file workflow only for \texttt{tests/rxt/0\_sphere}.  These
+Runs the batch file workflow only for files without spheres.  These
 fixtures exercise inverse calculations when no integrating sphere correction is
 applied.  They cover command-file inputs for simple reflectance-only,
 reflectance/transmittance, and constrained optical-property searches.
 
 \item[\texttt{make test1}]
-Runs the batch file workflow for \texttt{tests/rxt/1\_sphere}.  These fixtures
+Runs the batch file workflow for files with one sphere.  These fixtures
 exercise single-sphere reflectance and transmittance correction, sphere header
 fields, wall reflectance, baffle choices, calibration standards, wavelength
 ranges, and a wide collection of historical one-sphere data files.  Some cases
 also exercise lost-light handling unless the target-specific options disable it.
 
 \item[\texttt{make test2}]
-Runs the batch file workflow for \texttt{tests/rxt/2\_sphere}.  These fixtures
+Runs the batch file workflow for files with two spheres.  These fixtures
 exercise double-sphere substitution measurements, simultaneous $M_R$ and $M_T$
-geometry, double-sphere gain calculations, and the two-sphere normalization used
-for files such as \texttt{double.rxt}.
+geometry, double-sphere gain calculations, and the two-sphere normalization.
 
 \item[\texttt{make test1\_nomc}]
 Runs the one-sphere batch tests with \texttt{-M 0}.  This isolates the
@@ -2891,25 +2892,25 @@ has no practical effect.  The command-line parser accepts values from
 This option is your friend.\footnote{\texttt{-M 0} is your bonus for reading this far and
 this deeply in the manual.} You'll almost always want to turn off the Monte Carlo
 lost light iterations because the program will run \textit{much, much} faster.  
-Use\footnote{\texttt{double.rxt} is found in \texttt{tests/rxt/2\_sphere/}.}
+Use\footnote{\texttt{sample\_E.rxt} is found in \texttt{tests/rxt/2\_sphere/}.}
 \begin{verbatim}
-                prompt> iad -M 0 tests/rxt/2_sphere/double.rxt
+                prompt> iad -M 0 tests/rxt/2_sphere/sample_E.rxt
 \end{verbatim}
 until your data file converts and you are reasonably certain that the data is 
 worth spending more time on.  
 
 For example
-if the two sphere data is used \texttt{double.rxt} then
+if the two sphere data in \texttt{sample\_E.rxt} is used then
 \begin{verbatim}
-                prompt> iad tests/rxt/2_sphere/double.rxt
+                prompt> iad tests/rxt/2_sphere/sample_E.rxt
 \end{verbatim}
-takes 41.9 seconds on my computer.  This calculation does at least two Monte
-Carlo iterations for each of the 21 data points.  Now if the Monte Carlo is
+takes 1.8 seconds on my computer.  This calculation does at least two Monte
+Carlo iterations for each of the three data points.  Now if the Monte Carlo is
 completely omitted (0 iterations) then
 \begin{verbatim}
-                prompt> iad -M 0 tests/rxt/2_sphere/double.rxt
+                prompt> iad -M 0 tests/rxt/2_sphere/sample_E.rxt
 \end{verbatim}
-then the calculation only takes 0.3 seconds.  Using the option \texttt{-M 0} is also
+then the calculation only takes 0.05 seconds.  Using the option \texttt{-M 0} is also
 handy because it allows you to quickly test the formatting of data files or
 whether you might have some crazy measurements.
 
@@ -2923,13 +2924,13 @@ very low absorption and a single photon takes a long time to propagate.  In
 this case the number of photons can be reduced explicitly.  For example, 
 the command
 \begin{verbatim}
-                prompt> iad -p 10000 tests/rxt/2_sphere/double.rxt
+                prompt> iad -p 10000 tests/rxt/2_sphere/sample_E.rxt
 \end{verbatim}
-will take only 4.9 seconds.  Alternatively,
+will take only 0.3 seconds.  Alternatively,
 you might find it convenient to limit the calculation time to 100 milliseconds
 for each Monte Carlo simulation,
 \begin{verbatim}
-                prompt> iad -p -100 tests/rxt/2_sphere/double.rxt
+                prompt> iad -p -100 tests/rxt/2_sphere/sample_E.rxt
 \end{verbatim}
 In the canonical \texttt{iad} command-line interface, a negative value is
 interpreted as a time limit in milliseconds for a single Monte Carlo iteration,
@@ -2948,13 +2949,13 @@ multiple of 4.  Four quadrature points is more-or-less equivalent to the
 $\delta-P_3$ approximation.  The default value of 8 is accurate for highly
 anisotropic phase functions and runs quickly.
 \begin{verbatim}
-                prompt> iad -q 4 tests/rxt/2_sphere/double.rxt
+                prompt> iad -M 0 -q 4 tests/rxt/2_sphere/sample_E.rxt
 \end{verbatim}
-takes only 0.1 seconds.  While
+takes only 0.02 seconds.  While
 \begin{verbatim}
-                prompt> iad -q 16 tests/rxt/2_sphere/double.rxt
+                prompt> iad -M 0 -q 16 tests/rxt/2_sphere/sample_E.rxt
 \end{verbatim}
-takes 1.3 seconds.
+takes 0.3 seconds.
 When the incidence angle is oblique, as specified with \texttt{-i}, the
 quadrature order should be a multiple of 12.
 
@@ -3362,9 +3363,9 @@ the \texttt{.rxt} is replaced by \texttt{.txt}).  The \texttt{-o} option may
 appear after a single input filename, but it cannot be used when one command
 processes multiple \texttt{.rxt} files.  For example,
 \begin{verbatim}
-                prompt> iad -o foobar tests/rxt/2_sphere/double.rxt
+                prompt> iad -o foobar tests/rxt/2_sphere/sample_E.rxt
 \end{verbatim}
-will put the optical properties for the data in \texttt{double.rxt}
+will put the optical properties for the data in \texttt{sample\_E.rxt}
  into the file \texttt{foobar}.
 
 \subsubsection{Controlling Verbosity}
@@ -3445,104 +3446,42 @@ Python interface is being brought into parity with these same flags.
 \end{center}
 
 \subsubsection{Displaying light loss effects}
-The \texttt{-x 1} option allows you to collect an explicit record of how
-large the light loss effects are for a given calculation.  To do this,
-each data point is analyzed four different ways (1) no sphere corrections
-and no Monte Carlo light loss corrections, (2) only sphere corrections,
-(3) only Monte Carlo light loss corrections, and (4) both sets of corrections.
-It takes a little more than twice as long to analyze the data.
+The \texttt{-x 1} option shows how large the light loss effects are.  After each
+search, \iadprog{} prints what would be measured from a sample with the properties
+just found, calculated four different ways: (1) no sphere corrections and no Monte
+Carlo light loss corrections, (2) only sphere corrections, (3) only Monte Carlo light
+loss corrections, and (4) both sets of corrections.
 
-For example the default output for
+For example, the output for the first data point from
 \begin{verbatim}
-                prompt> iad tests/rxt/2_sphere/double.rxt
+                prompt> iad -x 1 tests/rxt/2_sphere/sample_E.rxt
 \end{verbatim}
-reports results like
+includes this before any lost light is calculated
 \begin{verbatim}
-#       Meas    Calc    Meas    Calc    Calc    Calc    Calc    Error
-##wave  M_R     M_R     M_T     M_T     mu_a    mu_s'   g       Number
-# [nm]  [---]   [---]   [---]   [---]   [1/mm]  [1/mm]  [---]   [---]
- 600.0  0.4378  0.4378  0.1808  0.1808  0.0190  0.8708  0.0000   0
- 601.0  0.4319  0.4319  0.1754  0.1754  0.0199  0.8702  0.0000   0
- 602.0  0.4265  0.4265  0.1706  0.1706  0.0208  0.8681  0.0000   0
-...
+mu_a=0.4360 mus'=1.3556
+    M_R loss            0.00000  M_T loss            0.00000
+    M_R no corrections  0.17516  M_T no corrections  0.24758
+    M_R + sphere        0.16830  M_T + sphere        0.24974
+    M_R + mc            0.17516  M_T + mc            0.24758
+    M_R + sphere + mc   0.16830  M_T + sphere + mc   0.24974
+    M_R measured        0.16830  M_T measured        0.24974
 \end{verbatim}
-To show the effects of light loss, one uses the command
+and this after the fourth Monte Carlo iteration
 \begin{verbatim}
-                prompt> iad -x 1 tests/rxt/2_sphere/double.rxt
+mu_a=0.4328 mus'=1.3587
+    M_R loss            0.00035  M_T loss            0.00025
+    M_R no corrections  0.17602  M_T no corrections  0.24831
+    M_R + sphere        0.16915  M_T + sphere        0.25050
+    M_R + mc            0.17567  M_T + mc            0.24806
+    M_R + sphere + mc   0.16830  M_T + sphere + mc   0.24974
+    M_R measured        0.16830  M_T measured        0.24974
 \end{verbatim}
-reports results with the first eight columns as
-\begin{verbatim}
-#       Meas    Calc    Meas    Calc    Best    Best    Best   
-##wave  M_R     M_R     M_T     M_T     mu_a    mu_s'     g    
-# [nm]  [---]   [---]   [---]   [---]   [1/mm]  [1/mm]  [---]  
- 600.0  0.4378  0.4378  0.1808  0.1808  0.0190  0.8708  0.0000 
- 601.0  0.4319  0.4319  0.1754  0.1754  0.0199  0.8702  0.0000 
- 602.0  0.4265  0.4265  0.1706  0.1706  0.0208  0.8679  0.0000 
-...
-\end{verbatim}
-Where the first column is the wavelength, the next is the measured
-value for $M_R$ and the third is the value of $M_R$ calculated using
-the optical properties shown in columns 6--8.  The same holds for
-$M_T$ in columns 4 and 5.  The next four columns reveal the amount
-light lost
-\begin{verbatim}
-Lost    Lost    Lost    Lost    
-R_drct  R_diff  T_drct  T_diff  
-[---]   [---]   [---]   [1/mm] 
-0.0051  0.1055  0.0042  0.0364  
-0.0047  0.1018  0.0040  0.0358  
-0.0042  0.1020  0.0042  0.0331  
-...
-\end{verbatim}
-The first column is the light lost directly --- collimated light that enters
-the sample, propagates in the sample and escapes out the front of the sample
-\textit{but is not collected by the reflectance sphere}.  The third column is
-the amount of this light that exits the back of the sample but is not collected
-by the transmission sphere.  The second column is the amount of lost light arising
-from light that hits the sample as diffuse light.  The two primary sources of this
-light are light from the source that misses the sample and hits the sphere wall 
-first and light that exits the sample and is collected by the sphere.  It is all
-very annoying.
-
-The remaining columns show the effects that lost light has on the calculated
-properties of the sample.
-\begin{verbatim}
-None    SpOnly  MConly  None    SpOnly  MConly  MC      Error
-mu_a    mu_a    mu_a    mu_s'   mu_s'   mu_s'   iter    Number
-[1/mm]  [1/mm]  [1/mm]  [1/mm]  [1/mm]  [1/mm]  [---]   [---]
-0.0209  0.0201  0.0220  0.6741  0.6739  0.8834   3   0
-0.0220  0.0212  0.0228  0.6759  0.6752  0.8829   3   0
-0.0230  0.0222  0.0237  0.6773  0.6752  0.8821   3   0
-...
-\end{verbatim}
-
-\noindent Slight discrepancies between these results and the previous results are caused by 
-variation in the Monte Carlo simulation.  If one looks specifically at the reduced scattering
-numbers,
-\begin{verbatim}
-#       None    SpOnly  MConly  Best    
-##wave  mu_s'   mu_s'   mu_s'   mu_s'
-# [nm]  [1/mm]  [1/mm]  [1/mm]  [1/mm]
- 600.0  0.6741  0.6739  0.8834  0.8708
- 601.0  0.6759  0.6752  0.8829  0.8702
- 602.0  0.6773  0.6752  0.8821  0.8679
-...
-\end{verbatim}
-One sees that the sphere-only corrections decrease the scattering coefficient.  That is 
-because the true reflectance is less than the measured value and vice versa for the 
-transmittance.  If the true reflectance and transmittance were used then the scattering
-coefficient would need to decrease which is what happens.  Now if light losses are included
-then both transmittance and reflectance need to increase.  
-
-\begin{verbatim}
-#       None    SpOnly  MConly  Best
-##wave   mu_a    mu_a   mu_a    mu_a
-# [nm]  [1/mm]  [1/mm]  [1/mm]  [1/mm]
- 600.0  0.0209  0.0201  0.0220  0.0190
- 601.0  0.0220  0.0212  0.0228  0.0199
- 602.0  0.0230  0.0222  0.0237  0.0208
-...
-\end{verbatim}
+The line with both corrections is the one that must match the measured values.  The
+first line has the light that leaves the sample but misses the sample ports.  In this
+example the sample is thin and the ports are wide, so little light is lost and
+$\mu_a$ and $\mu_s'$ hardly change.  The sphere corrections are much larger.  Lost light
+matters more when the sample is thick, scatters little, or the port is not much
+wider than the beam.
 
 \clearpage
 \section{Experimental Procedure}

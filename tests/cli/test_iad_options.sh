@@ -275,7 +275,7 @@ assert_contains "$narrow_exit" "beam is wider than the exit port"
 for column in w W; do
     wall="$TEST_TMP/wall_$column"
     {
-        sed '/^ *L[[:space:]]/,$d' "$ROOT_DIR/tests/rxt/1_sphere/510nm_phantom.rxt"
+        sed '/^ *L[[:space:]]/,$d' "$ROOT_DIR/tests/rxt/1_sphere/lost_light_1_sphere.rxt"
         printf 'L r t %s\n890 0.2354 0.3414 1.2\n' "$column"
     } > "$wall.rxt"
     "$IAD_EXECUTABLE" -M 0 -o "$wall.txt" "$wall.rxt" > /dev/null 2>&1 || true

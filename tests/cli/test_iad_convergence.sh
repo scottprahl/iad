@@ -16,8 +16,10 @@ for name in lost_light_1_sphere low_absorption thin_sample medium_sample \
             thick_sample bad_geometry two_sphere dual_beam; do
     option=""
     [ "$name" = dual_beam ] && option="-X"
+    spheres=1
+    [ "$name" = two_sphere ] && spheres=2
     "$IAD_EXECUTABLE" $option -M 0 -V 0 -o "$TEST_TMP/$name.txt" \
-        "$ROOT_DIR/tests/rxt/convergence/$name.rxt" > "$TEST_TMP/$name.log" 2>&1 ||
+        "$ROOT_DIR/tests/rxt/${spheres}_sphere/$name.rxt" > "$TEST_TMP/$name.log" 2>&1 ||
         fail "iad failed for $name"
     echo "# $name"
     grep -v '^#' "$TEST_TMP/$name.txt" | awk 'NF { $1 = $1; print }'
@@ -39,7 +41,7 @@ compare_numeric_file "$expected" "$actual" 2e-4
 # how well the lost light has to settle
 for limit in 0.000001 0.0001; do
     "$IAD_EXECUTABLE" -e "$limit" -M 0 -l "800 800" -o "$TEST_TMP/limit.txt" \
-        "$ROOT_DIR/tests/rxt/convergence/medium_sample.rxt" > /dev/null 2>&1
+        "$ROOT_DIR/tests/rxt/1_sphere/medium_sample.rxt" > /dev/null 2>&1
     letter=x
     [ "$limit" = 0.0001 ] && letter="*"
     [ "$(tail -1 "$TEST_TMP/limit.txt" | awk '{print $NF}')" = "$letter" ] ||

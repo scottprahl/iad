@@ -80,6 +80,6 @@ expect_warnings 0 -z -a 0.8 -b 1 -S 0 -C 0
 
 # just one warning for a file with many rows
 count=$("$IAD_EXECUTABLE" -M 0 -C 0 -o "$TEST_TMP/rows.txt" \
-    "$ROOT_DIR/tests/rxt/convergence/two_sphere.rxt" 2>&1 >/dev/null | grep -c "Warning: -C 0" || true)
+    "$ROOT_DIR/tests/rxt/2_sphere/two_sphere.rxt" 2>&1 >/dev/null | grep -c "Warning: -C 0" || true)
 [ "$count" = 1 ] || fail "expected 1 warning for a file, got $count"
 compare_numeric_file "$answers" "$found" 1e-3
