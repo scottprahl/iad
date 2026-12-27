@@ -35,6 +35,9 @@ Usage:
     rxtformat.py FILE...             write the result to stdout
     rxtformat.py --in-place FILE...  rewrite each file
     rxtformat.py --check FILE...     report which files would change
+
+A file is refused, and left alone, when a data row holds something that is
+not a number or has the wrong number of values.
 """
 
 import argparse
@@ -437,20 +440,42 @@ def is_block_header(comment):
     return False
 
 
-def format_data(lines_in, extra=()):
+def check_row(values, columns, line_number):
+    """Raise RxtError unless a data row is complete and entirely numeric."""
+    where = "line %d of the input file: " % line_number
+    for value in values:
+        if not is_number(value):
+            raise RxtError(where + "'%s' is not a number" % value)
+    if len(values) != columns:
+        raise RxtError(where + "there should be %d values, but this has %d"
+                       % (columns, len(values)))
+
+
+def format_data(lines_in, columns, first_line, extra=()):
     """Lay the data out in fixed-width, tab-separated fields.
 
     Blank lines and whole-line comments are passed through; a row of numbers
     is rewritten, with the values in extra appended, and any comment trailing
     it is kept.
+
+    Args:
+        lines_in: The lines of the data section.
+        columns: The number of values each row must have.
+        first_line: Line number in the file of the first of these lines.
+        extra: Values to add to the end of every row.
+
+    Raises:
+        RxtError: A row has a missing or extra value, or something that is
+            not a number.
     """
     out = []
-    for line in lines_in:
+    for line_number, line in enumerate(lines_in, start=first_line):
         code, comment = split_comment(line)
         values = code.split()
         if not values:
             out.append(line.rstrip())
             continue
+        check_row(values, columns, line_number)
         out.append(data_row(values + list(extra), comment))
     return out
 
@@ -466,8 +491,9 @@ def format_rxt(text, warn=lambda message: None):
         The reformatted contents.
 
     Raises:
-        RxtError: The file does not begin with IAD, has too few numbers, or
-            has a measurement count that is not 1 to 7.
+        RxtError: The file does not begin with IAD, has too few numbers, has
+            a measurement count that is not 1 to 7, has a column letter that
+            iad does not know, or has a damaged data row.
     """
     newline = "\r\n" if "\r\n" in text else "\n"
     lines = text.replace("\r\n", "\n").split("\n")
@@ -597,6 +623,7 @@ def format_rxt(text, warn=lambda message: None):
         data_line = data_tokens[0]["line"] if data_tokens else len(lines)
 
     wrote_labels = False
+    columns = 0
 
     if count_token is not None:
         # the count says which fixed columns are present; a leading wavelength
@@ -611,6 +638,7 @@ def format_rxt(text, warn=lambda message: None):
         letters = FIXED_LETTERS[:min(count, len(FIXED_LETTERS))]
         if has_lambda:
             letters = [LAMBDA_LETTER] + letters
+        columns = len(letters)
         if legacy_values:
             letters = letters + LEGACY_LETTERS
 
@@ -649,6 +677,7 @@ def format_rxt(text, warn=lambda message: None):
                 if looks_like_old_parameter(note_comment):
                     continue
                 out.append(comment_line(note_comment))
+            columns = len(letters)
             if legacy_values:
                 letters = letters + LEGACY_LETTERS
             out.extend(name_header(names_for_letters(letters)))
@@ -656,14 +685,21 @@ def format_rxt(text, warn=lambda message: None):
             data_line = label_row + 1
             wrote_labels = True
 
-    if shared:
-        if not wrote_labels:
-            out.append("")
-        out.append(data_row([t["text"] for t in shared] + legacy_values, None))
+    if data_tokens and not wrote_labels:
+        raise RxtError("line %d of the input file: '%s' should be the letters "
+                       "for the columns" % (data_tokens[0]["line"] + 1,
+                                            data_tokens[0]["text"]))
+
+    # values on the same line as the header may be several rows run together
+    values = [t["text"] for t in shared]
+    while values:
+        row, values = values[:columns], values[columns:]
+        check_row(row, columns, header_ends_on + 1)
+        out.append(data_row(row + legacy_values, None))
 
     # the data section keeps exactly one blank line ahead of it, however many
     # the original had
-    tail = format_data(lines[data_line:], legacy_values)
+    tail = format_data(lines[data_line:], columns, data_line + 1, legacy_values)
     while tail and not tail[0].strip():
         tail = tail[1:]
     # a column header belongs directly above its data; anything else gets a
