@@ -138,6 +138,8 @@ irrelevant.  |last_error| is therefore the only error there was.
 
     long n_photons = 100000;
     int MAX_MC_iterations = 19;
+    int cl_max_mc = UNINITIALIZED;
+    double file_rw_t = 0;
     int any_error = 0;
     int last_error = IAD_NO_ERROR;
     int process_command_line = 0;
@@ -484,8 +486,8 @@ that this strips any quotes from the command line.
                 break;
 
             case 'M':
-                MAX_MC_iterations = (int) my_strtod(optarg);
-                if (MAX_MC_iterations < 0 || MAX_MC_iterations > 50) {
+                cl_max_mc = (int) my_strtod(optarg);
+                if (cl_max_mc < 0 || cl_max_mc > 50) {
                     fprintf(stderr, "Error in the command line\n");
                     fprintf(stderr, "    MC iterations '-M %s'\n", optarg);
                     exit(EXIT_FAILURE);
@@ -622,9 +624,9 @@ that this strips any quotes from the command line.
 
             case 'W':
                 cl_rwall_t = my_strtod(optarg);
-                if (cl_rwall_t < 0 || cl_rwall_r > 1) {
+                if (cl_rwall_t < 0 || cl_rwall_t > 1) {
                     fprintf(stderr, "Error in the command line\n");
-                    fprintf(stderr, "    trans sphere wall '-w %s'\n", optarg);
+                    fprintf(stderr, "    trans sphere wall '-W %s'\n", optarg);
                     fprintf(stderr, "    must be between 0 and 1\n");
                     exit(EXIT_FAILURE);
                 }
@@ -1130,10 +1132,12 @@ We scan for it explicitly before the "too many files" check.
     if (Read_Header (stdin, &m, &params) != 0)
         exit(EXIT_FAILURE);
 
+    file_rw_t = m.rw_t;
     start_time = clock();
     while ((read_status = Read_Data_Line (stdin, &m, &r, params)) == 0) {
         @<Command-line changes to |m|@>@;
         @<Calculate and write optical properties@>@;
+        m.rw_t = file_rw_t;
     }
 
     if (read_status != 1) {
@@ -1223,7 +1227,7 @@ are columns in the data file, only the rows that contradict are marked.
     if (r.error == IAD_CONSTRAINTS_DISAGREE && !Column_Label_Present('a') &&
         !Column_Label_Present('b') && !Column_Label_Present('g') &&
         !Column_Label_Present('A') && !Column_Label_Present('F') &&
-        !Column_Label_Present('d')) {
+        !Column_Label_Present('j') && !Column_Label_Present('d')) {
         fprintf(stderr, "Error in the command line\n");
         fprintf(stderr, "    the values given for a, b, g, mu_a, mu_s, or mu_s' contradict each other\n");
         fprintf(stderr, "    remember that b = (mu_a + mu_s) * d and a = mu_s / (mu_a + mu_s)\n");
@@ -1248,19 +1252,19 @@ are columns in the data file, only the rows that contradict are marked.
 
     if (cl_quadrature_points != UNINITIALIZED)
         r.method.quad_pts = cl_quadrature_points;
+    else if (Column_Value('q') != UNINITIALIZED)
+        r.method.quad_pts = (int) Column_Value('q');
     else
         r.method.quad_pts = 8;
+
+    if (cl_quadrature_points == UNINITIALIZED && m.slab_cos_angle != 1)
+        r.method.quad_pts = 12 * ((r.method.quad_pts + 11) / 12);
 
     if (cl_default_a != UNINITIALIZED)
         r.default_a = cl_default_a;
 
-    if (cl_default_mua != UNINITIALIZED) {
+    if (cl_default_mua != UNINITIALIZED)
         r.default_mua = cl_default_mua;
-        if (cl_sample_d != UNINITIALIZED)
-            r.default_ba = cl_default_mua * cl_sample_d;
-        else
-            r.default_ba = cl_default_mua * m.slab_thickness;
-    }
 
     if (cl_default_b != UNINITIALIZED)
         r.default_b = cl_default_b;
@@ -1270,6 +1274,8 @@ are columns in the data file, only the rows that contradict are marked.
 
     if (cl_tolerance != UNINITIALIZED)
         r.tolerance = cl_tolerance;
+    else if (Column_Value('e') != UNINITIALIZED)
+        r.tolerance = Column_Value('e');
 
     if (cl_mus0 != UNINITIALIZED) {
         if (m.lambda != 0) {
@@ -1280,21 +1286,25 @@ are columns in the data file, only the rows that contradict are marked.
         }
     }
 
-    if (cl_default_mus != UNINITIALIZED) {
+    if (cl_default_mus != UNINITIALIZED)
         r.default_mus = cl_default_mus;
-        if (cl_sample_d != UNINITIALIZED)
-            r.default_bs = cl_default_mus * cl_sample_d;
-        else
-            r.default_bs = cl_default_mus * m.slab_thickness;
-    }
 
-    if (cl_default_musp != UNINITIALIZED) {
+    if (cl_default_musp != UNINITIALIZED)
         r.default_musp = cl_default_musp;
-        if (cl_sample_d != UNINITIALIZED)
-            r.default_bsp = cl_default_musp * cl_sample_d;
-        else
-            r.default_bsp = cl_default_musp * m.slab_thickness;
-    }
+
+@ The coefficients can come from the file and the thickness from the command line, or the other
+way around, so the products are found once both are known.
+
+@<Command-line changes to |r|@>=
+
+    if (r.default_mua != UNINITIALIZED)
+        r.default_ba = r.default_mua * m.slab_thickness;
+
+    if (r.default_mus != UNINITIALIZED)
+        r.default_bs = r.default_mus * m.slab_thickness;
+
+    if (r.default_musp != UNINITIALIZED)
+        r.default_bsp = r.default_musp * m.slab_thickness;
 
     if (cl_search != UNINITIALIZED)
         r.search = cl_search;
@@ -1696,10 +1706,10 @@ properties can be determined.
 
     if (cl_cos_angle != UNINITIALIZED) {
         m.slab_cos_angle = cl_cos_angle;
-        if (cl_quadrature_points == UNINITIALIZED)
+        if (cl_quadrature_points == UNINITIALIZED && !Column_Label_Present('q'))
             cl_quadrature_points = 12;
 
-        if (cl_quadrature_points != 12 * (cl_quadrature_points / 12)) {
+        if (cl_quadrature_points != UNINITIALIZED && cl_quadrature_points % 12 != 0) {
             fprintf(stderr, "If you use the -i option to specify an oblique incidence angle, then\n");
             fprintf(stderr, "the number of quadrature points must be a multiple of 12\n");
             exit(EXIT_SUCCESS);
@@ -1761,16 +1771,11 @@ properties can be determined.
     if (cl_method != UNINITIALIZED)
         m.method = (int) cl_method;
 
-    if (cl_rstd_r != UNINITIALIZED) {
+    if (cl_rstd_r != UNINITIALIZED)
         m.rstd_r = cl_rstd_r;
-        m.rstd_t = cl_rstd_r;
-    }
 
-    if (cl_rstd_t != UNINITIALIZED) {
+    if (cl_rstd_t != UNINITIALIZED)
         m.rstd_t = cl_rstd_t;
-        if (cl_rstd_r == UNINITIALIZED)
-            m.rstd_r = cl_rstd_t;
-    }
 
     @<Refuse a wall reflectance alongside a sphere description@>@;
 
@@ -1847,6 +1852,8 @@ properties can be determined.
 
     if (cl_default_fr != UNINITIALIZED)
         m.f_r = cl_default_fr;
+
+    @<Set the limit on Monte Carlo iterations@>@;
 
     if (cl_baffle_r != UNINITIALIZED)
         m.baffle_r = cl_baffle_r;
@@ -1964,7 +1971,20 @@ tested, but once per file is enough.  The sphere is not used for dual beam measu
         }
     }
 
-@ \.{-w} and \.{-W} are only good for one thing: overriding the wall
+@ The limit on Monte Carlo iterations comes from \.{-M}, or from an \.{M} column, or is left at
+its default.
+
+@<Set the limit on Monte Carlo iterations@>=
+    if (cl_max_mc != UNINITIALIZED)
+        MAX_MC_iterations = cl_max_mc;
+    else if (Column_Value('M') != UNINITIALIZED)
+        MAX_MC_iterations = (int) Column_Value('M');
+
+@ When one sphere is used at a time, $M_R$ and $M_T$ are often measured with the same sphere, so
+\.{-w} is the wall reflectance for both measurements unless \.{-W} gives another value for
+$M_T$.  When two spheres are used at once, \.{-w} is only for the reflection sphere.
+
+\.{-w} and \.{-W} are only good for one thing: overriding the wall
 reflectance that an \.{.rxt} file already gave.  The file describes the whole
 sphere and the command line adjusts one number of it.  Paired with \.{-1} or
 \.{-2} they have nothing to override --- those options carry a wall
@@ -1986,8 +2006,11 @@ first sphere rather than anything to do with the second sphere at all, so
         }
     }
 
-    if (cl_rwall_r != UNINITIALIZED)
+    if (cl_rwall_r != UNINITIALIZED) {
         m.rw_r = cl_rwall_r;
+        if ((cl_num_spheres != UNINITIALIZED ? cl_num_spheres : m.num_spheres) == 1)
+            m.rw_t = cl_rwall_r;
+    }
 
     if (cl_rwall_t != UNINITIALIZED)
         m.rw_t = cl_rwall_t;
@@ -2094,17 +2117,18 @@ fprintf(stdout, "  -p #             # of Monte Carlo photons (default 100000)\n"
 fprintf(stdout, "                   a negative number is max MC time in milliseconds\n");
 fprintf(stdout, "  -q #             number of quadrature points (default=8)\n");
 fprintf(stdout, "  -r #             total reflection measurement\n");
-fprintf(stdout, "  -R #             actual reflectance for 100%% measurement \n");
+fprintf(stdout, "  -R #             actual reflectance for 100%% measurement (only for M_R)\n");
 fprintf(stdout, "  -s #             specify type of search to do\n");
 fprintf(stdout, "  -S #             number of spheres used\n");
 fprintf(stdout, "  -t #             total transmission measurement\n");
-fprintf(stdout, "  -T #             actual transmission for 100%% measurement \n");
+fprintf(stdout, "  -T #             actual transmission for 100%% measurement (only for M_T)\n");
 fprintf(stdout, "  -u #             unscattered transmission measurement\n");
 fprintf(stdout, "  -v               version information\n");
 fprintf(stdout, "  -V 0             verbosity low --- no output to stdout\n");
 fprintf(stdout, "  -V 1             verbosity moderate \n");
 fprintf(stdout, "  -V 2             verbosity high\n");
-fprintf(stdout, "  -w #             wall reflectivity for reflection sphere\n");
+fprintf(stdout, "  -w #             wall reflectivity for reflection sphere (both M_R and M_T when\n");
+fprintf(stdout, "                       one sphere is used at a time, unless -W is given)\n");
 fprintf(stdout, "  -W #             wall reflectivity for transmission sphere\n");
 fprintf(stdout, "  -x #             set debugging level\n");
 fprintf(stdout, "  -X               dual beam configuration\n");

@@ -7,3 +7,5 @@ void Write_Header(struct measure_type m, struct invert_type r, int params, char 
 int Read_Data_Line(FILE * fp, struct measure_type *m, struct invert_type *r, int params);
 
 int Column_Label_Present(char c);
+
+double Column_Value(char c);

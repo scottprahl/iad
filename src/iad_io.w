@@ -10,6 +10,7 @@ char COLUMN_LABELS[MAX_COLUMNS] = "";
 int COLUMN_IS_CONSTANT[MAX_COLUMNS] = {0};
 double COLUMN_CONSTANT_VALUE[MAX_COLUMNS] = {0};
 static int TERSE_ROW = 0;
+static double ROW_VALUES[MAX_COLUMNS] = {0};
 
 #include <string.h>
 #include <stdio.h>
@@ -40,18 +41,21 @@ static int TERSE_ROW = 0;
 @<Definition for |analyze_constant_columns|@>@;
 @<Definition for |print_maybe|@>@;
 @<Definition for |Read_Data_Legend|@>@;
+@<Definition for |check_column|@>@;
 @<Definition for |Read_Data_Line_Per_Labels|@>@;
 
 @<Definition for |Read_Header|@>@;
 @<Definition for |Write_Header|@>@;
 @<Definition for |Read_Data_Line|@>@;
 @<Definition for |Column_Label_Present|@>@;
+@<Definition for |Column_Value|@>@;
 
 @ @(iad_io.h@>=
 @<Prototype for |Read_Header|@>;
 @<Prototype for |Write_Header|@>;
 @<Prototype for |Read_Data_Line|@>;
 @<Prototype for |Column_Label_Present|@>;
+@<Prototype for |Column_Value|@>;
 
 @*1 Reading the file header.
 
@@ -213,7 +217,59 @@ int Read_Data_Line(FILE *fp, struct measure_type *m, struct invert_type *r, int 
     return 0;
 }
 
-@ @<Definition for |Read_Data_Line_Per_Labels|@>=
+@ A column sets the same quantity as the command-line option with the same letter, so it has
+the same limits.  The measurements and the reflectances of the wall and the standards are not
+tested here because a bad one only spoils its own row, and that row is marked in the output.
+
+@<Definition for |check_column|@>=
+static int check_column(FILE *fp, char c, double x)
+{
+    const char *rule = NULL;
+
+    switch (c) {
+        case 'a': case 'c': case 'C': case 'f':
+            if (x < 0 || x > 1) rule = "be between 0 and 1";
+            break;
+        case 'A': case 'b': case 'B': case 'd': case 'D':
+        case 'e': case 'E': case 'F': case 'j':
+            if (x < 0) rule = "not be negative";
+            break;
+        case 'g':
+            if (x < -1 || x > 1) rule = "be between -1 and 1";
+            break;
+        case 'H':
+            if (x != 0 && x != 1 && x != 2 && x != 3) rule = "be 0, 1, 2, or 3";
+            break;
+        case 'i':
+            if (x < 0 || x > 90) rule = "be between 0 and 90 degrees";
+            break;
+        case 'M':
+            if (x < 0 || x > 50 || x != floor(x)) rule = "be a whole number from 0 to 50";
+            break;
+        case 'n': case 'N':
+            if (x < 0.1 || x > 10) rule = "be between 0.1 and 10";
+            break;
+        case 'q':
+            if (x < 4 || x != 4 * floor(x / 4)) rule = "be a multiple of 4";
+            break;
+        case 'S':
+            if (x != 0 && x != 1 && x != 2) rule = "be 0, 1, or 2";
+            break;
+    }
+
+    if (rule == NULL) return 0;
+
+    start_error(fp);
+    fprintf(stderr, "column '%c' is %g but must %s\n", c, x, rule);
+    return 2;
+}
+
+@ The products of a coefficient and the thickness are found after the whole row has been read
+because the thickness may be in a later column.
+
+Nothing is stored for \.{e}, \.{M}, and \.{q} because the main program gets them from |Column_Value|.
+
+@<Definition for |Read_Data_Line_Per_Labels|@>=
 int Read_Data_Line_Per_Labels(FILE *fp, struct measure_type *m, struct invert_type *r, int params)
 {
     double values[MAX_COLUMNS];
@@ -229,13 +285,14 @@ int Read_Data_Line_Per_Labels(FILE *fp, struct measure_type *m, struct invert_ty
         char c = COLUMN_LABELS[count];
         if (FALSE)
             fprintf(stderr, "count = %2d, option = %c, value = %10.5f\n", count, c, x);
+        if (check_column(fp, c, x) != 0) return 2;
+        ROW_VALUES[(unsigned char) c] = x;
         switch (c) {
             case 'a':
                 r->default_a = x;
                 break;
             case 'A':
                 r->default_mua = x;
-                r->default_ba = x * m->slab_thickness;
                 break;
             case 'b':
                 r->default_b = x;
@@ -256,9 +313,6 @@ int Read_Data_Line_Per_Labels(FILE *fp, struct measure_type *m, struct invert_ty
                 m->slab_top_slide_thickness = x;
                 m->slab_bottom_slide_thickness = x;
                 break;
-            case 'e':
-                r->tolerance = x;
-                break;
             case 'E':
                 m->slab_bottom_slide_b = x;
                 m->slab_top_slide_b = x;
@@ -268,27 +322,24 @@ int Read_Data_Line_Per_Labels(FILE *fp, struct measure_type *m, struct invert_ty
                 break;
             case 'F':
                 r->default_mus = x;
-                r->default_bs = x * m->slab_thickness;
                 break;
             case 'g':
                 r->default_g = x;
+                if (x == -1) r->default_g = -MAX_ABS_G;
+                if (x == 1) r->default_g = MAX_ABS_G;
+                break;
+            case 'H':
+                m->baffle_r = (x == 1 || x == 3);
+                m->baffle_t = (x == 2 || x == 3);
                 break;
             case 'i':
                 m->slab_cos_angle = cos(x*M_PI/180.0);
-                if (x<0 || x>90) {
-                    fprintf(stderr, "Error\n");
-                    fprintf(stderr, "    incident angle '%8.4f'\n", x);
-                    fprintf(stderr, "    must be between 0 and 90 degrees\n");
-                    exit(EXIT_FAILURE);
-                }
-                if (r->method.quad_pts % 12 != 0)
-                    r->method.quad_pts = ((r->method.quad_pts + 11) / 12) * 12;
+                break;
+            case 'j':
+                r->default_musp = x;
                 break;
             case 'L':
                 m->lambda = x;
-                break;
-            case 'M':
-                m->num_spheres = (int) x;
                 break;
             case 'n':
                 m->slab_index = x;
@@ -297,8 +348,9 @@ int Read_Data_Line_Per_Labels(FILE *fp, struct measure_type *m, struct invert_ty
                 m->slab_top_slide_index = x;
                 m->slab_bottom_slide_index = x;
                 break;
+            case 'e':
+            case 'M':
             case 'q':
-                r->method.quad_pts = (int) x;
                 break;
             case 'r':
                 m->m_r = x;
@@ -335,6 +387,13 @@ int Read_Data_Line_Per_Labels(FILE *fp, struct measure_type *m, struct invert_ty
                 return 2;
         }
     }
+
+    if (r->default_mua != UNINITIALIZED)
+        r->default_ba = r->default_mua * m->slab_thickness;
+    if (r->default_mus != UNINITIALIZED)
+        r->default_bs = r->default_mus * m->slab_thickness;
+    if (r->default_musp != UNINITIALIZED)
+        r->default_bsp = r->default_musp * m->slab_thickness;
     return 0;
 }
 
@@ -542,7 +601,9 @@ analyze_constant_columns(stdin, m, r, params);
 
 @ @<Write first sphere info@>=
         printf("# Reflection sphere");
-        if (m.baffle_r)
+        if (Column_Label_Present('H') && !COLUMN_IS_CONSTANT['H'])
+            printf(" may have a baffle (varies with input row)");
+        else if (m.baffle_r)
             printf(" has a baffle between sample and detector");
         else
             printf(" has no baffle between sample and detector");
@@ -566,7 +627,9 @@ analyze_constant_columns(stdin, m, r, params);
 
 @ @<Write second sphere info@>=
         printf("# Transmission sphere");
-        if (m.baffle_t)
+        if (Column_Label_Present('H') && !COLUMN_IS_CONSTANT['H'])
+            printf(" may have a baffle (varies with input row)");
+        else if (m.baffle_t)
             printf(" has a baffle between sample and detector");
         else
             printf(" has no baffle between sample and detector");
@@ -726,9 +789,10 @@ analyze_constant_columns(stdin, m, r, params);
                  break;
         }
 
-        printf("#                 AD quadrature points = %3d\n",
-                r.method.quad_pts);
-        printf("#             AD tolerance for success = %9.7f\n", r.tolerance );
+        printf("#                 AD quadrature points = ");
+        print_maybe('q', "%3.0f\n", (double) r.method.quad_pts);
+        printf("#             AD tolerance for success = ");
+        print_maybe('e', "%9.7f\n", r.tolerance);
         printf("#      MC tolerance for mu_a and mu_s' = %9.5f 1/mm\n", r.MC_tolerance );
 
 
@@ -817,6 +881,9 @@ double column_value_from_state(char c, struct measure_type m, struct invert_type
         case 'w': return m.rw_r;
         case 'W': return m.rw_t;
         case 'g': return r.default_g;
+        case 'H': return (m.baffle_r ? 1.0 : 0.0) + (m.baffle_t ? 2.0 : 0.0);
+        case 'e': return r.tolerance;
+        case 'q': return (double) r.method.quad_pts;
         case 'S': return (double) m.num_spheres;
         default:  return HUGE_VAL;
     }
@@ -884,6 +951,21 @@ int Column_Label_Present(char c)
 @<Prototype for |Column_Label_Present|@>
 {
     return strchr(COLUMN_LABELS, c) != NULL;
+}
+
+@ The value in column |c| of the row that was read last.  This is for quantities that
+|Initialize_Result| would overwrite or that only the main program knows about: the tolerance,
+the number of quadrature points, and the limit on Monte Carlo iterations.
+
+@<Prototype for |Column_Value|@>=
+double Column_Value(char c)
+
+@ @<Definition for |Column_Value|@>=
+@<Prototype for |Column_Value|@>
+{
+    if (c == '\0' || !Column_Label_Present(c))
+        return UNINITIALIZED;
+    return ROW_VALUES[(unsigned char) c];
 }
 
 @ @<Definition for |print_maybe|@>=

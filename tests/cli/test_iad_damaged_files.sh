@@ -31,6 +31,26 @@ L r t
 EOF
 expect_error cut "'7.8e-' is not a number" 1
 
+announce "values that an option would refuse"
+for bad in "S 3" "M 51" "H 4" "q 10" "f 1.1" "g -2" "j -1" "i 91"; do
+    letter=${bad% *}
+    data_file limit <<EOF
+L r t $letter
+800 0.3 0.1 ${bad#* } # WRONG
+EOF
+    expect_error limit "column '$letter' is ${bad#* } but must" 0
+done
+
+announce "the wall reflectance of the second sphere"
+data_file wall <<EOF
+L r t
+800 0.3 0.1
+EOF
+if "$IAD_EXECUTABLE" -V 0 -M 0 -W 1.5 -o "$TEST_TMP/wall.txt" "$TEST_TMP/wall.rxt" > "$TEST_TMP/wall.out" 2>&1; then
+    fail "iad -W 1.5 should not succeed"
+fi
+assert_contains "$TEST_TMP/wall.out" "'-W 1.5'"
+
 announce "missing and extra values"
 data_file missing <<EOF
 L r t

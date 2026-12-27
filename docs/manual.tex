@@ -2112,8 +2112,15 @@ ignored and a comment may follow them.
 \item At least one of \texttt{r}, \texttt{t}, or \texttt{u} must be present.
 \item Every data line must then have exactly one number per label, in the same order.
 \item If the data include wavelengths, label that column \texttt{L}.
-\item \texttt{w} sets the wall reflectance of both spheres unless \texttt{W}
-is also present, in which case \texttt{W} sets the transmittance sphere.
+\item A label does the same thing as the command-line option with the same
+letter, and has the same limits.  When both are given, the option is used for
+every line.  The one exception is \texttt{w} with two spheres.
+\item \texttt{w} is the wall reflectance for both $M_R$ and $M_T$, whether one
+or two spheres are used, unless there is also a \texttt{W} column.  Then
+\texttt{w} is only for $M_R$ and \texttt{W} is for $M_T$
+(section~\ref{wallreflectivity}).
+\item \texttt{R} is the standard for $M_R$ and \texttt{T} is the standard for $M_T$.
+Neither changes the other, and the same is true of \texttt{-R} and \texttt{-T}.
 \end{itemize}
 A label line can also supply, line by line, values that are otherwise fixed
 in the header or on the command line (the sample thickness, the anisotropy,
@@ -2128,12 +2135,12 @@ in this manual.
 \small
 \begin{tabular}{clll}
 \textbf{Label} & \textbf{Name} & \textbf{Quantity} & \textbf{Option}\\\hline
-\texttt{L} & lambda & wavelength (only copied to the output) & \\
+\texttt{L} & lambda & wavelength (only copied to the output) & \texttt{-L}\\
 \texttt{r} & M\_R & measured total reflectance $M_R$ & \texttt{-r}\\
 \texttt{t} & M\_T & measured total transmittance $M_T$ & \texttt{-t}\\
 \texttt{u} & M\_U & measured unscattered transmittance $M_U$ & \texttt{-u}\\
-\texttt{w} & r\_w & wall reflectance of both spheres & \\
-\texttt{W} & t\_w & wall reflectance of the transmittance sphere & \\
+\texttt{w} & r\_w & wall reflectance of both spheres, unless \texttt{W} is present & \texttt{-w}\\
+\texttt{W} & t\_w & wall reflectance of the transmittance sphere & \texttt{-W}\\
 \texttt{R} & rstd & value of the 100\% reflection standard & \texttt{-R}\\
 \texttt{T} & tstd & value of the 100\% transmission standard & \texttt{-T}\\[2mm]
 \texttt{n} & n\_sample & index of refraction of the sample & \texttt{-n}\\
@@ -2147,12 +2154,14 @@ in this manual.
 \texttt{C} & unscat T & unscattered fraction of $M_T$ & \texttt{-C}\\
 \texttt{f} & wall first & fraction of light hitting the wall first & \texttt{-f}\\
 \texttt{S} & spheres & number of spheres used at a time & \texttt{-S}\\
-\texttt{M} & spheres & same as \texttt{S} & \\[2mm]
+\texttt{H} & baffles & which spheres have a baffle (0, 1, 2, or 3) & \texttt{-H}\\
+\texttt{M} & MC limit & largest number of lost-light iterations & \texttt{-M}\\[2mm]
 \texttt{a} & albedo & fixed albedo $a$ & \texttt{-a}\\
 \texttt{b} & opt depth & fixed optical thickness $b$ & \texttt{-b}\\
 \texttt{g} & anisotropy & fixed anisotropy $g$ & \texttt{-g}\\
 \texttt{A} & mu\_a & fixed absorption coefficient $\mu_a$ [1/mm] & \texttt{-A}\\
-\texttt{F} & mu\_s & fixed scattering coefficient $\mu_s$ [1/mm] & \texttt{-F}\\[2mm]
+\texttt{F} & mu\_s & fixed scattering coefficient $\mu_s$ [1/mm] & \texttt{-F}\\
+\texttt{j} & mu\_s' & fixed reduced scattering coefficient $\mu_s'$ [1/mm] & \texttt{-j}\\[2mm]
 \texttt{e} & tolerance & error tolerance & \texttt{-e}\\
 \texttt{q} & quad pts & number of quadrature points & \texttt{-q}\\
 \end{tabular}
@@ -2160,8 +2169,8 @@ in this manual.
 name is the one \texttt{rxtformat.py} writes in the comment above the labels;
 the option is the command-line switch that sets the same quantity for every
 line.  With \texttt{i}, the number of quadrature points is rounded up to a
-multiple of 12.  The label \texttt{M} is the number of spheres, not the
-Monte Carlo iteration count set by \texttt{-M}.\label{labeltable}}
+multiple of 12.  Before version 4, \texttt{M} was the number of spheres; use
+\texttt{S} instead.\label{labeltable}}
 \end{table}
 
 \subsubsection{Number of measurements (deprecated)}
@@ -2753,8 +2762,9 @@ behavior.
     \item[-r \#] Total reflection measurement, $M_R$.\\[1mm]
                  This enables command-line inversion and must be between \texttt{0} and \texttt{1}.
     \item[-R \#] Actual reflectance for the 100\% reflection standard.\\[1mm]
-                 The value must be between \texttt{0} and \texttt{1}.  If only \texttt{-R} is supplied,
-                 the same value is also used as the transmission standard unless \texttt{-T} overrides it.
+                 The value must be between \texttt{0} and \texttt{1}.  It is used
+                 only for $M_R$.  The standard for $M_T$ stays at \texttt{1} unless \texttt{-T}
+                 or the file changes it.
     \item[-s \#] Override the automatic inverse-search choice.\\[1mm]
                  Normally the program determines the appropriate one- or two-
                  parameter search from the available measurements and constraints.
@@ -2763,11 +2773,13 @@ behavior.
     \item[-S \#] Number of integrating spheres used.\\[1mm]
                  Legal values are \texttt{0}, \texttt{1}, and \texttt{2}.  With \texttt{-S 0},
                  no sphere correction or lost-light Monte Carlo correction is applied.
+                 Using \texttt{-S 0} with a file of sphere measurements therefore shows how
+                 much these corrections change the optical properties.
     \item[-t \#] Total transmission measurement, $M_T$.\\[1mm]
                  This enables command-line inversion and must be between \texttt{0} and \texttt{1}.
     \item[-T \#] Actual transmittance for the 100\% transmission standard.\\[1mm]
-                 The value must be between \texttt{0} and \texttt{1}.  If \texttt{-R} is not supplied,
-                 this value is also used for the reflection standard.
+                 The value must be between \texttt{0} and \texttt{1}.  It is used
+                 only for $M_T$.  The default is \texttt{1}, which is right for most experiments.
     \item[-u \#] Unscattered transmission measurement, $M_U$.\\[1mm]
                  This enables command-line inversion and must be between \texttt{0} and \texttt{1}.
     \item[-v] version information
@@ -2777,12 +2789,14 @@ behavior.
                  default, more verbose behavior.  These are the canonical CWEB
                  \texttt{iad} semantics; the Python CLI is being aligned to match them.
     \item[-w \#] Wall reflectivity for the reflection sphere.\\[1mm]
-                 This is a convenient way to override just the reflection-sphere
-                 wall reflectance when the full \texttt{-1} sphere tuple is not
-                 being used.  It is an error to use \texttt{-w} with \texttt{-1} or
+                 This replaces the wall reflectance in the file.  When one sphere is used
+                 at a time, it applies to both $M_R$ and $M_T$ unless \texttt{-W} is also
+                 given.  When two spheres are used at once, it applies only to the
+                 reflection sphere (section~\ref{wallreflectivity}).  It is an error to use \texttt{-w} with \texttt{-1} or
                  \texttt{-2}, because these already include the wall reflectance.
     \item[-W \#] Wall reflectivity for the transmission sphere.\\[1mm]
-                 This is the transmission-sphere analogue of \texttt{-w}, and it also cannot
+                 This replaces the wall reflectance for $M_T$, whatever \texttt{-w} or the
+                 file says, and never changes $M_R$.  Like \texttt{-w}, it cannot
                  be used with \texttt{-1} or \texttt{-2}.
     \item[-x \#] Set the debugging bit mask.\\[1mm]
                  This is a developer-facing option that enables different classes
@@ -3184,10 +3198,11 @@ used in the calculation.  This number must be between 0 and 1.
 The \texttt{-R \#} and \texttt{-T \#} options specify the actual reflectance
 and transmittance of the standards that define the 100\% measurement for the
 reflection and transmission channels.  Both values must be between 0 and 1.
-If \texttt{-R} is supplied and \texttt{-T} is omitted, then the reflection
-standard value is also used for the transmission standard.  If \texttt{-T} is
-supplied and \texttt{-R} is omitted, then the transmission standard value is
-also used for the reflection standard.
+They are independent: \texttt{-R} is only for $M_R$ and \texttt{-T} is only for
+$M_T$, just like the \texttt{R} and \texttt{T} columns in a file.  The default
+for \texttt{-T} is 1, which is right for most experiments.  Therefore, when one
+sphere is used for both measurements, giving \texttt{-w} once and \texttt{-R} once
+describes both of them.
 
 \subsubsection{Unscattered Collection Fractions}
 The \texttt{-c \#} and \texttt{-C \#} options specify how much of the
@@ -3274,11 +3289,38 @@ The fully baffled case is the recommended reference geometry and is the one used
 for most derivations in this manual.
 
 \subsubsection{Sphere Wall Reflectivity Overrides}
-The \texttt{-w \#} and \texttt{-W \#} options set the wall reflectivity of the
-reflection and transmission spheres respectively.  These are convenient shorthands
-when you do not want to specify the full \texttt{-1} or \texttt{-2} sphere tuples.
-If the full sphere definitions are already being supplied, then these options are
-redundant.  The command-line program treats \texttt{-w} or \texttt{-W} as an error when
+\label{wallreflectivity}
+The wall reflectivity in the header of a file can be replaced for each line by the
+columns \texttt{w} and \texttt{W}, or for the whole file by the options \texttt{-w \#}
+and \texttt{-W \#}.  The options replace anything in the file.
+
+\emph{One sphere at a time} (\texttt{-S 1}).  $M_R$ and $M_T$ are measured one after the
+other, usually with the same sphere, so \texttt{w} or \texttt{-w} is used for both.  If
+$M_T$ was measured with a different sphere, then use \texttt{W} or \texttt{-W} to give
+the wall reflectivity for $M_T$.
+
+\emph{Two spheres at once} (\texttt{-S 2}).  \texttt{-w} is only for the reflection
+sphere and \texttt{-W} is only for the transmission sphere.  A sphere without an option
+keeps the value from the file.  Columns differ in one way: a \texttt{w} column without a
+\texttt{W} column is used for both spheres, so include both columns if the walls differ.
+
+\begin{center}
+\small
+\begin{tabular}{lll}
+ & \textbf{Wall used for $M_R$} & \textbf{Wall used for $M_T$}\\\hline
+\texttt{-w 0.97}, one sphere & 0.97 & 0.97\\
+\texttt{-w 0.97}, two spheres & 0.97 & file\\
+\texttt{-W 0.96} & file & 0.96\\
+\texttt{-w 0.97 -W 0.96} & 0.97 & 0.96\\
+column \texttt{w} & \texttt{w} & \texttt{w}\\
+columns \texttt{w} and \texttt{W} & \texttt{w} & \texttt{W}\\
+column \texttt{W} & header & \texttt{W}\\
+\end{tabular}
+\end{center}
+
+With no spheres (\texttt{-S 0}) or a dual-beam measurement (\texttt{-X}) the wall
+reflectivity is not used.  The \texttt{-1} and \texttt{-2} options already include the
+wall reflectivity, so the command-line program treats \texttt{-w} or \texttt{-W} as an error when
 \texttt{-1} or \texttt{-2} is also supplied.
 
 \subsubsection{The Reflection Sphere Properties}

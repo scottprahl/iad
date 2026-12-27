@@ -122,7 +122,8 @@ LETTER_NAMES = {
     "f": ("wall first", ""),
     "F": ("mu_s", ""), "g": ("anisotropy", ""),
     "i": ("incid angle", ""), "L": ("lambda", ""),
-    "M": ("spheres", ""), "n": ("n_sample", ""),
+    "H": ("baffles", ""), "j": ("mu_s'", ""),
+    "M": ("MC limit", ""), "n": ("n_sample", ""),
     "N": ("n_slide", ""), "q": ("quad pts", ""),
     "r": ("M_R", ""), "R": ("rstd", ""),
     "S": ("spheres", ""), "t": ("M_T", ""),
@@ -144,7 +145,7 @@ def spell_out(pairs):
 
 # Every letter Read_Data_Line_Per_Labels understands.  Anything else on a
 # label line is left alone rather than guessed at.
-COLUMN_LETTERS = set("aAbBcCdDeEfFgiLMnNqrRStTuwW")
+COLUMN_LETTERS = set("aAbBcCdDeEfFgHijLMnNqrRStTuwW")
 
 LABEL_WIDTH = 10
 FIELD_WIDTH = 11

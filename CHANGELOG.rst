@@ -16,12 +16,28 @@ Backwards-incompatible changes
     if the sample does not scatter, or ``-a 1`` if it does not absorb
 *   ``*`` means that every measurement and every known value matches.  Rows used to be marked ``*``
     even when a measurement or a known value was ignored
+*   the ``M`` column in a data file is the limit on lost-light iterations, like ``-M``.  It was
+    another name for the number of spheres.  Use ``S`` for that
+*   ``-w`` is used for both ``M_R`` and ``M_T`` when one sphere is used at a time, unless ``-W`` is
+    given.  It used to change only ``M_R``
+*   ``-R`` changes only the standard for ``M_R``, and ``-T`` only the one for ``M_T``, like the ``R``
+    and ``T`` columns.  Either one alone used to change both
+*   a value in a column has the same limits as the option with the same letter
 *   test fixtures moved from ``test/`` to ``tests/rxt/{0,1,2}_sphere``
 *   remove ``Spheres_Inverse_RT2`` from ``libiad``.  It was an unfinished
     second pass at ``Spheres_Inverse_RT``: it never read four of its six
     illumination values, discarded the slide thicknesses it was given, and had
     no way to report an error, so a failed inversion returned the initial
     guess as though it were an answer.  Use ``Spheres_Inverse_RT``
+
+Data file columns
+~~~~~~~~~~~~~~~~~
+*   add ``j`` (reduced scattering coefficient) and ``H`` (baffles) columns
+*   fix the ``e`` and ``q`` columns, which were ignored
+*   fix ``A`` and ``F`` columns that come before a ``d`` column.  The thickness from the header or
+    the row above was used
+*   fix a ``g`` column with 1 or -1, which stopped the program
+*   ``-W`` greater than 1 is refused.  The value of ``-w`` was tested by mistake
 
 Integrating spheres
 ~~~~~~~~~~~~~~~~~~~
