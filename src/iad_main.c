@@ -112,7 +112,6 @@ static void print_usage(void)
     fprintf(stdout, "  -W #             wall reflectivity for transmission sphere\n");
     fprintf(stdout, "  -x #             set debugging level\n");
     fprintf(stdout, "  -X               dual beam configuration\n");
-    fprintf(stdout, "  -Y               ignore the diffuse lost-light correction (temporary)\n");
     fprintf(stdout, "  -z               do forward calculation\n");
     fprintf(stdout, "Examples:\n");
     fprintf(stdout, "  iad file.rxt              Results will be put in file.txt\n");
@@ -674,7 +673,7 @@ int main(int argc, char **argv)
     double cl_wave_limit[2] = { UNINITIALIZED, UNINITIALIZED };
 
     clock_t start_time = clock();
-    char command_line_options[] = "1:2:a:A:b:B:c:C:d:D:e:E:f:F:g:G:hH:i:j:Jl:L:M:n:N:o:p:q:r:R:s:S:t:T:u:vV:w:W:x:XYz";
+    char command_line_options[] = "1:2:a:A:b:B:c:C:d:D:e:E:f:F:g:G:hH:i:j:Jl:L:M:n:N:o:p:q:r:R:s:S:t:T:u:vV:w:W:x:Xz";
     char *command_line = NULL;
 
     {
@@ -1106,10 +1105,6 @@ int main(int argc, char **argv)
 
         case 'X':
             cl_method = COMPARISON;
-            break;
-
-        case 'Y':
-            MC_Include_Diffuse_Loss(0);
             break;
 
         case 'z':
@@ -1654,10 +1649,6 @@ int main(int argc, char **argv)
 
         {
 
-            double ur1 = 0;
-            double ut1 = 0;
-            double uru = 0;
-            double utu = 0;
             double mu_a = 0;
             double mu_sp = 0;
             double LR = 0;
@@ -1853,17 +1844,15 @@ int main(int argc, char **argv)
                             r.mc_simplex_g_step = 1e-3;
                         }
 
-                        int has_prev_diff_ur1_lost = 0;
-                        double prev_abs_diff_ur1_lost = 0.0;
+                        struct lost_history_type history;
+                        double lost_change = 1.0;
+                        long n_photons_this = 0;
+
+                        memset(&history, 0, sizeof(history));
 
                         while (r.MC_iterations < MAX_MC_iterations) {
-                            long n_photons_this;
                             double last_mu_sp, last_mu_a;
-                            struct lost_type current_r, current_t;
-                            double current_utu_lost;
-                            double diff_ur1_lost, diff_ut1_lost, diff_uru_lost, diff_utu_lost;
-                            double diff_uru_lost_t;
-                            double factor = 0.3;
+                            double lost_tol = (n_photons < 0) ? 10 * MC_LOST_TOLERANCE : MC_LOST_TOLERANCE;
                             int too_much_lost;
                             double tol = r.MC_tolerance;
 
@@ -1877,33 +1866,20 @@ int main(int argc, char **argv)
                             }
                             if (n_photons < 0)
                                 n_photons_this = n_photons;
-                            else if (!has_prev_diff_ur1_lost || prev_abs_diff_ur1_lost > 0.01)
-                                n_photons_this = (n_photons / 10 > 10000) ? n_photons / 10 : 10000;
-                            else if (prev_abs_diff_ur1_lost > 0.001)
-                                n_photons_this = n_photons;
-                            else
-                                n_photons_this = (n_photons * 5 < 10000000) ? n_photons * 5 : 10000000;
+                            else {
+                                long wanted;
+                                if (lost_change > 0.01)
+                                    wanted = (n_photons / 10 > 10000) ? n_photons / 10 : 10000;
+                                else if (lost_change > 0.001)
+                                    wanted = n_photons;
+                                else
+                                    wanted = (n_photons * 5 < 10000000) ? n_photons * 5 : 10000000;
+                                if (wanted > n_photons_this)
+                                    n_photons_this = wanted;
+                            }
 
-                            MC_Lost(m, r, n_photons_this, &ur1, &ut1, &uru, &utu,
-                                &current_r, &current_t, &current_utu_lost);
-                            diff_ur1_lost = current_r.direct - m.lost_r.direct;
-                            diff_uru_lost = current_r.diffuse - m.lost_r.diffuse;
-                            diff_uru_lost_t = current_t.diffuse - m.lost_t.diffuse;
-                            diff_ut1_lost = current_t.direct - m.lost_t.direct;
-                            diff_utu_lost = current_utu_lost - m.utu_lost;
-                            prev_abs_diff_ur1_lost = fabs(diff_ur1_lost);
-                            has_prev_diff_ur1_lost = 1;
-
-                            if (fabs(diff_ur1_lost) > 0.001 || fabs(diff_ut1_lost) > 0.001)
-                                too_much_lost = 1;
-                            else
-                                too_much_lost = 0;
-
-                            m.lost_r.direct += factor * diff_ur1_lost;
-                            m.lost_r.diffuse += factor * diff_uru_lost;
-                            m.lost_t.diffuse += factor * diff_uru_lost_t;
-                            m.lost_t.direct += factor * diff_ut1_lost;
-                            m.utu_lost += factor * diff_utu_lost;
+                            lost_change = MC_Update_Lost(&m, r, n_photons_this, &history);
+                            too_much_lost = (lost_change > lost_tol);
 
                             mc_total++;
                             r.MC_iterations++;
@@ -1932,12 +1908,6 @@ int main(int argc, char **argv)
                             if (r.found && r.error == IAD_NO_ERROR) {
                                 good_m = m;
                                 good_r = r;
-                            }
-
-                            if (0) {
-                                fprintf(stderr, "%2d %2d %2d | %7.4f %7.4f %7.4f | %7.4f %7.4f %7.4f\n",
-                                    r.MC_iterations, too_much_lost, r.found,
-                                    m.m_r, current_r.direct, m.lost_r.direct, m.m_t, current_t.direct, m.lost_t.direct);
                             }
 
                             if (Debug(DEBUG_LOST_LIGHT))
@@ -1993,6 +1963,19 @@ int main(int argc, char **argv)
                                 }
 
                                 if (r.error == IAD_UNREACHABLE_WITH_LOST_LIGHT) {
+
+                                    if (!history.cautious) {
+                                        int passes = r.MC_iterations;
+                                        if (Debug(DEBUG_ITERATIONS))
+                                            fprintf(stderr, "going back to take smaller steps\n");
+                                        m = good_m;
+                                        r = good_r;
+                                        r.MC_iterations = passes;
+                                        history.cautious = 1;
+                                        pinned = 0;
+                                        continue;
+                                    }
+
                                     mc_unreachable = 1;
                                     if (Debug(DEBUG_ITERATIONS))
                                         fprintf(stderr,
@@ -2016,7 +1999,7 @@ int main(int argc, char **argv)
 
                                 if (too_much_lost) {
                                     if (Debug(DEBUG_ITERATIONS))
-                                        fprintf(stderr, "Repeat MC because mua and musp are still changing\n");
+                                        fprintf(stderr, "Repeat MC because the lost light is still changing\n");
                                     continue;
                                 }
 
@@ -2026,8 +2009,21 @@ int main(int argc, char **argv)
 
                             }
                             else {
+
+                                if (!history.cautious) {
+                                    int passes = r.MC_iterations;
+                                    if (Debug(DEBUG_ITERATIONS))
+                                        fprintf(stderr, "going back to take smaller steps\n");
+                                    m = good_m;
+                                    r = good_r;
+                                    r.MC_iterations = passes;
+                                    history.cautious = 1;
+                                    pinned = 0;
+                                    continue;
+                                }
+
                                 if (Debug(DEBUG_ITERATIONS))
-                                    fprintf(stderr, "AD did not converge — stopping MC loop\n");
+                                    fprintf(stderr, "AD did not converge, stopping MC loop\n");
                                 mc_failed = 1;
                                 break;
                             }
@@ -2557,10 +2553,6 @@ int main(int argc, char **argv)
 
         {
 
-            double ur1 = 0;
-            double ut1 = 0;
-            double uru = 0;
-            double utu = 0;
             double mu_a = 0;
             double mu_sp = 0;
             double LR = 0;
@@ -2756,17 +2748,15 @@ int main(int argc, char **argv)
                             r.mc_simplex_g_step = 1e-3;
                         }
 
-                        int has_prev_diff_ur1_lost = 0;
-                        double prev_abs_diff_ur1_lost = 0.0;
+                        struct lost_history_type history;
+                        double lost_change = 1.0;
+                        long n_photons_this = 0;
+
+                        memset(&history, 0, sizeof(history));
 
                         while (r.MC_iterations < MAX_MC_iterations) {
-                            long n_photons_this;
                             double last_mu_sp, last_mu_a;
-                            struct lost_type current_r, current_t;
-                            double current_utu_lost;
-                            double diff_ur1_lost, diff_ut1_lost, diff_uru_lost, diff_utu_lost;
-                            double diff_uru_lost_t;
-                            double factor = 0.3;
+                            double lost_tol = (n_photons < 0) ? 10 * MC_LOST_TOLERANCE : MC_LOST_TOLERANCE;
                             int too_much_lost;
                             double tol = r.MC_tolerance;
 
@@ -2780,33 +2770,20 @@ int main(int argc, char **argv)
                             }
                             if (n_photons < 0)
                                 n_photons_this = n_photons;
-                            else if (!has_prev_diff_ur1_lost || prev_abs_diff_ur1_lost > 0.01)
-                                n_photons_this = (n_photons / 10 > 10000) ? n_photons / 10 : 10000;
-                            else if (prev_abs_diff_ur1_lost > 0.001)
-                                n_photons_this = n_photons;
-                            else
-                                n_photons_this = (n_photons * 5 < 10000000) ? n_photons * 5 : 10000000;
+                            else {
+                                long wanted;
+                                if (lost_change > 0.01)
+                                    wanted = (n_photons / 10 > 10000) ? n_photons / 10 : 10000;
+                                else if (lost_change > 0.001)
+                                    wanted = n_photons;
+                                else
+                                    wanted = (n_photons * 5 < 10000000) ? n_photons * 5 : 10000000;
+                                if (wanted > n_photons_this)
+                                    n_photons_this = wanted;
+                            }
 
-                            MC_Lost(m, r, n_photons_this, &ur1, &ut1, &uru, &utu,
-                                &current_r, &current_t, &current_utu_lost);
-                            diff_ur1_lost = current_r.direct - m.lost_r.direct;
-                            diff_uru_lost = current_r.diffuse - m.lost_r.diffuse;
-                            diff_uru_lost_t = current_t.diffuse - m.lost_t.diffuse;
-                            diff_ut1_lost = current_t.direct - m.lost_t.direct;
-                            diff_utu_lost = current_utu_lost - m.utu_lost;
-                            prev_abs_diff_ur1_lost = fabs(diff_ur1_lost);
-                            has_prev_diff_ur1_lost = 1;
-
-                            if (fabs(diff_ur1_lost) > 0.001 || fabs(diff_ut1_lost) > 0.001)
-                                too_much_lost = 1;
-                            else
-                                too_much_lost = 0;
-
-                            m.lost_r.direct += factor * diff_ur1_lost;
-                            m.lost_r.diffuse += factor * diff_uru_lost;
-                            m.lost_t.diffuse += factor * diff_uru_lost_t;
-                            m.lost_t.direct += factor * diff_ut1_lost;
-                            m.utu_lost += factor * diff_utu_lost;
+                            lost_change = MC_Update_Lost(&m, r, n_photons_this, &history);
+                            too_much_lost = (lost_change > lost_tol);
 
                             mc_total++;
                             r.MC_iterations++;
@@ -2835,12 +2812,6 @@ int main(int argc, char **argv)
                             if (r.found && r.error == IAD_NO_ERROR) {
                                 good_m = m;
                                 good_r = r;
-                            }
-
-                            if (0) {
-                                fprintf(stderr, "%2d %2d %2d | %7.4f %7.4f %7.4f | %7.4f %7.4f %7.4f\n",
-                                    r.MC_iterations, too_much_lost, r.found,
-                                    m.m_r, current_r.direct, m.lost_r.direct, m.m_t, current_t.direct, m.lost_t.direct);
                             }
 
                             if (Debug(DEBUG_LOST_LIGHT))
@@ -2896,6 +2867,19 @@ int main(int argc, char **argv)
                                 }
 
                                 if (r.error == IAD_UNREACHABLE_WITH_LOST_LIGHT) {
+
+                                    if (!history.cautious) {
+                                        int passes = r.MC_iterations;
+                                        if (Debug(DEBUG_ITERATIONS))
+                                            fprintf(stderr, "going back to take smaller steps\n");
+                                        m = good_m;
+                                        r = good_r;
+                                        r.MC_iterations = passes;
+                                        history.cautious = 1;
+                                        pinned = 0;
+                                        continue;
+                                    }
+
                                     mc_unreachable = 1;
                                     if (Debug(DEBUG_ITERATIONS))
                                         fprintf(stderr,
@@ -2919,7 +2903,7 @@ int main(int argc, char **argv)
 
                                 if (too_much_lost) {
                                     if (Debug(DEBUG_ITERATIONS))
-                                        fprintf(stderr, "Repeat MC because mua and musp are still changing\n");
+                                        fprintf(stderr, "Repeat MC because the lost light is still changing\n");
                                     continue;
                                 }
 
@@ -2929,8 +2913,21 @@ int main(int argc, char **argv)
 
                             }
                             else {
+
+                                if (!history.cautious) {
+                                    int passes = r.MC_iterations;
+                                    if (Debug(DEBUG_ITERATIONS))
+                                        fprintf(stderr, "going back to take smaller steps\n");
+                                    m = good_m;
+                                    r = good_r;
+                                    r.MC_iterations = passes;
+                                    history.cautious = 1;
+                                    pinned = 0;
+                                    continue;
+                                }
+
                                 if (Debug(DEBUG_ITERATIONS))
-                                    fprintf(stderr, "AD did not converge — stopping MC loop\n");
+                                    fprintf(stderr, "AD did not converge, stopping MC loop\n");
                                 mc_failed = 1;
                                 break;
                             }

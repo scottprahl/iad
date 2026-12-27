@@ -199,7 +199,7 @@ irrelevant.  |last_error| is therefore the only error there was.
 
     clock_t start_time=clock();
     char command_line_options[] =
-             "1:2:a:A:b:B:c:C:d:D:e:E:f:F:g:G:hH:i:j:Jl:L:M:n:N:o:p:q:r:R:s:S:t:T:u:vV:w:W:x:XYz";
+             "1:2:a:A:b:B:c:C:d:D:e:E:f:F:g:G:hH:i:j:Jl:L:M:n:N:o:p:q:r:R:s:S:t:T:u:vV:w:W:x:Xz";
     char *command_line = NULL;
 
 @ I want to include the command line to the output file.  To do this, we need to save
@@ -634,10 +634,6 @@ that this strips any quotes from the command line.
 
             case 'X':
                 cl_method=COMPARISON;
-                break;
-
-            case 'Y':
-                MC_Include_Diffuse_Loss(0);
                 break;
 
             case 'z':
@@ -1211,10 +1207,6 @@ measurements.
 }
 
 @   @<Local Variables for Calculation@>=
-    double ur1=0;
-    double ut1=0;
-    double uru=0;
-    double utu=0;
     double mu_a=0;
     double mu_sp=0;
     double LR=0;
@@ -1314,12 +1306,14 @@ If a Monte Carlo re-inversion fails, preserve its specific error code when
 one exists.  Fall back to |IAD_MC_DID_NOT_CONVERGE| only when the inverse
 routine did not leave a more informative reason.
 
-The lost-light estimate approaches its fixed point from both sides, so how
-much it moved between iterations is a magnitude, never a signed quantity.
-Testing the signed difference made a drop of any size look like convergence:
-the photon budget jumped to its finest setting exactly when the estimate was
-still swinging, and |too_much_lost| stayed clear so no further iteration was
-forced.  Both tests use |fabs|.
+|MC_Update_Lost| moves the losses and returns how far they were from what the
+simulation gives.  The loop ends when that is less than |MC_LOST_TOLERANCE| and the
+coefficients no longer change.  Few photons are used while the losses are far
+off and more as they settle, but never fewer than in the pass before.
+
+A large step may overshoot so that nothing fits the measurements.  When that
+happens go back to the last fit that worked, and continue with small steps.  Only a
+failure with small steps counts.
 
 @<Improve result using Monte Carlo@>=
 
@@ -1347,17 +1341,15 @@ if (m.num_spheres > 0 && r.found && r.error == IAD_NO_ERROR) {
         r.mc_simplex_g_step = 1e-3;
     }
 
-    int has_prev_diff_ur1_lost = 0;
-    double prev_abs_diff_ur1_lost = 0.0;
+    struct lost_history_type history;
+    double lost_change = 1.0;
+    long n_photons_this = 0;
+
+    memset(&history, 0, sizeof(history));
 
     while (r.MC_iterations < MAX_MC_iterations) {
-        long n_photons_this;
         double last_mu_sp, last_mu_a;
-        struct lost_type current_r, current_t;
-        double current_utu_lost;
-        double diff_ur1_lost, diff_ut1_lost, diff_uru_lost, diff_utu_lost;
-        double diff_uru_lost_t;
-        double factor = 0.3;
+        double lost_tol = (n_photons < 0) ? 10 * MC_LOST_TOLERANCE : MC_LOST_TOLERANCE;
         int too_much_lost;
         double tol = r.MC_tolerance;
 
@@ -1370,33 +1362,20 @@ if (m.num_spheres > 0 && r.found && r.error == IAD_NO_ERROR) {
         }
         if (n_photons < 0)
             n_photons_this = n_photons;
-        else if (!has_prev_diff_ur1_lost || prev_abs_diff_ur1_lost > 0.01)
-            n_photons_this = (n_photons / 10 > 10000) ? n_photons / 10 : 10000;
-        else if (prev_abs_diff_ur1_lost > 0.001)
-            n_photons_this = n_photons;
-        else
-            n_photons_this = (n_photons * 5 < 10000000) ? n_photons * 5 : 10000000;
+        else {
+            long wanted;
+            if (lost_change > 0.01)
+                wanted = (n_photons / 10 > 10000) ? n_photons / 10 : 10000;
+            else if (lost_change > 0.001)
+                wanted = n_photons;
+            else
+                wanted = (n_photons * 5 < 10000000) ? n_photons * 5 : 10000000;
+            if (wanted > n_photons_this)
+                n_photons_this = wanted;
+        }
 
-        MC_Lost(m, r, n_photons_this, &ur1, &ut1, &uru, &utu,
-                &current_r, &current_t, &current_utu_lost);
-        diff_ur1_lost= current_r.direct - m.lost_r.direct;
-        diff_uru_lost= current_r.diffuse - m.lost_r.diffuse;
-        diff_uru_lost_t= current_t.diffuse - m.lost_t.diffuse;
-        diff_ut1_lost= current_t.direct - m.lost_t.direct;
-        diff_utu_lost= current_utu_lost - m.utu_lost;
-        prev_abs_diff_ur1_lost = fabs(diff_ur1_lost);
-        has_prev_diff_ur1_lost = 1;
-
-        if (fabs(diff_ur1_lost) > 0.001 || fabs(diff_ut1_lost) > 0.001)
-            too_much_lost = 1;
-        else
-            too_much_lost = 0;
-
-        m.lost_r.direct +=  factor * diff_ur1_lost;
-        m.lost_r.diffuse +=  factor * diff_uru_lost;
-        m.lost_t.diffuse +=  factor * diff_uru_lost_t;
-        m.lost_t.direct +=  factor * diff_ut1_lost;
-        m.utu_lost +=  factor * diff_utu_lost;
+        lost_change = MC_Update_Lost(&m, r, n_photons_this, &history);
+        too_much_lost = (lost_change > lost_tol);
 
         mc_total++;
         r.MC_iterations++;
@@ -1427,13 +1406,6 @@ if (m.num_spheres > 0 && r.found && r.error == IAD_NO_ERROR) {
             good_r = r;
         }
 
-        if (0) {
-            fprintf(stderr, "%2d %2d %2d | %7.4f %7.4f %7.4f | %7.4f %7.4f %7.4f\n",
-                r.MC_iterations, too_much_lost, r.found,
-                m.m_r, current_r.direct, m.lost_r.direct,
-                m.m_t, current_t.direct, m.lost_t.direct);
-        }
-
         if (Debug(DEBUG_LOST_LIGHT))
             print_optical_property_result(stderr,m,r,LR,LT,mu_a,mu_sp,rt_total);
         else
@@ -1456,7 +1428,7 @@ if (m.num_spheres > 0 && r.found && r.error == IAD_NO_ERROR) {
 
             if (too_much_lost){
                 if (Debug(DEBUG_ITERATIONS))
-                    fprintf(stderr, "Repeat MC because mua and musp are still changing\n");
+                    fprintf(stderr, "Repeat MC because the lost light is still changing\n");
                 continue;
             }
 
@@ -1465,8 +1437,9 @@ if (m.num_spheres > 0 && r.found && r.error == IAD_NO_ERROR) {
             break;
 
         } else {
+            @<Go back and take smaller steps if that has not been tried@>@;
             if (Debug(DEBUG_ITERATIONS))
-                fprintf(stderr, "AD did not converge — stopping MC loop\n");
+                fprintf(stderr, "AD did not converge, stopping MC loop\n");
             mc_failed = 1;
             break;
         }
@@ -1551,11 +1524,28 @@ not, the pin was incidental and the loop carries on as before.
     if (pinned >= 2) {
         @<Report when the data lies beyond the corrected model@>@;
         if (r.error == IAD_UNREACHABLE_WITH_LOST_LIGHT) {
+            @<Go back and take smaller steps if that has not been tried@>@;
             mc_unreachable = 1;
             if (Debug(DEBUG_ITERATIONS))
                 fprintf(stderr, "absorption is spent and the data is out of reach — stopping\n");
             break;
         }
+    }
+
+@ The passes already used still count.  The state is the one that last
+worked, so the search starts from a good place.
+
+@<Go back and take smaller steps if that has not been tried@>=
+    if (!history.cautious) {
+        int passes = r.MC_iterations;
+        if (Debug(DEBUG_ITERATIONS))
+            fprintf(stderr, "going back to take smaller steps\n");
+        m = good_m;
+        r = good_r;
+        r.MC_iterations = passes;
+        history.cautious = 1;
+        pinned = 0;
+        continue;
     }
 
 @ When the loop gives up it is worth asking whether it was ever possible to
@@ -2081,7 +2071,6 @@ fprintf(stdout, "  -w #             wall reflectivity for reflection sphere\n");
 fprintf(stdout, "  -W #             wall reflectivity for transmission sphere\n");
 fprintf(stdout, "  -x #             set debugging level\n");
 fprintf(stdout, "  -X               dual beam configuration\n");
-fprintf(stdout, "  -Y               ignore the diffuse lost-light correction (temporary)\n");
 fprintf(stdout, "  -z               do forward calculation\n");
 fprintf(stdout, "Examples:\n");
 fprintf(stdout, "  iad file.rxt              Results will be put in file.txt\n");

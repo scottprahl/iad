@@ -54,7 +54,8 @@ TESTCLI = tests/cli/compare_numeric.py       tests/cli/lib.sh                   
         tests/cli/test_iad_two_sphere_no_mc.sh  tests/cli/test_iad_slides.sh         \
         tests/cli/test_iad_unscattered.sh                                            \
         tests/cli/test_mc_slides.sh             tests/cli/test_ez_rt_callers.sh      \
-        tests/cli/test_iad_order.sh             tests/cli/test_iad_convergence.sh
+        tests/cli/test_iad_order.sh             tests/cli/test_iad_convergence.sh   \
+        tests/cli/test_iad_ray_trace.sh         tests/ray_trace/ray_trace.c
 
 TESTEXP = tests/cli/expected/ad_basic.txt              tests/cli/expected/iad_basic.txt \
         tests/cli/expected/iad_basic_veryshort.txt     tests/cli/expected/iad_one_sphere_no_mc.txt \

@@ -105,6 +105,15 @@ typedef struct lost_type {
     double diffuse;
 } IAD_lost_type;
 
+typedef struct lost_history_type {
+    int passes;
+    int cautious;
+    long n_photons;
+    double factor;
+    double lost[5];
+    double change[5];
+} IAD_lost_history_type;
+
 typedef struct measure_type {
     double slab_index;
     double slab_thickness;

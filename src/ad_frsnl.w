@@ -356,11 +356,13 @@ Reaching it changes nothing numerically, and that is worth stating plainly
 rather than rediscovering.  The branch keeps the reflectance from the
 unflipped stack and takes only the transmittance from the swapped one, and
 unscattered transmittance through a stratified stack is reciprocal: it does
-not matter which face the light enters.  The same is true of |RT_Flip|.
+not matter which face the light enters.
 Reflectance is not reciprocal, which is exactly why both routines keep it
 from the unflipped call.  The branch is therefore correct, and correctly a
-no-op, for every quantity |iad| computes today.  It is left in place so that
-the modelling assumption stays visible.
+no-op.  It is left in place so that the modelling assumption stays visible.
+
+|RT_Flip| is different.  Total transmittance |UT1| does depend on which face the beam
+enters when the slides differ, although only by about 0.001.
 
 @<Prototype for |Sp_mu_RT_Flip|@>=
 void Sp_mu_RT_Flip(int flip, double n_top, double n_slab, double n_bottom,

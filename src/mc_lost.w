@@ -50,18 +50,20 @@ the reflection or transmission port.
 @<Definition for |MC_Lost|@>@;
 @<Definition for |MC_RT|@>@;
 @<Definition for |MC_Print_RT_Arrays|@>@;
-@<Definition for |MC_Include_Diffuse_Loss|@>@;
+@<Definition for |MC_Update_Lost|@>@;
 
 @ The header exposes the Monte Carlo services used by |iad| and by the
 standalone |mc_lost| diagnostic program.
 
 @(mc_lost.h@>=
+#define MC_LOST_TOLERANCE 1e-4
+
 @<Prototype for |MC_Set_Seed|@>;
 @<Prototype for |MC_Lost|@>;
 @<Prototype for |MC_RT|@>;
 @<Prototype for |MC_Radial|@>;
 @<Prototype for |MC_Print_RT_Arrays|@>;
-@<Prototype for |MC_Include_Diffuse_Loss|@>;
+@<Prototype for |MC_Update_Lost|@>;
 
 @*1 Constants and state.
 
@@ -89,7 +91,6 @@ unsigned long photon_seed = 12345678;
 unsigned long lost_base_seed = 12345678;
 
 int print_radial_arrays = FALSE;
-int include_diffuse_loss = TRUE;
 double R_radial[N_RADIAL_BINS] = { 0 };
 double T_radial[N_RADIAL_BINS] = { 0 };
 
@@ -704,8 +705,15 @@ total = total_weight - residual_weight;
 @*1 Public entry points.
 
 |MC_Lost| translates the current |iad| measurement and inverse records into
-the geometry needed by |MC_Radial|.  It assumes the reflection and
-transmission sample ports use the top-slide parameters.
+the geometry needed by |MC_Radial|.  Half of the photons are launched as the
+beam and half as diffuse light.
+
+The diffuse losses flood the whole sample port evenly from every angle, because
+that is how light inside a sphere reaches the sample.  They are as important as
+the direct losses.  A ray tracer that follows light through the sample and
+around the inside of the spheres, and knows nothing about lost light, gives the
+same |M_R| and |M_T| to 0.4\% for one and for two spheres.  Without the diffuse
+losses the values are as much as 25\% too large.
 
 Each call restarts from |lost_base_seed| so that photon $i$ follows the same
 random history every time.  This is the whole reason |next_photon_seed|
@@ -743,15 +751,19 @@ void MC_Lost(struct measure_type m, struct invert_type r, long n_photons,
     double mu = m.slab_cos_angle;
 
     int slides_differ;
+    long n_each = n_photons / 2;
 
     @<Give up when no sphere describes the ports@>@;
 
     @<Reconcile each slide index with its thickness@>@;
 
+    if (n_each == 0)
+        n_each = n_photons;
+
     slides_differ = (n_top != n_bottom) || (t_top != t_bottom) || (b_top != b_bottom);
 
     set_photon_seed(lost_base_seed);
-    MC_Radial(n_photons / 2, r.a, r.b, r.g, n_sample, n_top, n_bottom,
+    MC_Radial(n_each, r.a, r.b, r.g, n_sample, n_top, n_bottom,
         COLLIMATED, mu, t_sample, t_top, t_bottom, b_top, b_bottom,
         dr_port, dt_port, d_beam, ur1, ut1, &lost_r->direct, &lost_t->direct);
 
@@ -761,7 +773,7 @@ void MC_Lost(struct measure_type m, struct invert_type r, long n_photons,
 
     if (m.method == SUBSTITUTION) {
         set_photon_seed(lost_base_seed + DIFFUSE_SEED_OFFSET);
-        MC_Radial(n_photons / 2, r.a, r.b, r.g, n_sample, n_top, n_bottom,
+        MC_Radial(n_each, r.a, r.b, r.g, n_sample, n_top, n_bottom,
             DIFFUSE, mu, t_sample, t_top, t_bottom, b_top, b_bottom,
             dr_port, dt_port, d_beam, uru, utu, &lost_r->diffuse, utu_lost);
 
@@ -771,43 +783,10 @@ void MC_Lost(struct measure_type m, struct invert_type r, long n_photons,
     if (m.flip_sample && slides_differ)
         @<Take the transmission losses from the flipped sample@>@;
 
-    @<Drop the diffuse losses when they are not wanted@>@;
-
     if (lost_r->direct < 0 || lost_t->direct < 0 ||
         lost_r->diffuse < 0 || *utu_lost < 0) {
         exit(EXIT_FAILURE);
     }
-}
-
-@ The diffuse losses are under suspicion.  They are the ones computed by
-flooding the whole sample port, which sends light in at every angle including
-the grazing ones that leave again almost at once, and on weakly absorbing
-samples they are large enough to push the corrected measurements past what any
-sample could produce.  Whether the model is right is an open question; being
-able to switch them off and rerun is how to find out.
-
-Dropping them here rather than at the call sites means every caller is
-covered, including the forward calculation \.{-z}.  The direct losses are
-untouched: only the flood is in doubt.
-
-This is a switch for an experiment, not a modelling choice anyone should have
-to make, and it should go once the question it exists to answer is settled.
-
-@<Drop the diffuse losses when they are not wanted@>=
-
-    if (!include_diffuse_loss) {
-        lost_r->diffuse = 0;
-        lost_t->diffuse = 0;
-        *utu_lost = 0;
-    }
-
-@ @<Prototype for |MC_Include_Diffuse_Loss|@>=
-void MC_Include_Diffuse_Loss(int status)
-
-@ @<Definition for |MC_Include_Diffuse_Loss|@>=
-@<Prototype for |MC_Include_Diffuse_Loss|@>
-{
-    include_diffuse_loss = status;
 }
 
 @ Port sizes come from the sphere descriptions and from nowhere else, so with
@@ -895,7 +874,7 @@ difference between them reflects the change in geometry rather than noise.
         double flooded_uru, flooded_utu, flooded_utu_lost;
 
         set_photon_seed(lost_base_seed + DIFFUSE_SEED_OFFSET);
-        MC_Radial(n_photons / 2, r.a, r.b, r.g, n_sample, n_bottom, n_top,
+        MC_Radial(n_each, r.a, r.b, r.g, n_sample, n_bottom, n_top,
             DIFFUSE, mu, t_sample, t_bottom, t_top, b_bottom, b_top,
             dt_port, dt_port, d_beam, &flooded_uru, &flooded_utu,
             &lost_t->diffuse, &flooded_utu_lost);
@@ -908,10 +887,9 @@ away from it in both.  The sample is stored as the reflection measurement
 sees it, which is why the reflectances above need no attention.  The
 transmission measurement sees the other face first.
 
-Adding-doubling can ignore this because total transmittance is reciprocal ---
-|RT_Flip| swaps the slides, recomputes, and gets the same number back.  Lost
-light is not so obliging.  The total that gets through is reciprocal but its
-radial spread is not, since it matters a great deal which face carries the
+This matters more for lost light than for adding-doubling.  When |RT_Flip| swaps the
+slides, the total transmittance |UT1| changes by only about 0.001.  The
+radial spread changes more, since it matters a great deal which face carries the
 glass the light has to cross.  Measured over two million photons, |ut1_lost|
 is 0.0317 with the slide on top and 0.0324 with it on the bottom, while
 |ur1_lost| moves from 0.0336 to 0.0307.  Only |utu_lost| comes out the same
@@ -927,16 +905,98 @@ cases --- no slides, matching slides, every \.{.rxt} file --- cost nothing.
     double flipped_ur1, flipped_uru, flipped_ur1_lost, flipped_uru_lost;
 
     set_photon_seed(lost_base_seed);
-    MC_Radial(n_photons / 2, r.a, r.b, r.g, n_sample, n_bottom, n_top,
+    MC_Radial(n_each, r.a, r.b, r.g, n_sample, n_bottom, n_top,
         COLLIMATED, mu, t_sample, t_bottom, t_top, b_bottom, b_top,
         dr_port, dt_port, d_beam, &flipped_ur1, ut1, &flipped_ur1_lost, &lost_t->direct);
 
     if (m.method == SUBSTITUTION) {
         set_photon_seed(lost_base_seed + DIFFUSE_SEED_OFFSET);
-        MC_Radial(n_photons / 2, r.a, r.b, r.g, n_sample, n_bottom, n_top,
+        MC_Radial(n_each, r.a, r.b, r.g, n_sample, n_bottom, n_top,
             DIFFUSE, mu, t_sample, t_bottom, t_top, b_bottom, b_top,
             dr_port, dt_port, d_beam, &flipped_uru, utu, &flipped_uru_lost, utu_lost);
     }
+}
+
+@ |MC_Update_Lost| makes one improvement of the lost light stored in |m|.
+The losses depend on the optical properties, and the optical properties depend
+on the losses.  So the stored losses $x$ are right when a simulation using the
+properties found with $x$ gives $F(x)=x$.
+
+The first step replaces $x$ with $F(x)$.  Afterwards the last two passes show how
+much of a change in $x$ comes back in $F(x)$.  If the fraction is $k$, then the
+answer is a distance $1/(1-k)$ times $F(x)-x$ away.  All the losses share
+one factor, which is found by least squares.  This needs far
+fewer passes than always moving 30\% of the way.
+
+The factor is only updated when both passes used the same number of photons,
+because otherwise the difference is partly noise.  Each simulation restarts with
+the same seed, so nothing else is random.
+
+Large steps can overshoot, and then nothing fits the measurements.  The caller
+can set |cautious|, and every step is then 30\% of the way.
+
+The largest difference $\vert F(x)-x\vert$ is returned.  The losses have settled
+when it is less than |MC_LOST_TOLERANCE|.  All of them must settle.  The diffuse ones are
+larger than the direct ones, and settle last.
+
+@ @<Prototype for |MC_Update_Lost|@>=
+double MC_Update_Lost(struct measure_type *m, struct invert_type r, long n_photons, struct lost_history_type *h)
+
+@ @<Definition for |MC_Update_Lost|@>=
+@<Prototype for |MC_Update_Lost|@>
+{
+    struct lost_type lost_r, lost_t;
+    double ur1, ut1, uru, utu, utu_lost;
+    double *x[5];
+    double f[5], change[5];
+    double sd = 0, dd = 0, largest = 0;
+    int i;
+
+    x[0] = &m->lost_r.direct;
+    x[1] = &m->lost_t.direct;
+    x[2] = &m->lost_r.diffuse;
+    x[3] = &m->lost_t.diffuse;
+    x[4] = &m->utu_lost;
+
+    MC_Lost(*m, r, n_photons, &ur1, &ut1, &uru, &utu, &lost_r, &lost_t, &utu_lost);
+    f[0] = lost_r.direct;
+    f[1] = lost_t.direct;
+    f[2] = lost_r.diffuse;
+    f[3] = lost_t.diffuse;
+    f[4] = utu_lost;
+
+    for (i = 0; i < 5; i++) {
+        double d;
+        change[i] = f[i] - *x[i];
+        d = change[i] - h->change[i];
+        sd += (*x[i] - h->lost[i]) * d;
+        dd += d * d;
+        if (fabs(change[i]) > largest)
+            largest = fabs(change[i]);
+    }
+
+    if (h->passes == 0)
+        h->factor = 1.0;
+    else if (n_photons == h->n_photons && dd > 0) {
+        h->factor = -sd / dd;
+        if (h->factor < 0.3)
+            h->factor = 0.3;
+        if (h->factor > 3.0)
+            h->factor = 3.0;
+    }
+    if (h->cautious)
+        h->factor = 0.3;
+
+    for (i = 0; i < 5; i++) {
+        h->lost[i] = *x[i];
+        h->change[i] = change[i];
+        *x[i] += h->factor * change[i];
+        if (*x[i] < 0)
+            *x[i] = 0;
+    }
+    h->n_photons = n_photons;
+    h->passes++;
+    return largest;
 }
 
 @ |MC_RT| is a broad-port Monte Carlo check of the adding-doubling

@@ -19,6 +19,15 @@ Integrating spheres
 ~~~~~~~~~~~~~~~~~~~
 These change the optical properties found from sphere measurements.
 
+*   lost light is found more accurately.  All of the losses must now settle, and not only the
+    direct ones.  Stopping too soon made ``mu_a`` as much as 4% too large for the samples tested
+*   check lost light and the sphere equations with a separate ray tracer
+    (``tests/ray_trace``)
+*   ``Spheres_Inverse_RT`` stops as soon as lost light has settled
+*   ``mc_lost -L`` prints the lost light that ``iad`` uses.  The new ``-Q``, ``-E``, ``-F``,
+    ``-f`` and ``-X`` options describe the second port, slide absorption, and the measurement
+*   fix ``nan`` for ``-p 1``, and for two spheres when the detectors have no area
+*   remove the temporary ``-Y`` option, because the diffuse losses are correct
 *   fix one-sphere ``M_R`` when there is a baffle.  The first bounce was left out
     of the signals for the standard and for the open port, so a 99% standard was
     predicted to read less than 99%

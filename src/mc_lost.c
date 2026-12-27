@@ -22,7 +22,6 @@ unsigned long photon_seed = 12345678;
 unsigned long lost_base_seed = 12345678;
 
 int print_radial_arrays = FALSE;
-int include_diffuse_loss = TRUE;
 double R_radial[N_RADIAL_BINS] = { 0 };
 double T_radial[N_RADIAL_BINS] = { 0 };
 
@@ -555,6 +554,7 @@ void MC_Lost(struct measure_type m, struct invert_type r, long n_photons,
     double mu = m.slab_cos_angle;
 
     int slides_differ;
+    long n_each = n_photons / 2;
 
     if (m.num_spheres <= 0) {
         *ur1 = 0;
@@ -579,10 +579,13 @@ void MC_Lost(struct measure_type m, struct invert_type r, long n_photons,
     if (n_bottom == 1.0)
         t_bottom = 0.0;
 
+    if (n_each == 0)
+        n_each = n_photons;
+
     slides_differ = (n_top != n_bottom) || (t_top != t_bottom) || (b_top != b_bottom);
 
     set_photon_seed(lost_base_seed);
-    MC_Radial(n_photons / 2, r.a, r.b, r.g, n_sample, n_top, n_bottom,
+    MC_Radial(n_each, r.a, r.b, r.g, n_sample, n_top, n_bottom,
         COLLIMATED, mu, t_sample, t_top, t_bottom, b_top, b_bottom,
         dr_port, dt_port, d_beam, ur1, ut1, &lost_r->direct, &lost_t->direct);
 
@@ -592,7 +595,7 @@ void MC_Lost(struct measure_type m, struct invert_type r, long n_photons,
 
     if (m.method == SUBSTITUTION) {
         set_photon_seed(lost_base_seed + DIFFUSE_SEED_OFFSET);
-        MC_Radial(n_photons / 2, r.a, r.b, r.g, n_sample, n_top, n_bottom,
+        MC_Radial(n_each, r.a, r.b, r.g, n_sample, n_top, n_bottom,
             DIFFUSE, mu, t_sample, t_top, t_bottom, b_top, b_bottom,
             dr_port, dt_port, d_beam, uru, utu, &lost_r->diffuse, utu_lost);
 
@@ -604,7 +607,7 @@ void MC_Lost(struct measure_type m, struct invert_type r, long n_photons,
                 double flooded_uru, flooded_utu, flooded_utu_lost;
 
                 set_photon_seed(lost_base_seed + DIFFUSE_SEED_OFFSET);
-                MC_Radial(n_photons / 2, r.a, r.b, r.g, n_sample, n_bottom, n_top,
+                MC_Radial(n_each, r.a, r.b, r.g, n_sample, n_bottom, n_top,
                     DIFFUSE, mu, t_sample, t_bottom, t_top, b_bottom, b_top,
                     dt_port, dt_port, d_beam, &flooded_uru, &flooded_utu, &lost_t->diffuse, &flooded_utu_lost);
             }
@@ -616,22 +619,16 @@ void MC_Lost(struct measure_type m, struct invert_type r, long n_photons,
         double flipped_ur1, flipped_uru, flipped_ur1_lost, flipped_uru_lost;
 
         set_photon_seed(lost_base_seed);
-        MC_Radial(n_photons / 2, r.a, r.b, r.g, n_sample, n_bottom, n_top,
+        MC_Radial(n_each, r.a, r.b, r.g, n_sample, n_bottom, n_top,
             COLLIMATED, mu, t_sample, t_bottom, t_top, b_bottom, b_top,
             dr_port, dt_port, d_beam, &flipped_ur1, ut1, &flipped_ur1_lost, &lost_t->direct);
 
         if (m.method == SUBSTITUTION) {
             set_photon_seed(lost_base_seed + DIFFUSE_SEED_OFFSET);
-            MC_Radial(n_photons / 2, r.a, r.b, r.g, n_sample, n_bottom, n_top,
+            MC_Radial(n_each, r.a, r.b, r.g, n_sample, n_bottom, n_top,
                 DIFFUSE, mu, t_sample, t_bottom, t_top, b_bottom, b_top,
                 dr_port, dt_port, d_beam, &flipped_uru, utu, &flipped_uru_lost, utu_lost);
         }
-    }
-
-    if (!include_diffuse_loss) {
-        lost_r->diffuse = 0;
-        lost_t->diffuse = 0;
-        *utu_lost = 0;
     }
 
     if (lost_r->direct < 0 || lost_t->direct < 0 || lost_r->diffuse < 0 || *utu_lost < 0) {
@@ -664,7 +661,58 @@ void MC_Print_RT_Arrays(int status)
     print_radial_arrays = status;
 }
 
-void MC_Include_Diffuse_Loss(int status)
+double MC_Update_Lost(struct measure_type *m, struct invert_type r, long n_photons, struct lost_history_type *h)
 {
-    include_diffuse_loss = status;
+    struct lost_type lost_r, lost_t;
+    double ur1, ut1, uru, utu, utu_lost;
+    double *x[5];
+    double f[5], change[5];
+    double sd = 0, dd = 0, largest = 0;
+    int i;
+
+    x[0] = &m->lost_r.direct;
+    x[1] = &m->lost_t.direct;
+    x[2] = &m->lost_r.diffuse;
+    x[3] = &m->lost_t.diffuse;
+    x[4] = &m->utu_lost;
+
+    MC_Lost(*m, r, n_photons, &ur1, &ut1, &uru, &utu, &lost_r, &lost_t, &utu_lost);
+    f[0] = lost_r.direct;
+    f[1] = lost_t.direct;
+    f[2] = lost_r.diffuse;
+    f[3] = lost_t.diffuse;
+    f[4] = utu_lost;
+
+    for (i = 0; i < 5; i++) {
+        double d;
+        change[i] = f[i] - *x[i];
+        d = change[i] - h->change[i];
+        sd += (*x[i] - h->lost[i]) * d;
+        dd += d * d;
+        if (fabs(change[i]) > largest)
+            largest = fabs(change[i]);
+    }
+
+    if (h->passes == 0)
+        h->factor = 1.0;
+    else if (n_photons == h->n_photons && dd > 0) {
+        h->factor = -sd / dd;
+        if (h->factor < 0.3)
+            h->factor = 0.3;
+        if (h->factor > 3.0)
+            h->factor = 3.0;
+    }
+    if (h->cautious)
+        h->factor = 0.3;
+
+    for (i = 0; i < 5; i++) {
+        h->lost[i] = *x[i];
+        h->change[i] = change[i];
+        *x[i] += h->factor * change[i];
+        if (*x[i] < 0)
+            *x[i] = 0;
+    }
+    h->n_photons = n_photons;
+    h->passes++;
+    return largest;
 }

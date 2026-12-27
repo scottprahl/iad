@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <math.h>
+#include <string.h>
 #include "nr_util.h"
 #include "ad_globl.h"
 #include "ad_frsnl.h"
@@ -637,9 +638,10 @@ void Spheres_Inverse_RT(double *setup,
     struct measure_type m;
     struct invert_type r;
     long num_photons;
-    double ur1, ut1, uru, utu;
+    struct lost_history_type history;
     int i, mc_runs = 1;
 
+    memset(&history, 0, sizeof(history));
     Initialize_Measure(&m);
 
     {
@@ -724,8 +726,10 @@ void Spheres_Inverse_RT(double *setup,
 
     Inverse_RT(m, &r);
     for (i = 0; i < mc_runs; i++) {
-        MC_Lost(m, r, num_photons, &ur1, &ut1, &uru, &utu, &m.lost_r, &m.lost_t, &m.utu_lost);
+        double change = MC_Update_Lost(&m, r, num_photons, &history);
         Inverse_RT(m, &r);
+        if (r.error != IAD_NO_ERROR || change < MC_LOST_TOLERANCE)
+            break;
     }
 
     if (r.error == IAD_NO_ERROR) {

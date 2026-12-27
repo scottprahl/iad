@@ -164,6 +164,21 @@ typedef struct lost_type {
     double diffuse;
 } IAD_lost_type;
 
+@ Finding the lost light takes several passes.  This is what |MC_Update_Lost|
+needs to know about the previous one.  Set everything to zero before the first.
+
+@s lost_history_type int
+
+@<Structs to export from IAD Types@>=
+typedef struct lost_history_type {
+    int passes;
+    int cautious;
+    long n_photons;
+    double factor;
+    double lost[5];
+    double change[5];
+} IAD_lost_history_type;
+
 @ The idea of the structure |measure_type| is collect
 all the information regarding a single measurement together
 in one spot.    No information regarding how the inversion

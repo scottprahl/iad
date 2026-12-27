@@ -455,6 +455,10 @@ start from the reflectance of the top face, because that is all the
 adding-doubling calculation returns.  With a slide on just one side the bottom
 face differs slightly, and this typically changes $M_R$ and $M_T$ by 0.002 or less.
 
+The detector area cancels when these are turned into |M_R| and |M_T|.  When the
+detector is too small to matter, and has been given no area, the power for a unit
+area is returned so that the ratios still work.
+
 Every gain is therefore given the reflectance belonging to its own sphere.
 |Gain| for the reflection sphere takes |URU|, |Gain| for the transmission
 sphere takes |URU_t|, and |Gain_11| and |Gain_22| take both because each of
@@ -477,7 +481,7 @@ them contains one of each.
     x  = (1-m.f_r) * UR1 + UTU * other;
     x *= First_Bounce(REFLECTION_SPHERE, m, URU, 0) * Gain_11(m,URU,URU_t,UTU,r_third);
     x += Gain(REFLECTION_SPHERE, m, URU, 0) * (First_Bounce_From_Wall(REFLECTION_SPHERE, m) * wall + unscat);
-    return m.ad_r * x;
+    return ((m.ad_r > 0) ? m.ad_r : 1.0) * x;
 }
 
 @ The power on the detector in the transmission (second) sphere has the
@@ -509,7 +513,7 @@ double Two_Sphere_T(struct measure_type m,
     x  = (1-m.f_r) * UT1 + UTU * x;
     x *= First_Bounce(TRANSMISSION_SPHERE, m, URU_t, r_third) * Gain_22(m,URU,URU_t,UTU,r_third);
     x += Gain(TRANSMISSION_SPHERE, m, URU_t, r_third) * unscat_t;
-    return m.ad_t * x;
+    return ((m.ad_t > 0) ? m.ad_t : 1.0) * x;
 }
 
 @*1 Grid Routines.

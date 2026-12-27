@@ -197,7 +197,7 @@ double Two_Sphere_R(struct measure_type m,
     x = (1 - m.f_r) * UR1 + UTU * other;
     x *= First_Bounce(REFLECTION_SPHERE, m, URU, 0) * Gain_11(m, URU, URU_t, UTU, r_third);
     x += Gain(REFLECTION_SPHERE, m, URU, 0) * (First_Bounce_From_Wall(REFLECTION_SPHERE, m) * wall + unscat);
-    return m.ad_r * x;
+    return ((m.ad_r > 0) ? m.ad_r : 1.0) * x;
 }
 
 double Two_Sphere_T(struct measure_type m,
@@ -217,7 +217,7 @@ double Two_Sphere_T(struct measure_type m,
     x = (1 - m.f_r) * UT1 + UTU * x;
     x *= First_Bounce(TRANSMISSION_SPHERE, m, URU_t, r_third) * Gain_22(m, URU, URU_t, UTU, r_third);
     x += Gain(TRANSMISSION_SPHERE, m, URU_t, r_third) * unscat_t;
-    return m.ad_t * x;
+    return ((m.ad_t > 0) ? m.ad_t : 1.0) * x;
 }
 
 void Calculate_Distance_With_Corrections(double UR1, double UT1,
