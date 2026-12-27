@@ -15,21 +15,307 @@
 #include "stdlib.h"
 #include "mc_lost.h"
 
-void Inverse_RT(struct measure_type m, struct invert_type *r)
+static int known(double x)
 {
-    if (r->search == FIND_AUTO) {
-        r->search = determine_search(m, *r);
+    return x != UNINITIALIZED;
+}
+
+static int same(double x, double y)
+{
+    double size = (fabs(x) > fabs(y)) ? fabs(x) : fabs(y);
+
+    if (x == y)
+        return TRUE;
+    if (isinf(x) || isinf(y))
+        return FALSE;
+    return fabs(x - y) <= 0.01 * size + 1e-9;
+}
+
+static double limit(double x, double lo, double hi)
+{
+    return (x < lo) ? lo : ((x > hi) ? hi : x);
+}
+
+static int combine_constraints(struct invert_type *r)
+{
+    double a = r->default_a, b = r->default_b, g = r->default_g;
+    double ba = r->default_ba, bs = r->default_bs, bsp = r->default_bsp;
+    int ok = TRUE;
+
+    if (known(b) && isinf(b))
+        return TRUE;
+
+    if (known(bsp) && known(g) && !known(bs))
+        bs = bsp / (1 - g);
+
+    if (known(ba) && known(bs)) {
+        if (!known(b))
+            b = ba + bs;
+        if (!known(a))
+            a = (ba + bs > 0) ? bs / (ba + bs) : 0;
+    }
+    else if (known(a) && known(ba) && !known(b)) {
+        if (a < 1)
+            b = ba / (1 - a);
+        else
+            ok = (ba == 0);
+    }
+    else if (known(a) && known(bs) && !known(b)) {
+        if (a > 0)
+            b = bs / a;
+        else
+            ok = (bs == 0);
+    }
+    else if (known(b) && known(ba) && !known(a)) {
+        ok = (ba <= b || same(ba, b));
+        a = (b > 0) ? limit(1 - ba / b, 0, 1) : 0;
+    }
+    else if (known(b) && known(bs) && !known(a)) {
+        ok = (bs <= b || same(bs, b));
+        a = (b > 0) ? limit(bs / b, 0, 1) : 0;
     }
 
-    if (r->search == FIND_B_WITH_NO_ABSORPTION) {
-        r->default_a = 1;
-        r->search = FIND_B;
+    if (known(a) && known(b)) {
+        ok = ok && (!known(ba) || same(ba, (1 - a) * b));
+        ok = ok && (!known(bs) || same(bs, a * b));
+        ba = (1 - a) * b;
+        bs = a * b;
     }
 
-    if (r->search == FIND_B_WITH_NO_SCATTERING) {
+    if (known(bsp) && known(b) && !known(bs))
+        ok = ok && bsp <= 2.02 * b;
+
+    if (known(bsp) && known(bs)) {
+        if (known(g))
+            ok = ok && same(bsp, bs * (1 - g));
+        else if (bs > 0) {
+            g = 1 - bsp / bs;
+            ok = ok && (g >= -1.01);
+            g = limit(g, -MAX_ABS_G, MAX_ABS_G);
+        }
+        else
+            ok = ok && (bsp == 0);
+    }
+
+    r->default_a = a;
+    r->default_b = b;
+    r->default_g = g;
+    r->default_ba = ba;
+    r->default_bs = bs;
+    return ok;
+}
+
+static void assume_isotropic(struct invert_type *r)
+{
+    r->default_g = 0;
+    combine_constraints(r);
+}
+
+int determine_search(struct measure_type m, struct invert_type *r)
+{
+    double rt, tt, rd, td, tc, rc;
+    int given = Measurements_Given(m);
+    int has_r = (given & GIVEN_M_R) != 0;
+    int has_t = (given & GIVEN_M_T) != 0;
+    int has_u = (given & GIVEN_M_U) != 0;
+    int measurements, unknowns, thick, fixes_b, constraints;
+    int no_scattering = FALSE;
+    int only_musp;
+    struct invert_type asked = *r;
+
+    r->extra = 0;
+    r->search = FIND_A;
+
+    if (!combine_constraints(r))
+        return IAD_CONSTRAINTS_DISAGREE;
+
+    thick = has_r && has_t && m.m_t == 0;
+    fixes_b = !known(r->default_b) && (has_u || thick);
+    if (fixes_b) {
+        r->default_b = has_u ? What_Is_B(r->slab, m.m_u) : HUGE_VAL;
+        combine_constraints(r);
+    }
+
+    Estimate_RT(m, *r, &rt, &tt, &rd, &rc, &td, &tc);
+
+    measurements = 0;
+    if (has_r && !(rd == 0 && (has_t || has_u)))
+        measurements++;
+    if (has_t && m.m_t > 0 && !(td == 0 && (has_r || has_u)))
+        measurements++;
+
+    if (has_r && rd == 0 && ((has_t && !thick) || has_u) && !known(r->default_a) &&
+        !known(r->default_ba) && !known(r->default_bs) && !known(r->default_bsp) && (!known(r->default_b) || has_u)) {
         r->default_a = 0;
-        r->search = FIND_B;
+        no_scattering = TRUE;
+        if (measurements == 0 && has_t && !known(r->default_b))
+            measurements = 1;
     }
+
+    only_musp = known(r->default_bsp) && !known(r->default_g) && !known(r->default_bs) &&
+        !(known(r->default_b) && isinf(r->default_b));
+
+    if (!known(r->default_g) && known(r->default_a) && r->default_a == 0)
+        assume_isotropic(r);
+
+    if (known(r->default_a) && known(r->default_b))
+        unknowns = 0;
+    else if (known(r->default_a) || known(r->default_b) || known(r->default_ba) || known(r->default_bs))
+        unknowns = only_musp ? 0 : 1;
+    else if (only_musp)
+        unknowns = 1;
+    else
+        unknowns = 2;
+
+    if (!known(r->default_g)) {
+        if (unknowns + 1 > measurements)
+            assume_isotropic(r);
+        else
+            unknowns++;
+    }
+
+    if (unknowns > measurements) {
+        if (measurements == 0 || !has_r || unknowns != 2)
+            return IAD_NOT_ENOUGH_KNOWN;
+        r->default_b = HUGE_VAL;
+        unknowns = 1;
+    }
+
+    if (!has_r && !has_t && !has_u)
+        return IAD_NOT_ENOUGH_KNOWN;
+
+    r->extra = has_r + has_t + has_u - unknowns - fixes_b - no_scattering;
+
+    if (known(r->default_g)) {
+        if (known(r->default_a) && known(r->default_b))
+            r->search = FIND_NOTHING;
+        else if (known(r->default_b))
+            r->search = FIND_A;
+        else if (known(r->default_a))
+            r->search = FIND_B;
+        else if (known(r->default_ba))
+            r->search = FIND_Bs;
+        else if (known(r->default_bs))
+            r->search = FIND_Ba;
+        else
+            r->search = FIND_AB;
+    }
+    else {
+        if (known(r->default_a) && known(r->default_b))
+            r->search = FIND_G;
+        else if (only_musp)
+            r->search = (unknowns == 1) ? FIND_G : FIND_BaG;
+        else if (known(r->default_b))
+            r->search = FIND_AG;
+        else if (known(r->default_a))
+            r->search = FIND_BG;
+        else if (known(r->default_ba))
+            r->search = FIND_BsG;
+        else
+            r->search = FIND_BaG;
+    }
+
+    if (Debug(DEBUG_SEARCH)) {
+
+        constraints = known(asked.default_a) + known(asked.default_b) + known(asked.default_g) +
+            known(asked.default_ba) + known(asked.default_bs) + known(asked.default_bsp);
+        fprintf(stderr, "SEARCH: starting with %d measurement(s)\n", has_r + has_t + has_u);
+        fprintf(stderr, "SEARCH:      and with %d constraint(s)\n", constraints);
+        if (known(asked.default_a))
+            fprintf(stderr, "            albedo constrained\n");
+        if (known(asked.default_b))
+            fprintf(stderr, "            optical thickness constrained\n");
+        if (known(asked.default_g))
+            fprintf(stderr, "            anisotropy constrained\n");
+        if (known(asked.default_ba))
+            fprintf(stderr, "            mua constrained\n");
+        if (known(asked.default_bs))
+            fprintf(stderr, "            mus constrained\n");
+        if (known(asked.default_bsp))
+            fprintf(stderr, "            musp constrained\n");
+        fprintf(stderr, "SEARCH: m_r = %8.5f ", m.m_r);
+        fprintf(stderr, "m_t = %8.5f ", m.m_t);
+        fprintf(stderr, "m_u = %8.5f\n", m.m_u);
+        fprintf(stderr, "SEARCH:  rt = %8.5f ", rt);
+        fprintf(stderr, " rd = %8.5f ", rd);
+        fprintf(stderr, " ru = %8.5f\n", rc);
+        fprintf(stderr, "SEARCH:  tt = %8.5f ", tt);
+        fprintf(stderr, " td = %8.5f ", td);
+        fprintf(stderr, " tu = %8.5f\n", tc);
+        if (known(r->default_a))
+            fprintf(stderr, "SEARCH: using a = %8.5f\n", r->default_a);
+        if (known(r->default_b))
+            fprintf(stderr, "SEARCH: using b = %8.5f\n", r->default_b);
+        if (known(r->default_g))
+            fprintf(stderr, "SEARCH: using g = %8.5f\n", r->default_g);
+        if (r->extra > 0)
+            fprintf(stderr, "SEARCH: %d more value(s) than needed\n", r->extra);
+        fprintf(stderr, "SEARCH: final choice for search = ");
+        if (r->search == FIND_A)
+            fprintf(stderr, "FIND_A\n");
+        if (r->search == FIND_B)
+            fprintf(stderr, "FIND_B\n");
+        if (r->search == FIND_G)
+            fprintf(stderr, "FIND_G\n");
+        if (r->search == FIND_AB)
+            fprintf(stderr, "FIND_AB\n");
+        if (r->search == FIND_AG)
+            fprintf(stderr, "FIND_AG\n");
+        if (r->search == FIND_BG)
+            fprintf(stderr, "FIND_BG\n");
+        if (r->search == FIND_BaG)
+            fprintf(stderr, "FIND_BaG\n");
+        if (r->search == FIND_BsG)
+            fprintf(stderr, "FIND_BsG\n");
+        if (r->search == FIND_Ba)
+            fprintf(stderr, "FIND_Ba\n");
+        if (r->search == FIND_Bs)
+            fprintf(stderr, "FIND_Bs\n");
+        if (r->search == FIND_NOTHING)
+            fprintf(stderr, "FIND_NOTHING\n");
+
+    }
+
+    return IAD_NO_ERROR;
+}
+
+static int everything_matches(struct measure_type m, struct invert_type r, struct invert_type asked)
+{
+    double bs = r.a * r.b;
+    double ba = (1 - r.a) * r.b;
+
+    if (Measurements_Given(m) & GIVEN_M_U) {
+        double ru, tu, scale, miss;
+
+        Sp_mu_RT(r.slab.n_top_slide, r.slab.n_slab, r.slab.n_bottom_slide,
+            r.slab.b_top_slide, r.b, r.slab.b_bottom_slide, r.slab.cos_angle, &ru, &tu);
+        scale = (m.m_u < 0.01) ? 0.01 : m.m_u;
+        miss = (tu - m.m_u) / scale;
+        if (miss * miss > r.tolerance)
+            return FALSE;
+    }
+
+    if (known(asked.default_a) && !same(asked.default_a, r.a))
+        return FALSE;
+    if (known(asked.default_b) && !same(asked.default_b, r.b))
+        return FALSE;
+    if (known(asked.default_g) && !same(asked.default_g, r.g))
+        return FALSE;
+
+    if (isinf(r.b))
+        return TRUE;
+
+    if (known(asked.default_ba) && !same(asked.default_ba, ba))
+        return FALSE;
+    if (known(asked.default_bs) && !same(asked.default_bs, bs))
+        return FALSE;
+    if (known(asked.default_bsp) && !same(asked.default_bsp, bs * (1 - r.g)))
+        return FALSE;
+    return TRUE;
+}
+
+static void find_properties(struct measure_type m, struct invert_type *r)
+{
 
     r->error = measure_OK(m, *r, FALSE);
 
@@ -84,6 +370,9 @@ void Inverse_RT(struct measure_type m, struct invert_type *r)
         break;
     case FIND_BaG:
         U_Find_BaG(m, r);
+        break;
+    case FIND_NOTHING:
+        U_Find_Nothing(m, r);
         break;
     }
 
@@ -142,6 +431,45 @@ void Inverse_RT(struct measure_type m, struct invert_type *r)
 
 }
 
+void Inverse_RT(struct measure_type m, struct invert_type *r)
+{
+    struct invert_type asked = *r;
+    int request_error = IAD_NO_ERROR;
+
+    if (r->search == FIND_AUTO || r->auto_search) {
+        r->auto_search = TRUE;
+        request_error = determine_search(m, r);
+    }
+
+    if (r->search == FIND_B_WITH_NO_ABSORPTION) {
+        r->default_a = 1;
+        r->search = FIND_B;
+    }
+
+    if (r->search == FIND_B_WITH_NO_SCATTERING) {
+        r->default_a = 0;
+        r->search = FIND_B;
+    }
+
+    if (request_error == IAD_NO_ERROR)
+        find_properties(m, r);
+    else {
+        r->found = FALSE;
+        r->error = measure_OK(m, *r, FALSE);
+        if (r->error == IAD_NO_ERROR)
+            r->error = request_error;
+    }
+
+    r->default_a = asked.default_a;
+    r->default_b = asked.default_b;
+    r->default_g = asked.default_g;
+    r->default_ba = asked.default_ba;
+    r->default_bs = asked.default_bs;
+
+    if (r->auto_search && r->found && !everything_matches(m, *r, asked))
+        r->found = FALSE;
+}
+
 int measure_OK(struct measure_type m, struct invert_type r, int flag_bad)
 {
     double ru, tu, mr_limit, mt_limit, mt_scattered, distance;
@@ -170,7 +498,7 @@ int measure_OK(struct measure_type m, struct invert_type r, int flag_bad)
         if (m.m_t > mt_limit)
             return IAD_MT_TOO_BIG;
 
-        {
+        if (Measurements_Given(m) & GIVEN_M_R) {
             double mr, mt;
             Calculate_Minimum_MR(m, r, &mr, &mt);
 
@@ -185,7 +513,7 @@ int measure_OK(struct measure_type m, struct invert_type r, int flag_bad)
                     return IAD_MR_TOO_SMALL;
             }
             else if (r.search == FIND_A || r.search == FIND_G || r.search == FIND_B ||
-                r.search == FIND_Bs || r.search == FIND_Ba) {
+                r.search == FIND_Bs || r.search == FIND_Ba || r.search == FIND_NOTHING) {
                 if (m.m_r < mr && m.m_t <= 0)
                     return IAD_MR_TOO_SMALL;
             }
@@ -286,203 +614,6 @@ int measure_OK(struct measure_type m, struct invert_type r, int flag_bad)
     return IAD_NO_ERROR;
 }
 
-search_type determine_search(struct measure_type m, struct invert_type r)
-{
-    double rt, tt, rd, td, tc, rc;
-    int search = 0;
-    int independent = 0;
-    int constraints = 0;
-
-    if (m.m_r > 0)
-        independent++;
-    if (m.m_t > 0)
-        independent++;
-    if (m.m_u > 0)
-        independent++;
-
-    if (r.default_a != UNINITIALIZED)
-        constraints++;
-    if (r.default_b != UNINITIALIZED)
-        constraints++;
-    if (r.default_g != UNINITIALIZED)
-        constraints++;
-    if (r.default_mua != UNINITIALIZED)
-        constraints++;
-    if (r.default_mus != UNINITIALIZED)
-        constraints++;
-
-    Estimate_RT(m, r, &rt, &tt, &rd, &rc, &td, &tc);
-
-    if (Debug(DEBUG_SEARCH)) {
-        fprintf(stderr, "SEARCH: starting with %d measurement(s)\n", independent);
-        fprintf(stderr, "SEARCH:      and with %d constraint(s)\n", constraints);
-        if (r.default_a != UNINITIALIZED)
-            fprintf(stderr, "            albedo constrained\n");
-        if (r.default_b != UNINITIALIZED)
-            fprintf(stderr, "            optical thickness constrained\n");
-        if (r.default_g != UNINITIALIZED)
-            fprintf(stderr, "            anisotropy constrained\n");
-        if (r.default_mua != UNINITIALIZED)
-            fprintf(stderr, "          mua constrained\n");
-        if (r.default_mus != UNINITIALIZED)
-            fprintf(stderr, "          mus constrained\n");
-        fprintf(stderr, "SEARCH: m_r = %8.5f ", m.m_r);
-        fprintf(stderr, "m_t = %8.5f ", m.m_t);
-        fprintf(stderr, "m_u = %8.5f\n", m.m_u);
-        fprintf(stderr, "SEARCH:  rt = %8.5f ", rt);
-        fprintf(stderr, " rd = %8.5f ", rd);
-        fprintf(stderr, " ru = %8.5f\n", rc);
-        fprintf(stderr, "SEARCH:  tt = %8.5f ", tt);
-        fprintf(stderr, " td = %8.5f ", td);
-        fprintf(stderr, " tu = %8.5f\n", tc);
-    }
-
-    if (rd == 0 && independent >= 2) {
-        if (Debug(DEBUG_SEARCH))
-            fprintf(stderr, "SEARCH: no information in rd\n");
-        independent--;
-    }
-
-    if (td == 0 && independent >= 2) {
-        if (Debug(DEBUG_SEARCH))
-            fprintf(stderr, "SEARCH: no information in td\n");
-        independent--;
-    }
-
-    if (constraints + independent > 3) {
-        fprintf(stderr, "Too many constraints!\n");
-    }
-
-    if (independent == 0) {
-        search = FIND_A;
-    }
-
-    else if (independent == 1) {
-
-        if (r.default_a != UNINITIALIZED) {
-            if (r.default_a == 0)
-                search = FIND_B_WITH_NO_SCATTERING;
-            else if (r.default_a == 1)
-                search = FIND_B_WITH_NO_ABSORPTION;
-            else if (tt == 0)
-                search = FIND_G;
-            else
-                search = FIND_B;
-        }
-
-        else if (r.default_b != UNINITIALIZED)
-            search = FIND_A;
-
-        else if (r.default_bs != UNINITIALIZED)
-            search = FIND_Ba;
-
-        else if (r.default_ba != UNINITIALIZED)
-            search = FIND_Bs;
-
-        else if (m.m_t == 0)
-            search = FIND_A;
-
-        else if (rd == 0)
-            search = FIND_B_WITH_NO_SCATTERING;
-
-        else
-            search = FIND_B_WITH_NO_ABSORPTION;
-
-    }
-
-    else if (independent == 2) {
-
-        if (r.default_a != UNINITIALIZED) {
-
-            if (r.default_a == 0)
-                search = FIND_B;
-            else if (r.default_g != UNINITIALIZED)
-                search = FIND_B;
-            else if (r.default_b != UNINITIALIZED)
-                search = FIND_G;
-            else
-                search = FIND_BG;
-
-        }
-        else if (r.default_b != UNINITIALIZED) {
-
-            if (r.default_g != UNINITIALIZED)
-                search = FIND_A;
-            else
-                search = FIND_AG;
-
-        }
-        else if (r.default_g != UNINITIALIZED) {
-
-            search = FIND_AB;
-
-        }
-        else if (r.default_ba != UNINITIALIZED) {
-
-            if (r.default_g != UNINITIALIZED)
-                search = FIND_Bs;
-            else
-                search = FIND_BsG;
-
-        }
-        else if (r.default_bs != UNINITIALIZED) {
-
-            if (r.default_g != UNINITIALIZED)
-                search = FIND_Ba;
-            else
-                search = FIND_BaG;
-
-        }
-        else if (rt + tt > 1 && 0 && m.num_spheres != 2)
-            search = FIND_B_WITH_NO_ABSORPTION;
-
-        else
-            search = FIND_AB;
-
-    }
-
-    else {
-        search = FIND_AG;
-    }
-
-    if (search == FIND_BG && m.m_u > 0)
-        search = FIND_G;
-
-    if (Debug(DEBUG_SEARCH)) {
-        fprintf(stderr, "SEARCH: ending with %d measurement(s)\n", independent);
-        fprintf(stderr, "SEARCH:    and with %d constraint(s)\n", constraints);
-        fprintf(stderr, "SEARCH: final choice for search = ");
-        if (search == FIND_A)
-            fprintf(stderr, "FIND_A\n");
-        if (search == FIND_B)
-            fprintf(stderr, "FIND_B\n");
-        if (search == FIND_AB)
-            fprintf(stderr, "FIND_AB\n");
-        if (search == FIND_AG)
-            fprintf(stderr, "FIND_AG\n");
-        if (search == FIND_AUTO)
-            fprintf(stderr, "FIND_AUTO\n");
-        if (search == FIND_BG)
-            fprintf(stderr, "FIND_BG\n");
-        if (search == FIND_BaG)
-            fprintf(stderr, "FIND_BaG\n");
-        if (search == FIND_BsG)
-            fprintf(stderr, "FIND_BsG\n");
-        if (search == FIND_Ba)
-            fprintf(stderr, "FIND_Ba\n");
-        if (search == FIND_Bs)
-            fprintf(stderr, "FIND_Bs\n");
-        if (search == FIND_G)
-            fprintf(stderr, "FIND_G\n");
-        if (search == FIND_B_WITH_NO_ABSORPTION)
-            fprintf(stderr, "FIND_B_WITH_NO_ABSORPTION\n");
-        if (search == FIND_B_WITH_NO_SCATTERING)
-            fprintf(stderr, "FIND_B_WITH_NO_SCATTERING\n");
-    }
-
-    return search;
-}
-
 void Initialize_Result(struct measure_type m, struct invert_type *r, int overwrite_defaults)
 {
 
@@ -494,6 +625,8 @@ void Initialize_Result(struct measure_type m, struct invert_type *r, int overwri
     r->tolerance = 1e-6;
     r->MC_tolerance = 0.01;
     r->search = FIND_AUTO;
+    r->auto_search = FALSE;
+    r->extra = 0;
     r->metric = L2_SCALED;
     r->final_distance = 10;
     r->AD_iterations = 4;
@@ -511,6 +644,8 @@ void Initialize_Result(struct measure_type m, struct invert_type *r, int overwri
         r->default_bs = UNINITIALIZED;
         r->default_mua = UNINITIALIZED;
         r->default_mus = UNINITIALIZED;
+        r->default_bsp = UNINITIALIZED;
+        r->default_musp = UNINITIALIZED;
     }
 
     r->slab.a = 0.5;
@@ -564,6 +699,7 @@ void Initialize_Measure(struct measure_type *m)
     m->m_r = 0.0;
     m->m_t = 0.0;
     m->m_u = 0.0;
+    m->given = 0;
 
     m->d_sphere_r = default_sphere_d;
     m->as_r = Port_Fraction(default_sample_d, default_sphere_d);
@@ -791,6 +927,7 @@ int MinMax_MR_MT(struct measure_type m, struct invert_type r)
     measured_m_r = m.m_r;
 
     m.m_r = 0;
+    m.given = GIVEN_M_T;
     r.search = FIND_B;
 
     if (Debug(DEBUG_ITERATIONS))

@@ -19,3 +19,5 @@ void U_Find_BG(struct measure_type m, struct invert_type *r);
 void U_Find_BaG(struct measure_type m, struct invert_type *r);
 
 void U_Find_BsG(struct measure_type m, struct invert_type *r);
+
+void U_Find_Nothing(struct measure_type m, struct invert_type *r);

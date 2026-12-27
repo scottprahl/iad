@@ -2,6 +2,8 @@
 
 double What_Is_B(struct AD_slab_type slab, double Tu);
 
+int Measurements_Given(struct measure_type m);
+
 void Estimate_RT(struct measure_type m, struct invert_type r, double *rt, double *tt,
     double *rd, double *rc, double *td, double *tc);
 

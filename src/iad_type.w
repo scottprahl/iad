@@ -22,6 +22,7 @@ the header file \.{iad\_type.h} and nothing else.
 @d FIND_G 10
 @d FIND_B_WITH_NO_ABSORPTION 11
 @d FIND_B_WITH_NO_SCATTERING 12
+@d FIND_NOTHING 13
 
 @d RELATIVE 0
 @d ABSOLUTE 1
@@ -120,6 +121,21 @@ runs to the |a=1| edge, stops there, and reports only that it did not settle
 
 @d IAD_UNREACHABLE_WITH_LOST_LIGHT     47
 
+@ These describe the request and not the sample.  Two constraints can contradict each other,
+for example \.{-a 0.5 -A 1 -F 2}.  Or so little is known that
+different samples would match equally well.
+
+@d IAD_CONSTRAINTS_DISAGREE            48
+@d IAD_NOT_ENOUGH_KNOWN                49
+
+@ A measurement that is missing differs from one that is zero.  A total transmission of
+zero means that the sample is opaque, but a missing one says nothing.  The field |given|
+in |measure_type| is a sum of these values.
+
+@d GIVEN_M_R                      1
+@d GIVEN_M_T                      2
+@d GIVEN_M_U                      4
+
 @d UNINITIALIZED                -99
 
 @d DEBUG_A_LITTLE                 1
@@ -192,6 +208,9 @@ simply gone --- there is nothing on the far side to return it.  It earns its
 keep only when a second sphere is there to catch it and send it back, which is
 the $t_s^2$ term in |Gain_11|.
 
+|given| tells which of |m_r|, |m_t|, and |m_u| were measured.  If it is zero then
+|Measurements_Given| works it out from the values.
+
 @s measure_type int
 
 @<Structs to export from IAD Types@>=
@@ -227,6 +246,7 @@ typedef struct measure_type {
     struct lost_type lost_t;
     double utu_lost;
     double d_sphere_r, d_sphere_t;
+    int given;
 } IAD_measure_type;
 
 @ This describes how the inversion process should proceed
@@ -235,6 +255,12 @@ The public |a|, |b|, and |g| fields hold the calculated albedo, optical
 depth, and anisotropy.  The |mc_simplex_*_step| fields are physical
 Monte Carlo re-inversion steps; a zero value asks the search code to use
 the cold-start default.
+
+The constraints are in the |default_| fields and are never changed by the search.  The reduced
+scattering coefficient has its own field because it does not fix the
+scattering coefficient until the anisotropy is known.
+|auto_search| is true when the program chose the search, and |extra| is the number of
+measurements and constraints beyond those needed to find |a|, |b|, and |g|.
 
 @s invert_type int
 
@@ -269,6 +295,11 @@ typedef struct invert_type {
     double mc_simplex_a_step;
     double mc_simplex_b_step;
     double mc_simplex_g_step;
+
+    double default_bsp;
+    double default_musp;
+    int auto_search;
+    int extra;
 
     } IAD_invert_type;
 

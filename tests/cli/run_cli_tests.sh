@@ -17,6 +17,7 @@ case "${1:-full}" in
         "$(dirname "$0")/test_iad_ray_trace.sh"
         "$(dirname "$0")/test_iad_oblique.sh"
         "$(dirname "$0")/test_iad_oblique_slides.sh"
+        "$(dirname "$0")/test_iad_search_cases.sh"
         "$(dirname "$0")/test_iad_terse.sh"
         "$(dirname "$0")/test_iad_unscattered.sh"
         "$(dirname "$0")/test_iad_files.sh"

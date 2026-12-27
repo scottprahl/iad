@@ -28,6 +28,10 @@ double Find_A_fn(double x);
 
 double Find_B_fn(double x);
 
+double Scattering_Depth(struct invert_type r, double g);
+
+int Hold_Musp(struct invert_type *r, double g);
+
 double Find_G_fn(double x);
 
 double Find_BG_fn(double x[]);

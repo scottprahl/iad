@@ -144,6 +144,7 @@ irrelevant.  |last_error| is therefore the only error there was.
     int params = 0;
     int rt_total = 0;
     int warned_exit_port = 0;
+    int warned_extra = 0;
     int mc_total = 0;
     int file_index = 0;
     int file_count = 1;
@@ -1123,6 +1124,7 @@ We scan for it explicitly before the "too many files" check.
     params = 0;
     rt_total = 0;
     warned_exit_port = 0;
+    warned_extra = 0;
     mc_total = 0;
     if (Read_Header (stdin, &m, &params) != 0)
         exit(EXIT_FAILURE);
@@ -1184,6 +1186,8 @@ measurements.
         m.utu_lost = 0;
 
         Inverse_RT (m, &r);
+        @<Stop if the options contradict each other@>@;
+        @<Say when more is known than needed@>@;
 
         calculate_coefficients(m,r,&LR,&LT,&mu_sp,&mu_a);
         @<Improve result using Monte Carlo@>@;
@@ -1205,6 +1209,27 @@ measurements.
             print_dot(start_time, r.error, mc_total, TRUE, cl_verbosity);
     }
 }
+
+@ When the constraints come from the command line every row has the same problem.  When some of them
+are columns in the data file, only the rows that contradict are marked.
+
+@<Stop if the options contradict each other@>=
+    if (r.error == IAD_CONSTRAINTS_DISAGREE && !Column_Label_Present('a') &&
+        !Column_Label_Present('b') && !Column_Label_Present('g') &&
+        !Column_Label_Present('A') && !Column_Label_Present('F') &&
+        !Column_Label_Present('d')) {
+        fprintf(stderr, "Error in the command line\n");
+        fprintf(stderr, "    the values given for a, b, g, mu_a, mu_s, or mu_s' contradict each other\n");
+        fprintf(stderr, "    remember that b = (mu_a + mu_s) * d and a = mu_s / (mu_a + mu_s)\n");
+        exit(EXIT_FAILURE);
+    }
+
+@ @<Say when more is known than needed@>=
+    if (r.extra > 0 && !warned_extra && cl_verbosity > 0) {
+        warned_extra = 1;
+        fprintf(stderr, "More is known than needed to find a, b, and g.  The errors in M_R and M_T are\n");
+        fprintf(stderr, "    minimized together, and '*' means that everything given is matched.\n");
+    }
 
 @   @<Local Variables for Calculation@>=
     double mu_a=0;
@@ -1258,15 +1283,11 @@ measurements.
     }
 
     if (cl_default_musp != UNINITIALIZED) {
-        if (cl_default_g != UNINITIALIZED)
-            r.default_mus = cl_default_musp / (1.0 - cl_default_g);
-        else
-            r.default_mus = cl_default_musp;
-
+        r.default_musp = cl_default_musp;
         if (cl_sample_d != UNINITIALIZED)
-            r.default_bs = r.default_mus * cl_sample_d;
+            r.default_bsp = cl_default_musp * cl_sample_d;
         else
-            r.default_bs = r.default_mus * m.slab_thickness;
+            r.default_bsp = cl_default_musp * m.slab_thickness;
     }
 
     if (cl_search != UNINITIALIZED)
@@ -1315,9 +1336,13 @@ A large step may overshoot so that nothing fits the measurements.  When that
 happens go back to the last fit that worked, and continue with small steps.  Only a
 failure with small steps counts.
 
+When more is known than needed the values often disagree until the lost light
+is included.  In that case the first fit does not have to work, and neither do the later ones.  Only the
+last one matters.
+
 @<Improve result using Monte Carlo@>=
 
-if (m.num_spheres > 0 && r.found && r.error == IAD_NO_ERROR) {
+if (m.num_spheres > 0 && (r.found || r.extra > 0) && r.error == IAD_NO_ERROR) {
 
     if (Debug(DEBUG_LOST_LIGHT)) {
         print_results_header(stderr);
@@ -1401,7 +1426,7 @@ if (m.num_spheres > 0 && r.found && r.error == IAD_NO_ERROR) {
 
         calculate_coefficients(m,r,&LR,&LT,&mu_sp,&mu_a);
 
-        if (r.found && r.error == IAD_NO_ERROR) {
+        if ((r.found || r.extra > 0) && r.error == IAD_NO_ERROR) {
             good_m = m;
             good_r = r;
         }
@@ -1413,7 +1438,7 @@ if (m.num_spheres > 0 && r.found && r.error == IAD_NO_ERROR) {
 
         @<Give up early once the absorption is spent@>@;
 
-        if (r.found) {
+        if (r.found || (r.extra > 0 && r.error == IAD_NO_ERROR)) {
             if (fabs(last_mu_a-mu_a)>tol) {
                 if (Debug(DEBUG_ITERATIONS))
                     fprintf(stderr, "Repeat MC because mua is still changing\n");
@@ -1516,7 +1541,7 @@ not, the pin was incidental and the loop carries on as before.
 
 @<Give up early once the absorption is spent@>=
 
-    if (mu_a <= 0.0 && too_much_lost)
+    if (mu_a <= 0.0 && too_much_lost && (r.found || r.extra == 0))
         pinned++;
     else
         pinned = 0;
@@ -1799,14 +1824,20 @@ properties can be determined.
     if (cl_tu_fraction != UNINITIALIZED)
         m.fraction_of_tu_in_mt = cl_tu_fraction;
 
-    if (cl_UR1 != UNINITIALIZED)
+    if (cl_UR1 != UNINITIALIZED) {
         m.m_r = cl_UR1;
+        m.given |= GIVEN_M_R;
+    }
 
-    if (cl_UT1 != UNINITIALIZED)
+    if (cl_UT1 != UNINITIALIZED) {
         m.m_t = cl_UT1;
+        m.given |= GIVEN_M_T;
+    }
 
-    if (cl_Tc != UNINITIALIZED)
+    if (cl_Tc != UNINITIALIZED) {
         m.m_u = cl_Tc;
+        m.given |= GIVEN_M_U;
+    }
 
     if (cl_default_fr != UNINITIALIZED)
         m.f_r = cl_default_fr;
@@ -2029,7 +2060,7 @@ fprintf(stdout, "  -D #             thickness of slide \n");
 fprintf(stdout, "  -e #             largest squared relative error (default 0.000001) \n");
 fprintf(stdout, "  -E #             optical depth (=mua*D) for slides\n");
 fprintf(stdout, "  -f #             allow a fraction 0.0-1.0 of light to hit sphere wall first\n");
-fprintf(stdout, "  -F #             constrain scattering coefficient \n");
+fprintf(stdout, "  -F #             use this scattering coefficient \n");
 fprintf(stdout, "                   # = constant: use constant scattering coefficient \n");
 fprintf(stdout, "                   # = 'P lambda0 mus0 gamma' then mus=mus0*(lambda/lambda0)^gamma\n");
 fprintf(stdout, "  -g #             scattering anisotropy (default 0) \n");
@@ -2045,7 +2076,7 @@ fprintf(stdout, "                   # = 1, baffle for R but not for T sphere\n")
 fprintf(stdout, "                   # = 2, baffle for T but not for R sphere\n");
 fprintf(stdout, "                   # = 3, baffle for both R and T spheres (default)\n");
 fprintf(stdout, "  -i #             incident angle in degrees\n");
-fprintf(stdout, "  -j #             constrain reduced scattering coefficient \n");
+fprintf(stdout, "  -j #             use this reduced scattering coefficient, even if g changes \n");
 fprintf(stdout, "  -J               generate grid after inverse calculation\n");
 fprintf(stdout, "  -l #             wavelength limits\n");
 fprintf(stdout, "  -L #             specify the wavelength lambda\n");
@@ -2084,9 +2115,11 @@ fprintf(stdout, "  iad -f 1.0 file.rxt       All light hits reflectance sphere w
 fprintf(stdout, "  iad -l '500 600' file.rxt Only do wavelengths between 500 and 600\n");
 fprintf(stdout, "  iad -o out file.rxt       Calculated values in out\n");
 fprintf(stdout, "  iad -r 0.3                R_total=0.3, b=inf, find albedo\n");
-fprintf(stdout, "  iad -r 0.3 -t 0.4         R_total=0.3, T_total=0.4, find a,b,g\n");
-fprintf(stdout, "  iad -r 0.3 -t 0.4 -n 1.5  R_total=0.3, T_total=0.4, n=1.5, find a,b\n");
 fprintf(stdout, "  iad -r 0.3 -t 0.4         R_total=0.3, T_total=0.4, find a,b\n");
+fprintf(stdout, "  iad -r 0.3 -t 0.4 -u 0.1  also T_unscattered=0.1, find a,b,g\n");
+fprintf(stdout, "  iad -r 0.3 -t 0.4 -n 1.5  R_total=0.3, T_total=0.4, n=1.5, find a,b\n");
+fprintf(stdout, "  iad -r 0.3 -A 0.6 -d 2    R_total=0.3, mu_a=0.6/mm, 2mm thick, find mu_s\n");
+fprintf(stdout, "  iad -r 0.3 -t 0 -A 0.6    Same, but nothing is transmitted\n");
 fprintf(stdout, "  iad -p 1000 file.rxt      Only 1000 photons\n");
 fprintf(stdout, "  iad -p -100 file.rxt      Allow only 100ms per iteration\n");
 fprintf(stdout, "  iad -q 4 file.rxt         Four quadrature points\n");
@@ -2238,6 +2271,8 @@ static void print_error_legend(void)
     fprintf(stderr, "   u  ==> M_U is too small\n");
     fprintf(stderr, "   !  ==> M_R + M_T > 1    ");
     fprintf(stderr, "   +  ==> Hit iteration limit\n");
+    fprintf(stderr, "   C  ==> Constraints disagree");
+    fprintf(stderr, " N  ==> Not enough is known\n");
     fprintf(stderr, "   x  ==> No solution found");
     fprintf(stderr, "   m  ==> Lost-light correction failed\n");
     fprintf(stderr, "   P  ==> Port geometry is wrong");
@@ -2380,6 +2415,8 @@ static char what_char(int err)
     if (err == IAD_TOO_MUCH_LIGHT)      return '!';
     if (err == IAD_SEARCH_STALLED)      return 'x';
     if (err == IAD_MC_DID_NOT_CONVERGE) return 'm';
+    if (err == IAD_CONSTRAINTS_DISAGREE) return 'C';
+    if (err == IAD_NOT_ENOUGH_KNOWN)    return 'N';
     if (err == IAD_UNREACHABLE_WITH_LOST_LIGHT) return 'L';
     if (err == IAD_BEAM_TOO_BIG_FOR_SAMPLE_PORT)   return 'P';
     if (err == IAD_BEAM_TOO_BIG_FOR_ENTRANCE_PORT) return 'P';
@@ -2407,6 +2444,13 @@ static void print_long_error(int err)
         fprintf(stderr, "Failed Search, stopped early without matching the measurements\n");
         fprintf(stderr, "    no combination of a, b, and g reproduced M_R and M_T;\n");
         fprintf(stderr, "    compare the measured and fitted values above\n"); break;
+    case IAD_CONSTRAINTS_DISAGREE:
+        fprintf(stderr, "Failed Search, the constraints contradict each other\n"); break;
+    case IAD_NOT_ENOUGH_KNOWN:
+        fprintf(stderr, "Failed Search, too little is known\n");
+        fprintf(stderr, "    different samples would match equally well.\n");
+        fprintf(stderr, "    With only M_T, use -a 0 if nothing scatters or -a 1 if nothing absorbs.\n");
+        fprintf(stderr, "    M_U gives only the optical thickness, so the albedo is needed too.\n"); break;
     case IAD_BEAM_TOO_BIG_FOR_SAMPLE_PORT:
         fprintf(stderr, "Failed Search, beam is wider than the sample port\n");
         fprintf(stderr, "    part of the beam missed the sample entirely;\n");

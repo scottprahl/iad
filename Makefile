@@ -41,7 +41,8 @@ DOCS =  CHANGELOG.rst         docs/ToDo.md               docs/manual.tex      \
         docs/ch3spheresT.pdf  docs/ch3Doublespheres.pdf  docs/colltrans.pdf   \
         docs/lightloss.pdf    docs/niek_graph.pdf        docs/glass_slide.pdf \
         docs/cmdexe.png       docs/valid.png             docs/dual8.png       \
-        docs/dual90.png       docs/iad.bib               docs/option-G.jpg
+        docs/dual90.png       docs/iad.bib               docs/option-G.jpg    \
+        docs/search_cases.md
 
 TEST =  tests/Makefile      tests/valid.bat
 
@@ -58,12 +59,13 @@ TESTCLI = tests/cli/compare_numeric.py       tests/cli/lib.sh                   
         tests/cli/test_iad_ray_trace.sh         tests/ray_trace/ray_trace.c          \
         tests/cli/test_iad_oblique.sh                                                \
         tests/cli/test_iad_terse.sh                                                  \
-        tests/cli/test_iad_oblique_slides.sh
+        tests/cli/test_iad_oblique_slides.sh    tests/cli/test_iad_search_cases.sh   \
+        tests/cli/check_search_cases.py
 
 TESTEXP = tests/cli/expected/ad_basic.txt              tests/cli/expected/iad_basic.txt \
         tests/cli/expected/iad_basic_veryshort.txt     tests/cli/expected/iad_one_sphere_no_mc.txt \
         tests/cli/expected/iad_two_sphere_no_mc.txt    tests/cli/expected/iad_convergence.txt \
-        tests/cli/expected/iad_unscattered.txt
+        tests/cli/expected/iad_unscattered.txt         tests/cli/expected/search_cases.txt
 
 RXT0 =  tests/rxt/0_sphere/basic_A.rxt   tests/rxt/0_sphere/basic_B.rxt   \
         tests/rxt/0_sphere/basic_C.rxt   tests/rxt/0_sphere/basic_D.rxt   \

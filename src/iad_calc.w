@@ -33,7 +33,6 @@
 
 #define REFLECTION_SPHERE 1
 #define TRANSMISSION_SPHERE 0
-#define T_TRUST_FACTOR 1
 
 #define SWAP(a,b) {double swap=(a);(a)=(b);(b)=swap;}
 
@@ -50,6 +49,7 @@ static double scaled_l2_component(double calculated, double measured)
     return (residual / scale) * (residual / scale);
 }
 
+    @<Definition for |measurement_deviation|@>@;
     @<Definition for |Set_Calc_State|@>@;
     @<Definition for |Get_Calc_State|@>@;
 
@@ -78,6 +78,8 @@ static double scaled_l2_component(double calculated, double measured)
     @<Definition for |Find_Bs_fn|@>@;
     @<Definition for |Find_A_fn|@>@;
     @<Definition for |Find_B_fn|@>@;
+    @<Definition for |Scattering_Depth|@>@;
+    @<Definition for |Hold_Musp|@>@;
     @<Definition for |Find_G_fn|@>@;
     @<Definition for |Find_BG_fn|@>@;
     @<Definition for |Find_BaG_fn|@>@;
@@ -101,6 +103,8 @@ static double scaled_l2_component(double calculated, double measured)
     @<Prototype for |Find_Bs_fn|@>;
     @<Prototype for |Find_A_fn|@>;
     @<Prototype for |Find_B_fn|@>;
+    @<Prototype for |Scattering_Depth|@>;
+    @<Prototype for |Hold_Musp|@>;
     @<Prototype for |Find_G_fn|@>;
     @<Prototype for |Find_BG_fn|@>;
     @<Prototype for |Find_BsG_fn|@>;
@@ -634,8 +638,7 @@ double abg_stored_distance(double a, double b, double g,
     @<Prototype for |abg_stored_distance|@>
 {
     double mr, mt;
-    double residual, scale, dev;
-    int two_param, include_r;
+    double dev;
     struct measure_type old_mm;
     struct invert_type old_rr;
 
@@ -646,37 +649,7 @@ double abg_stored_distance(double a, double b, double g,
     RR.slab.b = (b < 1e-6) ? 1e-6 : b;
     RR.slab.g = g;
 
-    two_param = (RR.search == FIND_AB || RR.search == FIND_AG || RR.search == FIND_BG);
-    dev = 0.0;
-
-    if (two_param) {
-        scale = fabs(MM.m_t);
-        if (scale < 0.01) scale = 0.01;
-        residual = mt - MM.m_t;
-        dev = (residual / scale) * (residual / scale);
-
-        include_r = (RR.default_a == UNINITIALIZED) ||
-                    (fabs(RR.default_a) > 1e-10);
-        if (include_r) {
-            scale = fabs(MM.m_r);
-            if (scale < 0.01) scale = 0.01;
-            residual = mr - MM.m_r;
-            dev += (residual / scale) * (residual / scale);
-        }
-    } else {
-        if (MM.m_r > 0) {
-            scale = fabs(MM.m_r);
-            if (scale < 0.01) scale = 0.01;
-            residual = mr - MM.m_r;
-            dev += (residual / scale) * (residual / scale);
-        }
-        if (MM.m_t > 0) {
-            scale = fabs(MM.m_t);
-            if (scale < 0.01) scale = 0.01;
-            residual = mt - MM.m_t;
-            dev += (residual / scale) * (residual / scale);
-        }
-    }
+    dev = measurement_deviation(mr, mt);
 
     Set_Calc_State(old_mm, old_rr);
 
@@ -1256,69 +1229,37 @@ T_100 = Two_Sphere_T(MM, 0, 0, 0, 0, 1, 0, 1, r_cal);
                     Ru_calc, Tu_calc, r_third) / T_100;
 }
 
-@ There are at least three things that need to be considered here.
-First, the number of measurements.  Second, is the metric used for the deviation.
-And third, is the albedo fixed at zero which means that the transmission
-measurement should be used instead of the reflection measurement.
+@ Every measurement that was given counts.  When there are more measurements than unknowns the
+search finds the best compromise, and the size of the deviation tells whether
+the measurements are consistent.  The unscattered transmission is not included because it
+depends only on the optical thickness; |Inverse_RT| checks it afterwards.
 
 @<Calculate the deviation@>=
+    *dev = measurement_deviation(*M_R, *M_T);
 
-if (RR.search==FIND_A  || RR.search==FIND_G || RR.search==FIND_B ||
-    RR.search==FIND_Bs || RR.search == FIND_Ba) {
-        @<One parameter deviation@>@;
-} else {
-        @<Two parameter deviation@>@;
+@ The adaptive grid uses this too.
+
+@<Definition for |measurement_deviation|@>=
+static double one_deviation(double calculated, double measured)
+{
+    if (RR.metric == L2_SCALED)
+        return scaled_l2_component(calculated, measured);
+    if (RR.metric == RELATIVE)
+        return fabs(measured - calculated) / (measured + ABIT);
+    return fabs(measured - calculated);
 }
 
-@ This part was slightly tricky.  The crux of the problem was to
-decide if the transmission or the reflection was trustworthy.  After
-looking a bunches of measurements, I decided that the transmission
-measurement was almost always more reliable.  So when there is just
-a single measurement known, then use the total transmission if it
-exists.
+static double measurement_deviation(double M_R, double M_T)
+{
+    int given = Measurements_Given(MM);
+    double dev = 0;
 
-@<One parameter deviation@>=
-
-if (RR.metric == L2_SCALED) {
-    if ( MM.m_t > 0 )
-        *dev = scaled_l2_component(*M_T, MM.m_t);
-    else
-        *dev = scaled_l2_component(*M_R, MM.m_r);
-} else if ( MM.m_t > 0 ){
-    if (RR.metric == RELATIVE)
-        *dev = fabs(MM.m_t - *M_T) / (MM.m_t + ABIT);
-    else
-        *dev = fabs(MM.m_t - *M_T) ;
-} else {
-    if (RR.metric == RELATIVE)
-        *dev = fabs(MM.m_r - *M_R) / (MM.m_r + ABIT);
-    else
-        *dev = fabs(MM.m_r - *M_R) ;
+    if (given & GIVEN_M_R)
+        dev += one_deviation(M_R, MM.m_r);
+    if (given & GIVEN_M_T)
+        dev += one_deviation(M_T, MM.m_t);
+    return dev;
 }
-
-@ This stuff happens when we are doing two parameter searches.
-In these cases there should be information in both R and T.
-The distance should be calculated using the deviation from
-both.  The albedo stuff might be able to be take out.  We'll see.
-
-@<Two parameter deviation@>=
-
-    if (RR.metric == L2_SCALED) {
-        *dev = scaled_l2_component(*M_T, MM.m_t);
-        if ( RR.default_a != 0 )
-            *dev += scaled_l2_component(*M_R, MM.m_r);
-    } else if (RR.metric == RELATIVE) {
-        if (MM.m_t > ABIT)
-            *dev = T_TRUST_FACTOR* fabs(MM.m_t - *M_T) / (UTU_calc + ABIT);
-        if ( RR.default_a != 0 ) {
-            *dev += fabs(MM.m_r - *M_R) / (URU_calc + ABIT);
-        }
-    } else {
-        *dev = T_TRUST_FACTOR * fabs(MM.m_t - *M_T);
-        if ( RR.default_a != 0 )
-            *dev += fabs(MM.m_r - *M_R);
-    }
-
 
 @ This is here so that I can figure out why the program is not converging.
   This is a little convoluted so that the global constants at the top of
@@ -1428,6 +1369,52 @@ double Find_B_fn(double x)
     return deviation;
 }
 
+@ The scattering coefficient is either known, or it follows from a known
+reduced scattering coefficient and the anisotropy, $\mu_s=\mu_s'/(1-g)$.
+
+@<Prototype for |Scattering_Depth|@>=
+double Scattering_Depth(struct invert_type r, double g)
+
+@ @<Definition for |Scattering_Depth|@>=
+    @<Prototype for |Scattering_Depth|@>
+{
+    if (r.default_bs != UNINITIALIZED)
+        return r.default_bs;
+    if (r.default_bsp != UNINITIALIZED)
+        return r.default_bsp / (1 - g);
+    return 0;
+}
+
+@ When the reduced scattering coefficient and one of |a|, |b|, or $\mu_a$ are known, then the
+anisotropy determines everything else.  This sets the albedo and optical thickness for a particular
+anisotropy.  It does nothing and returns false when the scattering coefficient does not depend on |g|.
+
+@<Prototype for |Hold_Musp|@>=
+int Hold_Musp(struct invert_type *r, double g)
+
+@ @<Definition for |Hold_Musp|@>=
+    @<Prototype for |Hold_Musp|@>
+{
+    double bs;
+
+    if (r->default_bs != UNINITIALIZED || r->default_bsp == UNINITIALIZED)
+        return FALSE;
+
+    bs = Scattering_Depth(*r, g);
+    if (r->default_a != UNINITIALIZED && r->default_b == UNINITIALIZED) {
+        r->slab.a = r->default_a;
+        r->slab.b = (r->default_a > 0) ? bs / r->default_a : HUGE_VAL;
+    } else if (r->default_b != UNINITIALIZED && r->default_a == UNINITIALIZED && !isinf(r->default_b)) {
+        r->slab.b = r->default_b;
+        r->slab.a = (bs < r->default_b) ? bs / r->default_b : 1;
+    } else if (r->default_ba != UNINITIALIZED && r->default_a == UNINITIALIZED && r->default_b == UNINITIALIZED) {
+        r->slab.b = r->default_ba + bs;
+        r->slab.a = (r->slab.b > 0) ? bs / r->slab.b : 0;
+    } else
+        return FALSE;
+    return TRUE;
+}
+
 @ @<Prototype for |Find_G_fn|@>=
 double Find_G_fn(double x)
 
@@ -1436,6 +1423,7 @@ double Find_G_fn(double x)
 {
     double m_r,m_t,deviation;
     RR.slab.g = gcalc2g(x);
+    Hold_Musp(&RR, RR.slab.g);
     Calculate_Distance(&m_r,&m_t,&deviation);
     return deviation;
 }
@@ -1466,15 +1454,16 @@ double Find_BaG_fn(double x[])
 @ @<Definition for |Find_BaG_fn|@>=
     @<Prototype for |Find_BaG_fn|@>
 {
-    double m_r,m_t,deviation;
+    double m_r,m_t,deviation,bs;
 
-    RR.slab.b = bcalc2b(x[1])+RR.default_bs;
+    RR.slab.g = gcalc2g(x[2]);
+    bs = Scattering_Depth(RR, RR.slab.g);
+
+    RR.slab.b = bcalc2b(x[1])+bs;
     if (RR.slab.b<=0 )
         RR.slab.a = 0;
     else
-        RR.slab.a = RR.default_bs/RR.slab.b;
-
-    RR.slab.g = gcalc2g(x[2]);
+        RR.slab.a = bs/RR.slab.b;
 
     Calculate_Distance(&m_r,&m_t,&deviation);
     return deviation;

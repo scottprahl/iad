@@ -166,6 +166,9 @@ int Read_Data_Line(FILE *fp, struct measure_type *m, struct invert_type *r, int 
     r->default_bs=UNINITIALIZED;
     r->default_mua=UNINITIALIZED;
     r->default_mus=UNINITIALIZED;
+    r->default_bsp=UNINITIALIZED;
+    r->default_musp=UNINITIALIZED;
+    m->given = 0;
 
     if (strlen(COLUMN_LABELS)>0)
         return Read_Data_Line_Per_Labels(fp, m, r, params);
@@ -176,12 +179,15 @@ int Read_Data_Line(FILE *fp, struct measure_type *m, struct invert_type *r, int 
         if (read_number(fp,&m->m_r)) return 1;
     }
 
+    m->given |= GIVEN_M_R;
     if (params == 1)       return 0;
 
     if (read_number(fp,&m->m_t))     return 1;
+    m->given |= GIVEN_M_T;
     if (params == 2)       return 0;
 
     if (read_number(fp,&m->m_u))     return 1;
+    m->given |= GIVEN_M_U;
     if (params == 3)       return 0;
 
     if (read_number(fp,&m->rw_r))   return 1;
@@ -282,12 +288,14 @@ int Read_Data_Line_Per_Labels(FILE *fp, struct measure_type *m, struct invert_ty
                 break;
             case 'r':
                 m->m_r = x;
+                m->given |= GIVEN_M_R;
                 break;
             case 'R':
                 m->rstd_r = x;
                 break;
             case 't':
                 m->m_t = x;
+                m->given |= GIVEN_M_T;
                 break;
             case 'S':
                 m->num_spheres = (int) x;
@@ -297,6 +305,7 @@ int Read_Data_Line_Per_Labels(FILE *fp, struct measure_type *m, struct invert_ty
                 break;
             case 'u':
                 m->m_u = x;
+                m->given |= GIVEN_M_U;
                 break;
             case 'w':
                 m->rw_r = x;

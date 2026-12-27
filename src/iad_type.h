@@ -12,7 +12,8 @@
 #define FIND_Bs 9
 #define FIND_G 10
 #define FIND_B_WITH_NO_ABSORPTION 11
-#define FIND_B_WITH_NO_SCATTERING 12 \
+#define FIND_B_WITH_NO_SCATTERING 12
+#define FIND_NOTHING 13 \
 
 #define RELATIVE 0
 #define ABSOLUTE 1
@@ -76,6 +77,13 @@
 #define IAD_BEAM_NOT_VALID 46 \
 
 #define IAD_UNREACHABLE_WITH_LOST_LIGHT 47 \
+
+#define IAD_CONSTRAINTS_DISAGREE 48
+#define IAD_NOT_ENOUGH_KNOWN 49 \
+
+#define GIVEN_M_R 1
+#define GIVEN_M_T 2
+#define GIVEN_M_U 4 \
 
 #define UNINITIALIZED -99 \
 
@@ -147,6 +155,7 @@ typedef struct measure_type {
     struct lost_type lost_t;
     double utu_lost;
     double d_sphere_r, d_sphere_t;
+    int given;
 } IAD_measure_type;
 
 typedef struct invert_type {
@@ -179,6 +188,11 @@ typedef struct invert_type {
     double mc_simplex_a_step;
     double mc_simplex_b_step;
     double mc_simplex_g_step;
+
+    double default_bsp;
+    double default_musp;
+    int auto_search;
+    int extra;
 
 } IAD_invert_type;
 

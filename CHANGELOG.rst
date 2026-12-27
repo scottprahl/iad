@@ -8,6 +8,14 @@ Backwards-incompatible changes
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 *   remove the faulty power-law forms of ``-F`` (``-F 'P 500 1.0 -1.3'`` and
     ``-F 'R 500 1.0 -1.3'``); the other uses of ``-F`` are unchanged
+*   only ``M_R`` with a known ``a``, ``mu_a``, ``mu_s``, or ``mu_s'`` now uses the real thickness of
+    the sample.  It used to assume that the sample was infinitely thick.  For example,
+    ``iad -r 0.3 -F 2 -g 0.5`` now finds ``mu_a=0.033`` and not 0.194 per mm.  Add ``-t 0`` if
+    nothing is transmitted
+*   ``iad`` no longer guesses when only ``M_T``, or only ``M_T`` and ``g``, is known.  Add ``-a 0``
+    if the sample does not scatter, or ``-a 1`` if it does not absorb
+*   ``*`` means that every measurement and every known value matches.  Rows used to be marked ``*``
+    even when a measurement or a known value was ignored
 *   test fixtures moved from ``test/`` to ``tests/rxt/{0,1,2}_sphere``
 *   remove ``Spheres_Inverse_RT2`` from ``libiad``.  It was an unfinished
     second pass at ``Spheres_Inverse_RT``: it never read four of its six
@@ -75,6 +83,17 @@ These change the optical properties found from sphere measurements.
 
 Inversion
 ~~~~~~~~~
+*   choose the search the same way for every combination of measurements and known values.  Known
+    values are never changed.  ``docs/search_cases.md`` has a table with all of them
+*   ``-j`` keeps ``mu_s'`` constant while ``g`` changes.  It used to be ignored in many cases
+*   when more is known than needed, make the errors in ``M_R`` and ``M_T`` as small as possible
+    together and say so
+*   stop when known values contradict each other.  A row in a data file is marked ``C``
+*   mark a row ``N`` when too little is known to find an answer
+*   a measurement that is missing is no longer treated as zero
+*   ``M_U`` is used to check the answer when ``b`` is already known
+*   include lost light when more is known than needed, even if the first fit fails
+*   fix ``-r -t -a -b``, which could stop with an error before the remaining rows were done
 *   fix searches that stopped at zero absorption.  They failed, or reported no
     absorption, for measurements that can be matched exactly
 *   replace the precomputed grid with an adaptive grid (``iad_agrid``) for initial guesses

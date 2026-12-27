@@ -16,7 +16,6 @@
 
 #define REFLECTION_SPHERE 1
 #define TRANSMISSION_SPHERE 0
-#define T_TRUST_FACTOR 1
 
 #define SWAP(a,b) {double swap= (a);(a)= (b);(b)= swap;}
 
@@ -32,6 +31,27 @@ static double scaled_l2_component(double calculated, double measured)
     if (scale < 0.01)
         scale = 0.01;
     return (residual / scale) * (residual / scale);
+}
+
+static double one_deviation(double calculated, double measured)
+{
+    if (RR.metric == L2_SCALED)
+        return scaled_l2_component(calculated, measured);
+    if (RR.metric == RELATIVE)
+        return fabs(measured - calculated) / (measured + ABIT);
+    return fabs(measured - calculated);
+}
+
+static double measurement_deviation(double M_R, double M_T)
+{
+    int given = Measurements_Given(MM);
+    double dev = 0;
+
+    if (given & GIVEN_M_R)
+        dev += one_deviation(M_R, MM.m_r);
+    if (given & GIVEN_M_T)
+        dev += one_deviation(M_T, MM.m_t);
+    return dev;
 }
 
 void Set_Calc_State(struct measure_type m, struct invert_type r)
@@ -392,50 +412,7 @@ void Calculate_Distance_With_Corrections(double UR1, double UT1,
         exit(EXIT_FAILURE);
     }
 
-    if (RR.search == FIND_A || RR.search == FIND_G || RR.search == FIND_B ||
-        RR.search == FIND_Bs || RR.search == FIND_Ba) {
-
-        if (RR.metric == L2_SCALED) {
-            if (MM.m_t > 0)
-                *dev = scaled_l2_component(*M_T, MM.m_t);
-            else
-                *dev = scaled_l2_component(*M_R, MM.m_r);
-        }
-        else if (MM.m_t > 0) {
-            if (RR.metric == RELATIVE)
-                *dev = fabs(MM.m_t - *M_T) / (MM.m_t + ABIT);
-            else
-                *dev = fabs(MM.m_t - *M_T);
-        }
-        else {
-            if (RR.metric == RELATIVE)
-                *dev = fabs(MM.m_r - *M_R) / (MM.m_r + ABIT);
-            else
-                *dev = fabs(MM.m_r - *M_R);
-        }
-
-    }
-    else {
-
-        if (RR.metric == L2_SCALED) {
-            *dev = scaled_l2_component(*M_T, MM.m_t);
-            if (RR.default_a != 0)
-                *dev += scaled_l2_component(*M_R, MM.m_r);
-        }
-        else if (RR.metric == RELATIVE) {
-            if (MM.m_t > ABIT)
-                *dev = T_TRUST_FACTOR * fabs(MM.m_t - *M_T) / (UTU_calc + ABIT);
-            if (RR.default_a != 0) {
-                *dev += fabs(MM.m_r - *M_R) / (URU_calc + ABIT);
-            }
-        }
-        else {
-            *dev = T_TRUST_FACTOR * fabs(MM.m_t - *M_T);
-            if (RR.default_a != 0)
-                *dev += fabs(MM.m_r - *M_R);
-        }
-
-    }
+    *dev = measurement_deviation(*M_R, *M_T);
 
     if ((Debug(DEBUG_ITERATIONS) && !CALCULATING_GRID) || (Debug(DEBUG_GRID_CALC) && CALCULATING_GRID)) {
         fprintf(stderr, "%10.5f %10.4f %10.5f |", RR.slab.a, RR.slab.b, RR.slab.g);
@@ -506,8 +483,7 @@ void abg_eval(double a, double b, double g, double *ur1, double *ut1, double *ur
 double abg_stored_distance(double a, double b, double g, double ur1, double ut1, double uru, double utu)
 {
     double mr, mt;
-    double residual, scale, dev;
-    int two_param, include_r;
+    double dev;
     struct measure_type old_mm;
     struct invert_type old_rr;
 
@@ -518,41 +494,7 @@ double abg_stored_distance(double a, double b, double g, double ur1, double ut1,
     RR.slab.b = (b < 1e-6) ? 1e-6 : b;
     RR.slab.g = g;
 
-    two_param = (RR.search == FIND_AB || RR.search == FIND_AG || RR.search == FIND_BG);
-    dev = 0.0;
-
-    if (two_param) {
-        scale = fabs(MM.m_t);
-        if (scale < 0.01)
-            scale = 0.01;
-        residual = mt - MM.m_t;
-        dev = (residual / scale) * (residual / scale);
-
-        include_r = (RR.default_a == UNINITIALIZED) || (fabs(RR.default_a) > 1e-10);
-        if (include_r) {
-            scale = fabs(MM.m_r);
-            if (scale < 0.01)
-                scale = 0.01;
-            residual = mr - MM.m_r;
-            dev += (residual / scale) * (residual / scale);
-        }
-    }
-    else {
-        if (MM.m_r > 0) {
-            scale = fabs(MM.m_r);
-            if (scale < 0.01)
-                scale = 0.01;
-            residual = mr - MM.m_r;
-            dev += (residual / scale) * (residual / scale);
-        }
-        if (MM.m_t > 0) {
-            scale = fabs(MM.m_t);
-            if (scale < 0.01)
-                scale = 0.01;
-            residual = mt - MM.m_t;
-            dev += (residual / scale) * (residual / scale);
-        }
-    }
+    dev = measurement_deviation(mr, mt);
 
     Set_Calc_State(old_mm, old_rr);
 
@@ -653,10 +595,45 @@ double Find_B_fn(double x)
     return deviation;
 }
 
+double Scattering_Depth(struct invert_type r, double g)
+{
+    if (r.default_bs != UNINITIALIZED)
+        return r.default_bs;
+    if (r.default_bsp != UNINITIALIZED)
+        return r.default_bsp / (1 - g);
+    return 0;
+}
+
+int Hold_Musp(struct invert_type *r, double g)
+{
+    double bs;
+
+    if (r->default_bs != UNINITIALIZED || r->default_bsp == UNINITIALIZED)
+        return FALSE;
+
+    bs = Scattering_Depth(*r, g);
+    if (r->default_a != UNINITIALIZED && r->default_b == UNINITIALIZED) {
+        r->slab.a = r->default_a;
+        r->slab.b = (r->default_a > 0) ? bs / r->default_a : HUGE_VAL;
+    }
+    else if (r->default_b != UNINITIALIZED && r->default_a == UNINITIALIZED && !isinf(r->default_b)) {
+        r->slab.b = r->default_b;
+        r->slab.a = (bs < r->default_b) ? bs / r->default_b : 1;
+    }
+    else if (r->default_ba != UNINITIALIZED && r->default_a == UNINITIALIZED && r->default_b == UNINITIALIZED) {
+        r->slab.b = r->default_ba + bs;
+        r->slab.a = (r->slab.b > 0) ? bs / r->slab.b : 0;
+    }
+    else
+        return FALSE;
+    return TRUE;
+}
+
 double Find_G_fn(double x)
 {
     double m_r, m_t, deviation;
     RR.slab.g = gcalc2g(x);
+    Hold_Musp(&RR, RR.slab.g);
     Calculate_Distance(&m_r, &m_t, &deviation);
     return deviation;
 }
@@ -673,15 +650,16 @@ double Find_BG_fn(double x[])
 
 double Find_BaG_fn(double x[])
 {
-    double m_r, m_t, deviation;
+    double m_r, m_t, deviation, bs;
 
-    RR.slab.b = bcalc2b(x[1]) + RR.default_bs;
+    RR.slab.g = gcalc2g(x[2]);
+    bs = Scattering_Depth(RR, RR.slab.g);
+
+    RR.slab.b = bcalc2b(x[1]) + bs;
     if (RR.slab.b <= 0)
         RR.slab.a = 0;
     else
-        RR.slab.a = RR.default_bs / RR.slab.b;
-
-    RR.slab.g = gcalc2g(x[2]);
+        RR.slab.a = bs / RR.slab.b;
 
     Calculate_Distance(&m_r, &m_t, &deviation);
     return deviation;

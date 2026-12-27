@@ -475,11 +475,24 @@ searches solve for pairs such as $(a,b)$, $(a,g)$, $(b,g)$,
 $(\mu_a d,g)$, or $(\mu_s d,g)$.  The common case with measured $M_R$ and
 $M_T$ and a fixed or default $g$ is an $(a,b)$ search.
 
-The search-selection code first counts available measurements and constraints.
-It then removes measurements that do not contain useful diffuse information in
-the current limiting case.  If the number of constraints plus measurements is
-larger than the three optical properties can support, \iadprog{} warns that the
-problem is over-constrained, but it still tries to choose a reasonable search.
+A sample has three unknowns, $a$, $b$, and $g$, and every measurement or known value
+removes one of them.  The search is chosen in four steps.
+\begin{enumerate}
+\item Combine the known values.  For example, any two of $a$, $b$, $\mu_a$, and $\mu_s$ give
+      both $a$ and $b$.  The program stops if they contradict each other.  Values within 1\% are considered
+      to be the same.
+\item Use $M_U$ to find $b$.  If $b$ is already known, then $M_U$ is only a check.  A sample with $M_T=0$ is
+      assumed to be infinitely thick.
+\item Count what is still unknown.  If there are more unknowns than measurements, then assume that $g=0$.  If there are
+      still too many and $M_R$ was measured, assume that the sample is infinitely thick.
+\item Search for what is left.
+\end{enumerate}
+A measurement that says nothing about scattering, like an $M_R$ that is only specular
+reflection, is not counted but still must be matched.
+
+If more is known than needed, then no known value is changed.  Instead, the errors in $M_R$ and
+$M_T$ are made as small as possible together.  The program says that this is happening, and the
+row is marked \texttt{*} only if everything matches.
 
 \subsection{Forward prediction}
 
@@ -648,10 +661,8 @@ collection choices, sphere gain, standards, ports, and current lost-light
 estimates.
 
 The default metric is a scaled $L^2$ distance.  Each residual is divided by
-the larger of the measured value and 0.01, and then squared.  For
-two-parameter searches, transmission is included and reflection is included
-unless the albedo is fixed at zero.  For one-parameter searches, transmission
-is used when a transmission measurement exists; otherwise reflection is used.
+the larger of the measured value and 0.01, and then squared.  Both $M_R$ and $M_T$ are
+included whenever they were measured.
 Older relative and absolute metrics are also available through the command-line
 options.
 
@@ -664,7 +675,8 @@ are correct.
 \subsection{Success criteria}
 
 The immediate success criterion is that the final distance is smaller than the
-requested tolerance.  The default inversion tolerance is $10^{-6}$.  If the
+requested tolerance.  The default inversion tolerance is $10^{-6}$.  In addition, the
+unscattered transmission must match, and all known values must be within 1\% of those given.  If the
 optimizer reaches the iteration limit before satisfying this tolerance, the row
 is marked as not found.  A later check can still accept a boundary case if the
 final distance is already below tolerance.
@@ -679,6 +691,33 @@ re-inversion to converge, the derived $\mu_a$ and $\mu_s'$ to stop changing
 by more than the Monte Carlo tolerance, and all of the lost-light estimates to
 stop changing by more than 0.0001.  If a Monte Carlo re-inversion fails,
 the program preserves the most specific error code available.
+
+When more is known than needed, the values often disagree until the lost light is included.
+In that case the correction is done even if the first fit fails, and only the last fit has to match.
+
+\subsection{What the marks mean}
+\label{marks}
+
+Each row of the output ends with a mark.
+
+\begin{center}
+\begin{tabular}{cp{9.5cm}}
+Mark & Meaning\\
+\hline
+\texttt{*} & everything that was measured or given matches\\
+\texttt{x} & no sample was found that matches everything; the best one is shown\\
+\texttt{+} & the search reached the iteration limit\\
+\texttt{C} & the known values contradict each other\\
+\texttt{N} & not enough is known to find an answer\\
+\texttt{R}, \texttt{r} & $M_R$ is too large or too small\\
+\texttt{T}, \texttt{t} & $M_T$ is too large or too small\\
+\texttt{U}, \texttt{u} & $M_U$ is too large or too small\\
+\texttt{!} & $M_R+M_T>1$\\
+\texttt{L} & the lost light puts the measurements out of reach\\
+\texttt{m} & the lost-light correction failed\\
+\texttt{P} & the port sizes are not possible\\
+\end{tabular}
+\end{center}
 
 \clearpage
 \section{Installation}
@@ -2270,7 +2309,9 @@ measurement you might try
 prompt> iad -A 0.01 -g 0.6 file.rxt
 \end{verbatim}
 which will constrain the $\mu_a=0.01$\,mm$^{-1}$ and the $g=0.6$.  Therefore
-the scattering coefficient will be found.
+the scattering coefficient will be found.  This uses the thickness of the sample, so make sure that it is
+correct in the file.  If the sample is so thick that no light gets through, then include a transmission of
+zero (\texttt{-t 0}).
 
 \subsubsection{Two measurements}
 
@@ -2536,7 +2577,8 @@ behavior.
                  This can be convenient to use with low absorption samples like Intralipid in the visible wavelength
                  range. If two measurements have been made, then \texttt{iad} will find the scattering coefficient and
                  the scattering anisotropy.  If only a single measurement is available, then just the scattering coefficient
-                 will be found assuming that $g=0$, unless \texttt{-g} is also specified.
+                 will be found assuming that $g=0$, unless \texttt{-g} is also specified.  The thickness of the sample
+                 is needed because the value is a coefficient.
                  
     \item[-b \#] Assume this optical thickness for all calculations.\\[1mm]
                  Constrains the inversion process by fixing $b=(\mu_a+\mu_s)d$ for the inversion process. This option
@@ -2612,8 +2654,7 @@ behavior.
     \item[-F \#] Constrain the scattering coefficient as a constant or as a power-law.\\[1mm]
                  1) \texttt{-F $\mu_s$} when the argument is a simple number, say,
                  \texttt{-F 0.5} then the scattering coefficient is fixed at $\mu_s=0.5\,$mm$^{-1}$.
-                 (If you want to constrain $\mu_s'$ then fix the anisotropy to \texttt{-g $g$}\
-                 and constrain $\mu_s$ using $\mu_s'/(1-g)$.)\\[1mm]  
+                 (Use \texttt{-j} to constrain $\mu_s'$.)\\[1mm]  
                  2) \texttt{-F \textquotesingle{}P $\lambda_0$ $\mu_s(\lambda_0)$ $\gamma$\textquotesingle}  means 
                  $\mu_s(\lambda)=\mu_s(\lambda_0) \left(\lambda/\lambda_0\right)^\gamma$\\
                  Thus \texttt{-F \textquotesingle{}P 1000 10 -1.3\textquotesingle}
@@ -2672,10 +2713,9 @@ behavior.
                  angle is specified, then the quadrature order should be a multiple
                  of 12 rather than just a multiple of 4.
     \item[-j \#] Constrain the reduced scattering coefficient $\mu_s'$.\\[1mm]
-                 This is the reduced-scattering analogue of \texttt{-F}.  When
-                 \texttt{-g} is also fixed, the program converts this to
-                 $\mu_s=\mu_s'/(1-g)$ internally.  This is mainly useful for
-                 expert, single-parameter inversions.
+                 When \texttt{-g} is also given, this is the same as constraining
+                 the scattering coefficient to $\mu_s=\mu_s'/(1-g)$.  Otherwise $\mu_s$ and $g$ change
+                 together during the search so that $\mu_s'$ does not.
     \item[-J] Generate a grid after the inverse calculation.\\[1mm]
                  This is a developer/debugging option that writes a grid of
                  calculated values after the inversion, which is useful when
@@ -2964,6 +3004,23 @@ process.
 \end{tabular}
 \end{center}
 
+A value that you give is never changed.  These are the rules when there are too few or too many values:
+\begin{itemize}
+\item If $g$ cannot be found then it is assumed to be zero.
+\item With nothing but $M_R$, or $M_R$ and $g$, the sample is assumed to be infinitely thick.  In all other cases the real
+      thickness is used (\texttt{-d}, 1\,mm if not given).
+\item $M_T$ is not enough by itself or with only $g$, because a thin sample that absorbs strongly and a thick one that only scatters can
+      transmit the same amount.  Add something else, like \texttt{-a 0} for a sample that does not scatter.
+\item $M_U$ gives only the optical thickness.  At least the albedo, $\mu_a$, $\mu_s$, or $\mu_s'$ is needed too.
+\item A missing transmission is not the same as zero.  Use \texttt{-t 0} for a sample that transmits nothing.
+\item Contradictory values, like \texttt{-a 0.5 -A 1 -F 2}, stop the program.  When they come from a column in a data
+      file, only that row is marked \texttt{C}.
+\item When more is known than needed, the best compromise for $M_R$ and $M_T$ is found.  It is marked
+      \texttt{x} unless everything matches.  Measurements must match within about 0.1\%, so use a larger tolerance if
+      your values are rounded or noisy.  For example, \texttt{-e 0.0001} accepts 1\%.
+\end{itemize}
+The marks are explained in section \ref{marks}.
+
 \subsubsection{Constraining the Scattering Anisotropy}
 
 The \texttt{-g \#} option allows you to control the value of $g$ that is used in the inverse
@@ -2979,7 +3036,7 @@ produces
 \begin{verbatim}
         0.3000  0.3000  0.1000  0.1000  0.6730  3.0109  0.0000   0
 \end{verbatim}
-or $\mu_a=0.67$/mm, $\mu_s'=3.01$/mm, and $g=0.9$.  Alternatively, if the
+or $\mu_a=0.67$/mm, $\mu_s'=3.01$/mm, and $g=0$.  Alternatively, if the
 value of $g$ is specified then the resulting optical properties are 
 \begin{verbatim}
                 prompt> iad -r 0.3 -t 0.1 -g 0.9
@@ -2990,15 +3047,27 @@ produces
 \end{verbatim}
 or $\mu_a=0.55$/mm, $\mu_s'=3.16$/mm, and $g=0.9$.  Interestingly in this
 example, the reduced scattering coefficient changes by only 5\%, but the
-absorption changes nearly 40\%!
+absorption changes by about 20\%!
 
 \subsubsection{Constraining the Reduced Scattering Coefficient}
 
 The \texttt{-j \#} option fixes the reduced scattering coefficient
-$\mu_s'=\mu_s(1-g)$.  This is mainly useful when you know $\mu_s'$ more
-reliably than $\mu_s$, or when you want to force a one-parameter search while
-holding the reduced scattering fixed.  The value must be non-negative.  If you also specify \texttt{-g}, then
-the program converts the constraint to $\mu_s=\mu_s'/(1-g)$ internally.
+$\mu_s'=\mu_s(1-g)$.  The value must be non-negative.
+\begin{verbatim}
+                prompt> iad -j 1 -r 0.1
+                prompt> iad -j 1 -g 0.9 -r 0.1
+                prompt> iad -j 1 -r 0.1 -t 0.2
+                prompt> iad -j 1 -A 0.9 -t 0.2
+\end{verbatim}
+If you also specify \texttt{-g}, then this is the same as \texttt{-F} with $\mu_s=\mu_s'/(1-g)$.
+If there are not enough measurements to find $g$, as in the first example, then $g=0$ and $\mu_s=\mu_s'$.
+In the last two examples $g$ is found while $\mu_s'$ is held constant.
+
+Be careful with a value of $g$ that is found this way, because samples with the same $\mu_a$ and $\mu_s'$ reflect
+and transmit nearly the same amount.  For a 1\,mm sample with $n=1.4$, $\mu_a=0.4$/mm, and
+$\mu_s'=0.8$/mm, the reflectance changes by less than 0.001 for all $g$ between 0.35 and 0.99.
+Two samples can even match exactly.  A sample with $\mu_a=0.40$/mm and $g=0.5$ has the same $M_R$ and $M_T$ as one with
+$\mu_a=0.54$/mm and $g=-0.22$.  The program looks for a sample that scatters forward first.
 
 \subsubsection{Constraining the Albedo}
 
@@ -3036,8 +3105,6 @@ non-negative.
                 prompt> iad -A 1 -t 0.3
                 prompt> iad -A 1 -g 0.9 -t 0.3
                 prompt> iad -A 1 -r 0.1 -t 0.2
-                prompt> iad -A 1 -r 0.1 -t 0.2 
-                prompt> iad -A 1 -g 0.9 -r 0.1 -t 0.2 
  \end{verbatim}
 
 Sometimes you know what the absorption coefficient is and it is
@@ -3057,7 +3124,7 @@ and teflon and titanium dioxide samples.
 \label{Fscat}
 \begin{verbatim}
                 prompt> iad -F 1 -r 0.3
-                prompt> iad -F 1 -g 0.9 -r 0.3
+                prompt> iad -F 1 -g 0.5 -r 0.1
                 prompt> iad -F 1 -t 0.3
                 prompt> iad -F 1 -g 0.9 -t 0.3
 \end{verbatim}

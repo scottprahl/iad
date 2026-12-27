@@ -136,7 +136,7 @@ void U_Find_Ba(struct measure_type m, struct invert_type *r)
     r->slab.g = (r->default_g == UNINITIALIZED) ? 0 : r->default_g;
     r->slab.b = (r->default_bs == UNINITIALIZED) ? HUGE_VAL : r->default_bs;
 
-    if (m.m_t == 0) {
+    if (m.m_t == 0 && (Measurements_Given(m) & GIVEN_M_T)) {
         r->slab.b = HUGE_VAL;
         U_Find_A(m, r);
         return;
@@ -174,7 +174,7 @@ void U_Find_Bs(struct measure_type m, struct invert_type *r)
         fprintf(stderr, "\n");
     }
 
-    if (m.m_t == 0) {
+    if (m.m_t == 0 && (Measurements_Given(m) & GIVEN_M_T)) {
         r->slab.b = HUGE_VAL;
         U_Find_A(m, r);
         return;
@@ -292,7 +292,9 @@ void U_Find_B(struct measure_type m, struct invert_type *r)
 void U_Find_G(struct measure_type m, struct invert_type *r)
 {
     double Rt, Tt, Rd, Ru, Td, Tu;
-    double x, ax, bx, cx, fa, fb, fc;
+    double g_try[] = { -MAX_ABS_G, -0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.8, 0.9, 0.97, MAX_ABS_G };
+    int i, evals, holding, n = sizeof(g_try) / sizeof(g_try[0]);
+    double x, distance, best_x, tried[sizeof(g_try) / sizeof(g_try[0])];
 
     if (Debug(DEBUG_SEARCH)) {
         fprintf(stderr, "SEARCH: Using U_Find_G()");
@@ -316,15 +318,47 @@ void U_Find_G(struct measure_type m, struct invert_type *r)
 
     r->slab.g = 0.0;
     r->final_distance = 0.0;
+    holding = Hold_Musp(r, r->slab.g);
+
+    if (holding && r->default_b != UNINITIALIZED) {
+        double g_max = (r->default_b > 0) ? 1 - r->default_bsp / r->default_b : 0;
+
+        if (g_max > MAX_ABS_G)
+            g_max = MAX_ABS_G;
+        if (g_max < -0.99)
+            g_max = -0.99;
+        while (n > 2 && g_try[n - 2] >= g_max)
+            n--;
+        g_try[n - 1] = g_max;
+    }
+
     Set_Calc_State(m, *r);
 
-    ax = g2gcalc(-0.99);
-    bx = g2gcalc(0.99);
+    for (i = 0; i < n; i++)
+        tried[i] = Find_G_fn(g2gcalc(g_try[i]));
 
-    mnbrak(&ax, &bx, &cx, &fa, &fb, &fc, Find_G_fn, &r->AD_iterations);
-    r->final_distance = brent(ax, bx, cx, Find_G_fn, r->tolerance, &x, &r->AD_iterations);
+    best_x = 0;
+    r->AD_iterations = 0;
+    r->final_distance = HUGE_VAL;
+    for (i = n - 1; i >= 0 && r->final_distance > r->tolerance; i--) {
+        int lo = (i > 0) ? i - 1 : 0;
+        int hi = (i < n - 1) ? i + 1 : n - 1;
 
-    r->slab.g = gcalc2g(x);
+        if (tried[i] > tried[lo] || tried[i] > tried[hi])
+            continue;
+        distance = brent(g2gcalc(g_try[lo]), g2gcalc(g_try[i]), g2gcalc(g_try[hi]),
+            Find_G_fn, r->tolerance, &x, &evals);
+        if (evals > r->AD_iterations)
+            r->AD_iterations = evals;
+        if (distance < r->final_distance) {
+            r->final_distance = distance;
+            best_x = x;
+        }
+    }
+
+    r->slab.g = gcalc2g(best_x);
+    if (holding)
+        Hold_Musp(r, r->slab.g);
     Set_Calc_State(m, *r);
 
     r->a = r->slab.a;
@@ -348,21 +382,21 @@ void U_Find_AG(struct measure_type m, struct invert_type *r)
     if (Debug(DEBUG_SEARCH)) {
         fprintf(stderr, "SEARCH: Using U_Find_AG()");
         fprintf(stderr, " mu=%4.2f, ", r->slab.cos_angle);
-        if (m.num_measures == 3)
+        if (r->default_b != UNINITIALIZED)
+            fprintf(stderr, " b = %6.3f (known)", r->default_b);
+        else if (m.m_u > 0)
             fprintf(stderr, " b= %6.3f  (M_U)", What_Is_B(r->slab, m.m_u));
-        else if (r->default_b != UNINITIALIZED)
-            fprintf(stderr, " b = %6.3f (constrained)", r->default_b);
         else
             fprintf(stderr, " b = %6.3f (default)", 1.0);
         fprintf(stderr, "\n");
     }
 
-    if (m.num_measures == 3)
-        r->slab.b = What_Is_B(r->slab, m.m_u);
-    else if (r->default_b == UNINITIALIZED)
-        r->slab.b = 1;
-    else
+    if (r->default_b != UNINITIALIZED)
         r->slab.b = r->default_b;
+    else if (m.m_u > 0)
+        r->slab.b = What_Is_B(r->slab, m.m_u);
+    else
+        r->slab.b = 1;
 
     Set_Calc_State(m, *r);
 
@@ -760,6 +794,89 @@ void U_Find_BaG(struct measure_type m, struct invert_type *r)
     y = dvector(1, 3);
     p = dmatrix(1, 3, 1, 2);
 
+    if (r->default_bs == UNINITIALIZED && r->default_bsp != UNINITIALIZED) {
+
+        {
+            static double ba_try[] = { 0.001, 0.01, 0.1, 0.3, 1, 3, 10, 30, 100 };
+            static double g_try[2][4] = { {0, 0.3, 0.6, 0.9}, {-0.3, -0.6, -0.9, -0.97} };
+            double best_distance = HUGE_VAL, best_a = 0, best_b = 0, best_g = 0;
+            int pass, j, k, most = 0;
+
+            Set_Calc_State(m, *r);
+            for (pass = 0; pass < 2 && best_distance > r->tolerance; pass++) {
+                double start_ba = 1, start_g = 0, start_distance = HUGE_VAL;
+
+                for (j = 0; j < 9; j++) {
+                    for (k = 0; k < 4; k++) {
+                        double distance;
+                        x[1] = b2bcalc(ba_try[j]);
+                        x[2] = g2gcalc(g_try[pass][k]);
+                        distance = Find_BaG_fn(x);
+                        if (distance < start_distance) {
+                            start_distance = distance;
+                            start_ba = ba_try[j];
+                            start_g = g_try[pass][k];
+                        }
+                    }
+                }
+
+                p[1][1] = b2bcalc(start_ba);
+                p[2][1] = b2bcalc(1.5 * start_ba);
+                p[3][1] = p[1][1];
+                p[1][2] = g2gcalc(start_g);
+                p[2][2] = p[1][2];
+                p[3][2] = g2gcalc(0.9 * start_g + 0.05);
+
+                for (i = 1; i <= 3; i++) {
+                    x[1] = p[i][1];
+                    x[2] = p[i][2];
+                    y[i] = Find_BaG_fn(x);
+                }
+
+                amoeba(p, y, 2, r->tolerance, Find_BaG_fn, &r->AD_iterations, NULL, NULL);
+
+                r->final_distance = 10;
+                for (i = 1; i <= 3; i++) {
+                    if (y[i] < r->final_distance) {
+                        double bs;
+
+                        r->slab.g = gcalc2g(p[i][2]);
+                        bs = Scattering_Depth(*r, r->slab.g);
+                        r->slab.b = bcalc2b(p[i][1]) + bs;
+                        r->slab.a = bs / r->slab.b;
+                        r->final_distance = y[i];
+                    }
+                }
+
+                if (r->AD_iterations > most)
+                    most = r->AD_iterations;
+                if (r->final_distance < best_distance) {
+                    best_distance = r->final_distance;
+                    best_a = r->slab.a;
+                    best_b = r->slab.b;
+                    best_g = r->slab.g;
+                }
+            }
+            r->AD_iterations = most;
+            r->final_distance = best_distance;
+            r->slab.a = best_a;
+            r->slab.b = best_b;
+            r->slab.g = best_g;
+        }
+
+        free_dvector(x, 1, 2);
+        free_dvector(y, 1, 3);
+        free_dmatrix(p, 1, 3, 1, 2);
+
+        r->a = r->slab.a;
+        r->b = r->slab.b;
+        r->g = r->slab.g;
+        r->found = (r->tolerance > r->final_distance);
+        Set_Calc_State(m, *r);
+
+        return;
+    }
+
     Set_Calc_State(m, *r);
 
     {
@@ -796,15 +913,19 @@ void U_Find_BaG(struct measure_type m, struct invert_type *r)
         }
     }
 
-    if (guess[0].b > r->default_bs) {
-        p[1][1] = b2bcalc(guess[0].b - r->default_bs);
-        p[2][1] = b2bcalc(2 * (guess[0].b - r->default_bs));
-        p[3][1] = p[1][1];
-    }
-    else {
-        p[1][1] = b2bcalc(0.0001);
-        p[2][1] = b2bcalc(0.001);
-        p[3][1] = p[1][1];
+    {
+        double bs = Scattering_Depth(*r, guess[0].g);
+
+        if (guess[0].b > bs) {
+            p[1][1] = b2bcalc(guess[0].b - bs);
+            p[2][1] = b2bcalc(2 * (guess[0].b - bs));
+            p[3][1] = p[1][1];
+        }
+        else {
+            p[1][1] = b2bcalc(0.0001);
+            p[2][1] = b2bcalc(0.001);
+            p[3][1] = p[1][1];
+        }
     }
 
     p[1][2] = g2gcalc(guess[0].g);
@@ -822,9 +943,12 @@ void U_Find_BaG(struct measure_type m, struct invert_type *r)
     r->final_distance = 10;
     for (i = 1; i <= 3; i++) {
         if (y[i] < r->final_distance) {
-            r->slab.b = bcalc2b(p[i][1]) + r->default_bs;
-            r->slab.a = r->default_bs / r->slab.b;
+            double bs;
+
             r->slab.g = gcalc2g(p[i][2]);
+            bs = Scattering_Depth(*r, r->slab.g);
+            r->slab.b = bcalc2b(p[i][1]) + bs;
+            r->slab.a = bs / r->slab.b;
             r->final_distance = y[i];
         }
     }
@@ -931,6 +1055,29 @@ void U_Find_BsG(struct measure_type m, struct invert_type *r)
     free_dvector(x, 1, 2);
     free_dvector(y, 1, 3);
     free_dmatrix(p, 1, 3, 1, 2);
+
+    r->a = r->slab.a;
+    r->b = r->slab.b;
+    r->g = r->slab.g;
+    r->found = (r->tolerance > r->final_distance);
+    Set_Calc_State(m, *r);
+
+}
+
+void U_Find_Nothing(struct measure_type m, struct invert_type *r)
+{
+    double m_r, m_t;
+
+    if (Debug(DEBUG_SEARCH))
+        fprintf(stderr, "SEARCH: Using U_Find_Nothing(), a = %8.5f b = %8.5f g = %8.5f\n",
+            r->default_a, r->default_b, r->default_g);
+
+    r->slab.a = r->default_a;
+    r->slab.b = r->default_b;
+    r->slab.g = r->default_g;
+    Set_Calc_State(m, *r);
+    Calculate_Distance(&m_r, &m_t, &(r->final_distance));
+    r->AD_iterations = 1;
 
     r->a = r->slab.a;
     r->b = r->slab.b;

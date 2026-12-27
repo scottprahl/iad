@@ -41,6 +41,25 @@ double What_Is_B(struct AD_slab_type slab, double Tu)
 
 }
 
+int Measurements_Given(struct measure_type m)
+{
+    int given = m.given;
+
+    if (given == 0) {
+        if (m.m_r > 0)
+            given |= GIVEN_M_R;
+        if (m.m_u > 0)
+            given |= GIVEN_M_U;
+        if (m.m_t > 0 || given == GIVEN_M_R)
+            given |= GIVEN_M_T;
+    }
+
+    if (m.m_u == 0)
+        given &= ~GIVEN_M_U;
+
+    return given;
+}
+
 void Estimate_RT(struct measure_type m, struct invert_type r, double *rt, double *tt,
     double *rd, double *rc, double *td, double *tc)
 {
@@ -111,7 +130,13 @@ double g2gcalc(double g)
 
 double gcalc2g(double gcalc)
 {
-    return tanh(gcalc);
+    double g = tanh(gcalc);
+
+    if (g < -MAX_ABS_G)
+        return -MAX_ABS_G;
+    if (g > MAX_ABS_G)
+        return MAX_ABS_G;
+    return g;
 }
 
 double b2bcalc(double b)
@@ -187,6 +212,13 @@ void Calculate_Mua_Musp(struct measure_type m, struct invert_type r, double *mus
             return;
         }
 
+        if (r.default_musp != UNINITIALIZED) {
+            *musp = r.default_musp;
+            *mus = r.default_musp / (1 - r.g);
+            *mua = (*mus) / r.a - (*mus);
+            return;
+        }
+
         if (r.default_mua != UNINITIALIZED) {
             *mus = r.default_mua / (1 - r.a) - r.default_mua;
             *musp = (*mus) * (1 - r.g);
@@ -220,6 +252,7 @@ void Print_Invert_Type(struct invert_type r)
     fprintf(stderr, "default_g = %10.5f\n", r.default_g);
     fprintf(stderr, "default_mua = %10.5f\n", r.default_mua);
     fprintf(stderr, "default_mus = %10.5f\n", r.default_mus);
+    fprintf(stderr, "default_musp= %10.5f\n", r.default_musp);
 }
 
 void Print_Measure_Type(struct measure_type m)

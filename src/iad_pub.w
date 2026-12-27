@@ -25,9 +25,11 @@ Note, it really doesn't help to change the method from
 #include "stdlib.h"
 #include "mc_lost.h"
 
-@<Definition for |Inverse_RT|@>@;
+@<Definition for |determine_search|@>@;
+    @<Definition for |everything_matches|@>@;
+    @<Definition for |find_properties|@>@;
+    @<Definition for |Inverse_RT|@>@;
     @<Definition for |measure_OK|@>@;
-    @<Definition for |determine_search|@>@;
     @<Definition for |Initialize_Result|@>@;
     @<Definition for |Initialize_Measure|@>@;
     @<Definition for |ez_Inverse_RT|@>@;
@@ -70,11 +72,19 @@ that are appropriate for your experiment.
 @<Prototype for |Inverse_RT|@>=
     void Inverse_RT(struct measure_type m, struct invert_type *r)
 
-@ @<Definition for |Inverse_RT|@>=
+@ The search is chosen here unless the caller asked for a particular one.  The constraints are
+combined to choose the search, and then the original ones are put back
+so that this can be called again, as it is when correcting for lost light.
+
+@<Definition for |Inverse_RT|@>=
     @<Prototype for |Inverse_RT|@>
 {
-    if (r->search == FIND_AUTO) {
-        r->search = determine_search(m,*r);
+    struct invert_type asked = *r;
+    int request_error = IAD_NO_ERROR;
+
+    if (r->search == FIND_AUTO || r->auto_search) {
+        r->auto_search = TRUE;
+        request_error = determine_search(m, r);
     }
 
     if (r->search == FIND_B_WITH_NO_ABSORPTION) {
@@ -87,6 +97,28 @@ that are appropriate for your experiment.
         r->search = FIND_B;
     }
 
+    if (request_error == IAD_NO_ERROR)
+        find_properties(m, r);
+    else {
+        r->found = FALSE;
+        r->error = measure_OK(m, *r, FALSE);
+        if (r->error == IAD_NO_ERROR)
+            r->error = request_error;
+    }
+
+    r->default_a = asked.default_a;
+    r->default_b = asked.default_b;
+    r->default_g = asked.default_g;
+    r->default_ba = asked.default_ba;
+    r->default_bs = asked.default_bs;
+
+    if (r->auto_search && r->found && !everything_matches(m, *r, asked))
+        r->found = FALSE;
+}
+
+@ @<Definition for |find_properties|@>=
+static void find_properties(struct measure_type m, struct invert_type *r)
+{
     @<Exit with bad input data@>@;
 
     @<Find the optical properties@>@;
@@ -168,6 +200,8 @@ switch (r->search){
     case FIND_BsG: U_Find_BsG(m,r);
                   break;
     case FIND_BaG: U_Find_BaG(m,r);
+                  break;
+    case FIND_NOTHING: U_Find_Nothing(m,r);
                   break;
 }
 
@@ -294,8 +328,10 @@ surfaces.
 If the default albedo has been specified as zero, then there is really
 no need to check \.{MR} because it is ignored.
 
+A reflectance that was not measured cannot be too small.
+
 @<Check \.{MR} for zero or one spheres@>=
-    {
+    if (Measurements_Given(m) & GIVEN_M_R) {
         double mr,mt;
         Calculate_Minimum_MR(m,r,&mr,&mt);
 
@@ -310,7 +346,7 @@ no need to check \.{MR} because it is ignored.
                 return IAD_MR_TOO_SMALL;
         }
         else if (r.search==FIND_A  || r.search==FIND_G || r.search==FIND_B ||
-            r.search==FIND_Bs || r.search == FIND_Ba) {
+            r.search==FIND_Bs || r.search == FIND_Ba || r.search == FIND_NOTHING) {
             if (m.m_r < mr && m.m_t<=0)
                 return IAD_MR_TOO_SMALL;
         } else {
@@ -542,218 +578,343 @@ is relative so that it does not depend on the units or the size of the port.
 
 @*1 Searching Method.
 
-The original idea was that this routine would automatically determine
-what optical parameters could be figured out from the input data.  This
-worked fine for a long while, but I discovered that often it was convenient
-to constrain the optical properties in various ways.  Consequently, this
-routine got more and more complicated.
+A sample has three unknowns: |a|, |b|, and |g|.  Every measurement and every constraint
+removes one of them.  There are 48 combinations of constraints and seven of measurements, but
+what matters is only which of the unknowns are fixed.  This is done in three steps.
 
-What should be done is to figure out whether the search will be 1D or 2D
-and split this routine into two parts.
+\item{1.} Combine the constraints.  For example, any two of |a|, |b|, $\mu_a$, and
+$\mu_s$ give both |a| and |b|.
 
-It would be nice to enable the user to constrain two parameters, but
-the infrastructure is missing at this point.
+\item{2.} The unscattered transmission gives |b|, and so does a sample that transmits nothing.
+
+\item{3.} Count what is left.  If there are too many unknowns then assume that the
+scattering is isotropic, and after that that the sample is infinitely thick.
+
+The file \.{docs/search\_cases.md} has a table with every case.
 
 @<Prototype for |determine_search|@>=
-search_type determine_search(struct measure_type m, struct invert_type r)
+int determine_search(struct measure_type m, struct invert_type *r)
 
-@ This routine is responsible for selecting the appropriate
-optical properties to determine.
+@ Constraints are typed by people and are rounded, so two that differ by less than one percent agree.
+
+@<Definition for |determine_search|@>=
+static int known(double x)
+{
+    return x != UNINITIALIZED;
+}
+
+static int same(double x, double y)
+{
+    double size = (fabs(x) > fabs(y)) ? fabs(x) : fabs(y);
+
+    if (x == y)
+        return TRUE;
+    if (isinf(x) || isinf(y))
+        return FALSE;
+    return fabs(x - y) <= 0.01 * size + 1e-9;
+}
+
+static double limit(double x, double lo, double hi)
+{
+    return (x < lo) ? lo : ((x > hi) ? hi : x);
+}
+
+@ |combine_constraints| works out everything that follows from the constraints and puts it in
+the |default_| fields.  It returns false when they contradict each other.
+
+Two values are used to find |a| and |b|, and all the others are then checks.
+The absorption and scattering coefficients say nothing about an infinitely thick sample.
+
+@<Definition for |determine_search|@>=
+static int combine_constraints(struct invert_type *r)
+{
+    double a = r->default_a, b = r->default_b, g = r->default_g;
+    double ba = r->default_ba, bs = r->default_bs, bsp = r->default_bsp;
+    int ok = TRUE;
+
+    if (known(b) && isinf(b))
+        return TRUE;
+
+    if (known(bsp) && known(g) && !known(bs))
+        bs = bsp / (1 - g);
+
+    if (known(ba) && known(bs)) {
+        if (!known(b))
+            b = ba + bs;
+        if (!known(a))
+            a = (ba + bs > 0) ? bs / (ba + bs) : 0;
+    } else if (known(a) && known(ba) && !known(b)) {
+        if (a < 1)
+            b = ba / (1 - a);
+        else
+            ok = (ba == 0);
+    } else if (known(a) && known(bs) && !known(b)) {
+        if (a > 0)
+            b = bs / a;
+        else
+            ok = (bs == 0);
+    } else if (known(b) && known(ba) && !known(a)) {
+        ok = (ba <= b || same(ba, b));
+        a = (b > 0) ? limit(1 - ba / b, 0, 1) : 0;
+    } else if (known(b) && known(bs) && !known(a)) {
+        ok = (bs <= b || same(bs, b));
+        a = (b > 0) ? limit(bs / b, 0, 1) : 0;
+    }
+
+    if (known(a) && known(b)) {
+        ok = ok && (!known(ba) || same(ba, (1 - a) * b));
+        ok = ok && (!known(bs) || same(bs, a * b));
+        ba = (1 - a) * b;
+        bs = a * b;
+    }
+
+    if (known(bsp) && known(b) && !known(bs))
+        ok = ok && bsp <= 2.02 * b;
+
+    if (known(bsp) && known(bs)) {
+        if (known(g))
+            ok = ok && same(bsp, bs * (1 - g));
+        else if (bs > 0) {
+            g = 1 - bsp / bs;
+            ok = ok && (g >= -1.01);
+            g = limit(g, -MAX_ABS_G, MAX_ABS_G);
+        } else
+            ok = ok && (bsp == 0);
+    }
+
+    r->default_a = a;
+    r->default_b = b;
+    r->default_g = g;
+    r->default_ba = ba;
+    r->default_bs = bs;
+    return ok;
+}
+
+@ When |g| is assumed to be zero then $\mu_s$ and $\mu_s'$ are the same.
+
+@<Definition for |determine_search|@>=
+static void assume_isotropic(struct invert_type *r)
+{
+    r->default_g = 0;
+    combine_constraints(r);
+}
+
+@ This chooses the search and fills the |default_| fields of |r| with all that is known or
+assumed.  The caller must put back the original constraints.
+
+A search needs measurements that say something about scattering.
+A reflectance that is just the specular reflection does not, nor does a transmittance that
+contains only unscattered light.  Such a measurement still has to be matched, but it is not counted
+when deciding how many unknowns can be found.
 
 @<Definition for |determine_search|@>=
 @<Prototype for |determine_search|@>
 {
     double rt, tt, rd, td, tc, rc;
-    int search=0;
-    int independent = 0;
-    int constraints = 0;
+    int given = Measurements_Given(m);
+    int has_r = (given & GIVEN_M_R) != 0;
+    int has_t = (given & GIVEN_M_T) != 0;
+    int has_u = (given & GIVEN_M_U) != 0;
+    int measurements, unknowns, thick, fixes_b, constraints;
+    int no_scattering = FALSE;
+    int only_musp;
+    struct invert_type asked = *r;
 
-    if (m.m_r > 0) independent++;
-    if (m.m_t > 0) independent++;
-    if (m.m_u > 0) independent++;
+    r->extra = 0;
+    r->search = FIND_A;
 
-    if (r.default_a != UNINITIALIZED) constraints++;
-    if (r.default_b != UNINITIALIZED) constraints++;
-    if (r.default_g != UNINITIALIZED) constraints++;
-    if (r.default_mua != UNINITIALIZED) constraints++;
-    if (r.default_mus != UNINITIALIZED) constraints++;
+    if (!combine_constraints(r))
+        return IAD_CONSTRAINTS_DISAGREE;
 
-    Estimate_RT(m, r, &rt, &tt, &rd, &rc, &td, &tc);
-
-    if (Debug(DEBUG_SEARCH)) {
-        fprintf(stderr, "SEARCH: starting with %d measurement(s)\n",independent);
-        fprintf(stderr, "SEARCH:      and with %d constraint(s)\n",constraints);
-        if (r.default_a != UNINITIALIZED) fprintf(stderr, "            albedo constrained\n");
-        if (r.default_b != UNINITIALIZED) fprintf(stderr, "            optical thickness constrained\n");
-        if (r.default_g != UNINITIALIZED) fprintf(stderr, "            anisotropy constrained\n");
-        if (r.default_mua != UNINITIALIZED) fprintf(stderr, "          mua constrained\n");
-        if (r.default_mus != UNINITIALIZED) fprintf(stderr, "          mus constrained\n");
-        fprintf(stderr, "SEARCH: m_r = %8.5f ",m.m_r);
-        fprintf(stderr, "m_t = %8.5f ",m.m_t);
-        fprintf(stderr, "m_u = %8.5f\n",m.m_u);
-        fprintf(stderr, "SEARCH:  rt = %8.5f ",rt);
-        fprintf(stderr, " rd = %8.5f ",rd);
-        fprintf(stderr, " ru = %8.5f\n",rc);
-        fprintf(stderr, "SEARCH:  tt = %8.5f ",tt);
-        fprintf(stderr, " td = %8.5f ",td);
-        fprintf(stderr, " tu = %8.5f\n",tc);
-    }
-
-    if (rd==0 && independent >= 2) {
-        if (Debug(DEBUG_SEARCH)) fprintf(stderr,"SEARCH: no information in rd\n");
-        independent--;
-    }
-
-    if (td==0 && independent >= 2) {
-        if (Debug(DEBUG_SEARCH)) fprintf(stderr,"SEARCH: no information in td\n");
-        independent--;
-    }
-
-    if (constraints + independent > 3) {
-        fprintf(stderr, "Too many constraints!\n");
-    }
-
-    if (independent == 0) {
-        search = FIND_A;
-    }
-
-    else if (independent == 1) {
-        @<One parameter search@>@;
-    }
-
-    else if (independent == 2) {
-        @<Two parameter search@>@;
-    }
-
-    else {
-        search = FIND_AG;
-    }
-
-    if (search == FIND_BG && m.m_u>0) search = FIND_G;
+    @<Use the measurements that give the optical thickness@>@;
+    @<Count the measurements that say something about scattering@>@;
+    @<Count the unknowns and make assumptions if there are too many@>@;
+    @<Pick the search@>@;
 
     if (Debug(DEBUG_SEARCH)) {
-        fprintf(stderr, "SEARCH: ending with %d measurement(s)\n",independent);
-        fprintf(stderr, "SEARCH:    and with %d constraint(s)\n",constraints);
-        fprintf(stderr, "SEARCH: final choice for search = ");
-        if (search==FIND_A)    fprintf(stderr,"FIND_A\n");
-        if (search==FIND_B)    fprintf(stderr,"FIND_B\n");
-        if (search==FIND_AB)   fprintf(stderr,"FIND_AB\n");
-        if (search==FIND_AG)   fprintf(stderr,"FIND_AG\n");
-        if (search==FIND_AUTO) fprintf(stderr,"FIND_AUTO\n");
-        if (search==FIND_BG)   fprintf(stderr,"FIND_BG\n");
-        if (search==FIND_BaG)  fprintf(stderr,"FIND_BaG\n");
-        if (search==FIND_BsG)  fprintf(stderr,"FIND_BsG\n");
-        if (search==FIND_Ba)   fprintf(stderr,"FIND_Ba\n");
-        if (search==FIND_Bs)   fprintf(stderr,"FIND_Bs\n");
-        if (search==FIND_G)    fprintf(stderr,"FIND_G\n");
-        if (search==FIND_B_WITH_NO_ABSORPTION)
-                               fprintf(stderr,"FIND_B_WITH_NO_ABSORPTION\n");
-        if (search==FIND_B_WITH_NO_SCATTERING)
-                               fprintf(stderr,"FIND_B_WITH_NO_SCATTERING\n");
+        @<Print the reasons for the search@>@;
     }
 
-    return search;
+    return IAD_NO_ERROR;
 }
 
+@ When |b| is already known these are only checks.  A contradiction here is not an error in
+the constraints, but a measurement that does not fit.
 
-@ The fastest inverse problems are those in which just one
-measurement is known.  This corresponds to a simple one-dimensional
-minimization problem.  The only complexity is deciding exactly what
-should be allowed to vary.  The basic assumption is that the
-anisotropy has been specified or will be assumed to be zero.
-
-If the anistropy is assumed known, then one other assumption will
-allow us to figure out the last parameter to solve for.
-
-Ultimately, if no default values are given, then we look at the
-value of the total transmittance.  If this is zero, then we
-assume that the optical thickness is infinite and solve for
-the albedo.  Otherwise we will just make a stab at solving
-for the optical thickness assuming the albedo is one.
-
-@<One parameter search@>=
-    if (r.default_a  != UNINITIALIZED) {
-        if (r.default_a == 0)
-            search = FIND_B_WITH_NO_SCATTERING;
-        else if (r.default_a == 1)
-            search = FIND_B_WITH_NO_ABSORPTION;
-        else if (tt == 0)
-            search = FIND_G;
-        else
-            search = FIND_B;
+@<Use the measurements that give the optical thickness@>=
+    thick = has_r && has_t && m.m_t == 0;
+    fixes_b = !known(r->default_b) && (has_u || thick);
+    if (fixes_b) {
+        r->default_b = has_u ? What_Is_B(r->slab, m.m_u) : HUGE_VAL;
+        combine_constraints(r);
     }
 
-    else if (r.default_b != UNINITIALIZED)
-        search = FIND_A;
+@ When nothing is known about the albedo and the reflectance is only
+specular, then the sample does not scatter at all.
 
-    else if (r.default_bs != UNINITIALIZED)
-        search = FIND_Ba;
+@<Count the measurements that say something about scattering@>=
+    Estimate_RT(m, *r, &rt, &tt, &rd, &rc, &td, &tc);
 
-    else if (r.default_ba != UNINITIALIZED)
-        search = FIND_Bs;
+    measurements = 0;
+    if (has_r && !(rd == 0 && (has_t || has_u)))
+        measurements++;
+    if (has_t && m.m_t > 0 && !(td == 0 && (has_r || has_u)))
+        measurements++;
 
-    else if (m.m_t == 0)
-        search = FIND_A;
+    if (has_r && rd == 0 && ((has_t && !thick) || has_u) && !known(r->default_a) &&
+        !known(r->default_ba) && !known(r->default_bs) && !known(r->default_bsp) &&
+        (!known(r->default_b) || has_u)) {
+        r->default_a = 0;
+        no_scattering = TRUE;
+        if (measurements == 0 && has_t && !known(r->default_b))
+            measurements = 1;
+    }
 
-    else if (rd == 0)
-        search = FIND_B_WITH_NO_SCATTERING;
+@ When $\mu_s'$ is known but not $\mu_s$, the scattering coefficient depends on |g|.  If |g| can be found, then
+the search changes both of them together.  If |g| is assumed to be zero, then $\mu_s=\mu_s'$.
 
+If nothing but the reflectance is known then the sample is assumed to be infinitely thick.
+
+@<Count the unknowns and make assumptions if there are too many@>=
+    only_musp = known(r->default_bsp) && !known(r->default_g) && !known(r->default_bs) &&
+                !(known(r->default_b) && isinf(r->default_b));
+
+    if (!known(r->default_g) && known(r->default_a) && r->default_a == 0)
+        assume_isotropic(r);
+
+    if (known(r->default_a) && known(r->default_b))
+        unknowns = 0;
+    else if (known(r->default_a) || known(r->default_b) ||
+             known(r->default_ba) || known(r->default_bs))
+        unknowns = only_musp ? 0 : 1;
+    else if (only_musp)
+        unknowns = 1;
     else
-        search = FIND_B_WITH_NO_ABSORPTION;
+        unknowns = 2;
 
-@ If the absorption depth $\mu_a d$ is constrained return |FIND_BsG|.
-Recall that I use the bizarre mnemonic $bs=\mu_s d$ here and so this
-means that the program will search over various values of $\mu_s d$
-and $g$.
-
-If there are just two measurements then I assume that the
-anisotropy is not of interest and the only thing to calculate
-is the reduced albedo and optical thickness based on an assumed
-anisotropy.
-
-@<Two parameter search@>=
-    if (r.default_a != UNINITIALIZED) {
-
-        if (r.default_a  == 0)
-            search =  FIND_B;
-        else if (r.default_g  != UNINITIALIZED)
-            search =  FIND_B;
-        else if (r.default_b  != UNINITIALIZED)
-            search =  FIND_G;
+    if (!known(r->default_g)) {
+        if (unknowns + 1 > measurements)
+            assume_isotropic(r);
         else
-            search =  FIND_BG;
+            unknowns++;
+    }
 
-    } else if (r.default_b  != UNINITIALIZED) {
+    if (unknowns > measurements) {
+        if (measurements == 0 || !has_r || unknowns != 2)
+            return IAD_NOT_ENOUGH_KNOWN;
+        r->default_b = HUGE_VAL;
+        unknowns = 1;
+    }
 
-        if (r.default_g  != UNINITIALIZED)
-            search =  FIND_A;
+    if (!has_r && !has_t && !has_u)
+        return IAD_NOT_ENOUGH_KNOWN;
+
+    r->extra = has_r + has_t + has_u - unknowns - fixes_b - no_scattering;
+
+@ @<Pick the search@>=
+    if (known(r->default_g)) {
+        if (known(r->default_a) && known(r->default_b))
+            r->search = FIND_NOTHING;
+        else if (known(r->default_b))
+            r->search = FIND_A;
+        else if (known(r->default_a))
+            r->search = FIND_B;
+        else if (known(r->default_ba))
+            r->search = FIND_Bs;
+        else if (known(r->default_bs))
+            r->search = FIND_Ba;
         else
-            search =  FIND_AG;
-
-    } else if (r.default_g  != UNINITIALIZED) {
-
-        search =  FIND_AB;
-
-    } else if (r.default_ba != UNINITIALIZED) {
-
-        if (r.default_g  != UNINITIALIZED)
-            search =  FIND_Bs;
+            r->search = FIND_AB;
+    } else {
+        if (known(r->default_a) && known(r->default_b))
+            r->search = FIND_G;
+        else if (only_musp)
+            r->search = (unknowns == 1) ? FIND_G : FIND_BaG;
+        else if (known(r->default_b))
+            r->search = FIND_AG;
+        else if (known(r->default_a))
+            r->search = FIND_BG;
+        else if (known(r->default_ba))
+            r->search = FIND_BsG;
         else
-            search =  FIND_BsG;
+            r->search = FIND_BaG;
+    }
 
-    } else if (r.default_bs != UNINITIALIZED) {
+@ @<Print the reasons for the search@>=
+    constraints = known(asked.default_a) + known(asked.default_b) + known(asked.default_g) +
+                  known(asked.default_ba) + known(asked.default_bs) + known(asked.default_bsp);
+    fprintf(stderr, "SEARCH: starting with %d measurement(s)\n", has_r + has_t + has_u);
+    fprintf(stderr, "SEARCH:      and with %d constraint(s)\n", constraints);
+    if (known(asked.default_a))   fprintf(stderr, "            albedo constrained\n");
+    if (known(asked.default_b))   fprintf(stderr, "            optical thickness constrained\n");
+    if (known(asked.default_g))   fprintf(stderr, "            anisotropy constrained\n");
+    if (known(asked.default_ba))  fprintf(stderr, "            mua constrained\n");
+    if (known(asked.default_bs))  fprintf(stderr, "            mus constrained\n");
+    if (known(asked.default_bsp)) fprintf(stderr, "            musp constrained\n");
+    fprintf(stderr, "SEARCH: m_r = %8.5f ",m.m_r);
+    fprintf(stderr, "m_t = %8.5f ",m.m_t);
+    fprintf(stderr, "m_u = %8.5f\n",m.m_u);
+    fprintf(stderr, "SEARCH:  rt = %8.5f ",rt);
+    fprintf(stderr, " rd = %8.5f ",rd);
+    fprintf(stderr, " ru = %8.5f\n",rc);
+    fprintf(stderr, "SEARCH:  tt = %8.5f ",tt);
+    fprintf(stderr, " td = %8.5f ",td);
+    fprintf(stderr, " tu = %8.5f\n",tc);
+    if (known(r->default_a)) fprintf(stderr, "SEARCH: using a = %8.5f\n", r->default_a);
+    if (known(r->default_b)) fprintf(stderr, "SEARCH: using b = %8.5f\n", r->default_b);
+    if (known(r->default_g)) fprintf(stderr, "SEARCH: using g = %8.5f\n", r->default_g);
+    if (r->extra > 0) fprintf(stderr, "SEARCH: %d more value(s) than needed\n", r->extra);
+    fprintf(stderr, "SEARCH: final choice for search = ");
+    if (r->search==FIND_A)       fprintf(stderr,"FIND_A\n");
+    if (r->search==FIND_B)       fprintf(stderr,"FIND_B\n");
+    if (r->search==FIND_G)       fprintf(stderr,"FIND_G\n");
+    if (r->search==FIND_AB)      fprintf(stderr,"FIND_AB\n");
+    if (r->search==FIND_AG)      fprintf(stderr,"FIND_AG\n");
+    if (r->search==FIND_BG)      fprintf(stderr,"FIND_BG\n");
+    if (r->search==FIND_BaG)     fprintf(stderr,"FIND_BaG\n");
+    if (r->search==FIND_BsG)     fprintf(stderr,"FIND_BsG\n");
+    if (r->search==FIND_Ba)      fprintf(stderr,"FIND_Ba\n");
+    if (r->search==FIND_Bs)      fprintf(stderr,"FIND_Bs\n");
+    if (r->search==FIND_NOTHING) fprintf(stderr,"FIND_NOTHING\n");
 
-        if (r.default_g  != UNINITIALIZED)
-            search =  FIND_Ba;
-        else
-            search =  FIND_BaG;
+@ The search looks only at |M_R| and |M_T|.  This checks the rest: the unscattered
+transmission and all the constraints in |asked|.
 
-    } else if (rt + tt > 1 && 0 && m.num_spheres != 2)
-        search =  FIND_B_WITH_NO_ABSORPTION;
+@<Definition for |everything_matches|@>=
+static int everything_matches(struct measure_type m, struct invert_type r, struct invert_type asked)
+{
+    double bs = r.a * r.b;
+    double ba = (1 - r.a) * r.b;
 
-    else
-        search = FIND_AB;
+    if (Measurements_Given(m) & GIVEN_M_U) {
+        double ru, tu, scale, miss;
 
+        Sp_mu_RT(r.slab.n_top_slide, r.slab.n_slab, r.slab.n_bottom_slide,
+                 r.slab.b_top_slide, r.b, r.slab.b_bottom_slide, r.slab.cos_angle, &ru, &tu);
+        scale = (m.m_u < 0.01) ? 0.01 : m.m_u;
+        miss = (tu - m.m_u) / scale;
+        if (miss * miss > r.tolerance)
+            return FALSE;
+    }
+
+    if (known(asked.default_a) && !same(asked.default_a, r.a))
+        return FALSE;
+    if (known(asked.default_b) && !same(asked.default_b, r.b))
+        return FALSE;
+    if (known(asked.default_g) && !same(asked.default_g, r.g))
+        return FALSE;
+
+    if (isinf(r.b))
+        return TRUE;
+
+    if (known(asked.default_ba) && !same(asked.default_ba, ba))
+        return FALSE;
+    if (known(asked.default_bs) && !same(asked.default_bs, bs))
+        return FALSE;
+    if (known(asked.default_bsp) && !same(asked.default_bsp, bs * (1 - r.g)))
+        return FALSE;
+    return TRUE;
+}
 
 @ This little routine just stuffs reasonable values into the
 structure we use to return the solution.  This does not replace
@@ -781,6 +942,8 @@ void Initialize_Result(struct measure_type m, struct invert_type *r, int overwri
     r->tolerance = 1e-6;
     r->MC_tolerance = 0.01;
     r->search = FIND_AUTO;
+    r->auto_search = FALSE;
+    r->extra = 0;
     r->metric = L2_SCALED;
     r->final_distance = 10;
     r->AD_iterations =4;
@@ -801,6 +964,8 @@ void Initialize_Result(struct measure_type m, struct invert_type *r, int overwri
         r->default_bs=UNINITIALIZED;
         r->default_mua=UNINITIALIZED;
         r->default_mus=UNINITIALIZED;
+        r->default_bsp=UNINITIALIZED;
+        r->default_musp=UNINITIALIZED;
     }
 
 
@@ -927,6 +1092,7 @@ void Initialize_Measure(struct measure_type *m)
     m->m_r=0.0;
     m->m_t=0.0;
     m->m_u=0.0;
+    m->given=0;
 
     m->d_sphere_r = default_sphere_d;
     m->as_r = Port_Fraction(default_sample_d, default_sphere_d);
@@ -1224,6 +1390,7 @@ int MinMax_MR_MT(struct measure_type m,
     measured_m_r = m.m_r;
 
     m.m_r = 0;
+    m.given = GIVEN_M_T;
     r.search = FIND_B;
 
     if (Debug(DEBUG_ITERATIONS))

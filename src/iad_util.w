@@ -17,6 +17,7 @@ unsigned long g_util_debugging = 0;
 
 @h
     @<Definition for |What_Is_B|@>@;
+    @<Definition for |Measurements_Given|@>@;
     @<Definition for |Estimate_RT|@>@;
     @<Definition for |a2acalc|@>@;
     @<Definition for |acalc2a|@>@;
@@ -36,6 +37,7 @@ unsigned long g_util_debugging = 0;
 
 @ @(iad_util.h@>=
     @<Prototype for |What_Is_B|@>;
+    @<Prototype for |Measurements_Given|@>;
     @<Prototype for |Estimate_RT|@>;
     @<Prototype for |a2acalc|@>;
     @<Prototype for |acalc2a|@>;
@@ -187,6 +189,39 @@ $$
 
     B = t1 * t2;
     return (-mu_in_slab*log(2 * Tu /(B+sqrt(B*B+ 4*Tu * Tu * r1 * r2))));
+}
+
+@*1 Which measurements were given.
+
+The main program records which measurements it read.  A program that calls the library
+might only fill in the values, and then |given| is zero.  In that case a value of zero
+means that it was not measured.  The exception is |m_t| when only |m_r| is known, because
+that has always meant a sample that transmits nothing.
+
+An unscattered transmission of zero is never a measurement, because it is too small to say what the
+optical thickness is.
+
+@<Prototype for |Measurements_Given|@>=
+int Measurements_Given(struct measure_type m)
+
+@ @<Definition for |Measurements_Given|@>=
+    @<Prototype for |Measurements_Given|@>
+{
+    int given = m.given;
+
+    if (given == 0) {
+        if (m.m_r > 0)
+            given |= GIVEN_M_R;
+        if (m.m_u > 0)
+            given |= GIVEN_M_U;
+        if (m.m_t > 0 || given == GIVEN_M_R)
+            given |= GIVEN_M_T;
+    }
+
+    if (m.m_u == 0)
+        given &= ~GIVEN_M_U;
+
+    return given;
 }
 
 @*1 Estimating R and T.
@@ -362,13 +397,20 @@ The inverse of atanh is tanh:
 $$
 g = \tanh(g_{calc})
 $$
+A one-dimensional search can step so far that this rounds to one.  There is no phase function for that, and
+therefore |g| has the same limits as in |g2gcalc|.
+
 @<Prototype for |gcalc2g|@>=
 double gcalc2g(double gcalc)
 
 @ @<Definition for |gcalc2g|@>=
 @<Prototype for |gcalc2g|@>
 {
-    return tanh(gcalc);
+    double g = tanh(gcalc);
+
+    if (g < -MAX_ABS_G) return -MAX_ABS_G;
+    if (g >  MAX_ABS_G) return  MAX_ABS_G;
+    return g;
 }
 
 @ |b2bcalc| is used for the optical depth transformations
@@ -529,6 +571,13 @@ void Calculate_Mua_Musp(struct measure_type m, struct invert_type r,
             return;
         }
 
+        if (r.default_musp != UNINITIALIZED) {
+            *musp = r.default_musp;
+            *mus = r.default_musp / (1-r.g);
+            *mua  = (*mus) / r.a - (*mus);
+            return;
+        }
+
         if (r.default_mua != UNINITIALIZED) {
             *mus = r.default_mua / (1-r.a) - r.default_mua;
             *musp = (*mus) * (1-r.g);
@@ -571,6 +620,7 @@ void Calculate_Mua_Musp(struct measure_type m, struct invert_type r,
     fprintf(stderr,"default_g = %10.5f\n", r.default_g );
     fprintf(stderr,"default_mua = %10.5f\n", r.default_mua );
     fprintf(stderr,"default_mus = %10.5f\n", r.default_mus );
+    fprintf(stderr,"default_musp= %10.5f\n", r.default_musp );
 }
 
 @
