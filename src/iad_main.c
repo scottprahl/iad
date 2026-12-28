@@ -56,9 +56,9 @@ static void print_usage(void)
     fprintf(stdout, "Usage:  iad [options] input\n\n");
     fprintf(stdout, "Options:\n");
     fprintf(stdout, "  -1 '# # # # #'   reflection sphere parameters \n");
-    fprintf(stdout, "                   'd_sphere d d_sample_port d_entrance_port d_detector_port r_wall'\n");
+    fprintf(stdout, "                   'd_sphere d_sample_port d_entrance_port d_detector_port r_wall'\n");
     fprintf(stdout, "  -2 '# # # # #'   transmission sphere parameters \n");
-    fprintf(stdout, "                   'd_sphere d d_sample_port d_third_port d_detector_port r_wall'\n");
+    fprintf(stdout, "                   'd_sphere d_sample_port d_third_port d_detector_port r_wall'\n");
     fprintf(stdout, "  -a #             use this albedo \n");
     fprintf(stdout, "  -A #             use this absorption coefficient \n");
     fprintf(stdout, "  -b #             use this optical thickness \n");
@@ -106,7 +106,7 @@ static void print_usage(void)
     fprintf(stdout, "                       and unused when that port is closed)\n");
     fprintf(stdout, "  -u #             unscattered transmission measurement\n");
     fprintf(stdout, "  -v               version information\n");
-    fprintf(stdout, "  -V 0             verbosity low --- no output to stdout\n");
+    fprintf(stdout, "  -V 0             verbosity low --- print only the results\n");
     fprintf(stdout, "  -V 1             verbosity moderate \n");
     fprintf(stdout, "  -V 2             verbosity high\n");
     fprintf(stdout, "  -w #             wall reflectivity for reflection sphere (both M_R and M_T when\n");

@@ -733,7 +733,7 @@ Mark & Meaning & What to check\\
 \texttt{N} & not enough is known to find an answer & Different samples would match equally well.  Give one more measurement or
    known value.\\[1mm]
 \texttt{L} & the lost light puts the measurements out of reach & Even a sample that absorbs nothing would be too dim.
-   Check the port and beam diameters and the sample thickness.  Use \texttt{-x 8} to see by how much the measurements are missed.\\[1mm]
+   Check the port and beam diameters and the sample thickness (section~\ref{tooBright}).\\[1mm]
 \texttt{m} & the lost-light correction failed & A search failed after lost light was included, although some sample
    may match.  Use \texttt{-M 0} to see the results without lost light.\\
 \end{tabular}
@@ -1568,6 +1568,7 @@ the sphere geometry, then the comparison-mode normalization is used while the
 beam and port geometry can still be used for the lost-light estimate.
 
 \subsection{How should the sample be prepared?}
+\label{sampleprep}
 
 There are a whole host of experimental problems that plague measurements
 of reflectance and transmittance.  Inattention to experimental details will yield
@@ -1952,6 +1953,7 @@ command-line.}
 
 
 \subsection{The header}
+\label{header}
 The header was designed to be
 \begin{enumerate}
 \setlength{\itemsep}{0pt}
@@ -2553,6 +2555,7 @@ helpful starting templates for your data.}
 
 \clearpage
 \section{Running \iadprog{}}
+\label{running}
 
 The \iadprog{} is run from the command-line.  It is typically used with
 data files that contain values of $M_R$ and $M_T$ as a function of wavelength.
@@ -2569,13 +2572,7 @@ file named \texttt{basic\_A.txt}.
 
 \clearpage
 \subsection{Command-line options}
-The CWEB \texttt{iad} program is currently the reference implementation for the
-full command-line interface documented in this section.  The Python
-\texttt{iadcommand.py} interface already supports the common measurement and
-constraint switches and is being brought into parity with the remaining
-advanced options documented here.  Where the two implementations differ today,
-the switch semantics described below should be read as the canonical \texttt{iad}
-behavior.
+The Python program \texttt{iadp} has the same options.
 
 \begin{description}
     \item[-1 '\# \# \# \# \#'] Five parameters describing the reflection sphere.\\[1mm]
@@ -2815,8 +2812,7 @@ behavior.
     \item[-V 0 | 1 | 2] verbosity level.\\[1mm]
                  Use \texttt{-V 0} for quiet output, \texttt{-V 1} for progress
                  reporting while the file is processed, and \texttt{-V 2} for the
-                 default, more verbose behavior.  These are the canonical CWEB
-                 \texttt{iad} semantics; the Python CLI is being aligned to match them.
+                 default, which also explains the marks when a row fails.
     \item[-w \#] Wall reflectivity for the reflection sphere.\\[1mm]
                  This replaces the wall reflectance in the file.  When one sphere is used
                  at a time, it applies to both $M_R$ and $M_T$ unless \texttt{-W} is also
@@ -3079,7 +3075,7 @@ should be.  For example,
 \end{verbatim}
 produces
 \begin{verbatim}
-        0.3000  0.3000  0.1000  0.1000  0.6730  3.0109  0.0000   0
+     1  0.3000  0.3000  0.1000  0.1000  0.6730  3.0108  0.0000   *
 \end{verbatim}
 or $\mu_a=0.67$/mm, $\mu_s'=3.01$/mm, and $g=0$.  Alternatively, if the
 value of $g$ is specified then the resulting optical properties are 
@@ -3088,7 +3084,7 @@ value of $g$ is specified then the resulting optical properties are
 \end{verbatim}
 produces
 \begin{verbatim}
-        0.3000  0.3000  0.1000  0.1000  0.5522  3.1601  0.9000   0
+     1  0.3000  0.3000  0.1000  0.1000  0.5522  3.1600  0.9000   *
 \end{verbatim}
 or $\mu_a=0.55$/mm, $\mu_s'=3.16$/mm, and $g=0.9$.  Interestingly in this
 example, the reduced scattering coefficient changes by only 5\%, but the
@@ -3414,9 +3410,7 @@ will put the optical properties for the data in \texttt{sample\_E.rxt}
 
 \subsubsection{Controlling Verbosity}
 
-The canonical \texttt{iad} command-line interface uses \texttt{-V 0},
-\texttt{-V 1}, and \texttt{-V 2} to control verbosity.  The Python CLI is
-being aligned to use the same convention.  The \texttt{-V 0} option allows you
+The \texttt{-V 0} option allows you
 to eliminate the extra terminal output from the \iadprog{} program.  This is not
 used by default. For example,
 \begin{verbatim}
@@ -3428,7 +3422,7 @@ produces 45 lines of output.  The abbreviated output from
 \end{verbatim}
 has just one:
 \begin{verbatim}
-        0.3000  0.3000  0.1000  0.1000  0.6730  3.0109  0.0000   0
+     1  0.3000  0.3000  0.1000  0.1000  0.6730  3.0108  0.0000   *
 \end{verbatim}
 
 The \texttt{-V 1} option is not so useful when a single line
@@ -3465,22 +3459,22 @@ is taking place.  When
 is used, then nothing is displayed on the screen until the program finishes.
 
 \texttt{-V 2} is the default.  It is just like \texttt{-V 1} except it
-prints a message after processing the file.
+explains the marks after processing the file if any row failed.
 
 \subsubsection{Showing Intermediate Calculations}
 
-The debugging mask documented here is the full CWEB \texttt{iad} mask.  The
-Python interface is being brought into parity with these same flags.
+Add the numbers to show more than one thing; for example, \texttt{-x 12} shows both 4 and 8.  The
+Python program \texttt{iadp} has all of these except 1024.
 
 \begin{center}
 \begin{tabular}{lp{7cm}}
 \texttt{ -x 1                }& show sphere and light loss effects              \\
-\texttt{ -x 2                }& show grid calculations             \\
+\texttt{ -x 2                }& show how the grid was filled, and its good points \\
 \texttt{ -x 4                }& show Monte Carlo iterations              \\
 \texttt{ -x 8                }& show lost light          \\
 \texttt{ -x 16               }& show starting guess / best-grid choice         \\
 \texttt{ -x 32               }& show information about the search choice       \\
-\texttt{ -x 64               }& show grid calculations                         \\
+\texttt{ -x 64               }& show every calculation made to fill the grid   \\
 \texttt{ -x 128              }& show sphere gain calculations                  \\
 \texttt{ -x 256              }& show every calculation                         \\
 \texttt{ -x 512              }& show Monte Carlo internals                     \\
@@ -3528,6 +3522,113 @@ matters more when the sample is thick, scatters little, or the port is not much
 wider than the beam.
 
 \clearpage
+\section{Trouble-shooting}
+\label{trouble}
+
+The mark at the end of a row says what went wrong, and section~\ref{marks} lists what to check first.  This section
+is for problems that take more work, including rows marked \texttt{*} with results that make no sense.
+
+\subsection{Where to start}
+
+\begin{enumerate}
+\item Read the header of the output file.  It shows how \iadprog{} understood the experiment.  Many problems
+are a wrong port diameter, thickness, or number of spheres.
+\item Run the file with \texttt{-M 0}, which ignores lost light.  If rows still fail, then the measurements do not
+suit the sample or the spheres.  If they only fail with lost light, then read section~\ref{tooBright}.
+Do not use \texttt{-M 0} for the final results unless the lost light is negligible.
+\item Use \texttt{-x 1} to see how large the corrections for spheres and lost light are.
+\item Guess the optical properties and use \texttt{-z} to calculate what you should have measured.  This is the
+quickest way to find a measurement that cannot be right.
+\end{enumerate}
+
+\subsection{Rows marked \texttt{L}: the measurements are too bright}
+\label{tooBright}
+
+When a sample absorbs little, all the light that is not reflected or transmitted must have missed
+the sample ports.  \iadprog{} calculates how much that is.  If $M_R$ and $M_T$ leave less room than this, even a sample that
+absorbs nothing does not match, and the row is marked \texttt{L}.  For example,
+the file \texttt{lost\_light\_1\_sphere.rxt}\footnote{It is in \texttt{tests/rxt/1\_sphere/}.} has $M_R=0.1919$ and
+$M_T=0.7033$ at 700\,nm.  To see the most light that
+this experiment can collect, use $a=1$
+\begin{verbatim}
+  iad -z -a 1 -b 1.2 -n 1.3382 -N 1.5 -d 2.735 -D 2 -B 2 -S 1 \
+      -1 '76.2 25.4 12.7 1 0.98' -2 '76.2 25.4 0 1 0.98'
+\end{verbatim}
+This gives $M_R=0.191$ and $M_T=0.647$.  Together they are 0.84, but the measurements add up to 0.895.  Other values of $b$
+move light between $M_R$ and $M_T$, but hardly change the sum.
+
+Check these, starting with the ones that matter most:
+\begin{itemize}
+\item \textit{The diameter of the sample port and the thickness of the slides.}  Light spreads sideways in the slides, so
+thick slides and small ports lose the most light.  In the example, about 9\% is lost on each side.
+\item \textit{Light that returns.}  \iadprog{} assumes that light leaving the sample outside the port is gone.
+If white material touches the slides around the port, some of this light may come back and
+make the measurements too large.
+\item \textit{The calibration.}  Measure the standard and the 100\% transmission with the same port and beam as the sample.
+The sample port must be empty for the 100\% transmission (section~\ref{calstandards}).  Multiply the reflectance by that of
+the standard.
+\item \textit{The wall reflectance}, which matters most for large ports in small spheres.
+\end{itemize}
+The best cure is to lose less light: use thinner slides, a wider port, or a narrower beam.
+
+\subsection{Too much absorption}
+
+Everything that takes light away looks like absorption.  A row can be marked \texttt{*} and still have a $\mu_a$ that is
+much too large.
+\begin{itemize}
+\item \textit{Lost light was ignored.}  At 400\,nm in the file above, \texttt{-M 0} gives $\mu_a=0.041$ per mm and not 0.019.
+\item \textit{Light escaped before it was measured}, through a gap between the sample and the port, for example.
+\item \textit{Part of the beam missed the sample}, or the beam was wider when the sample was measured.
+\item \textit{The surface reflection was not collected.}  When the beam enters straight on, it leaves
+through the entrance port.  Then use \texttt{-c 0}.
+\end{itemize}
+
+\subsection{Which measurement is wrong?}
+
+When $M_R$ and $M_T$ do not fit together, analyze each one alone.  Fix $g$ and the albedo so that only the scattering is
+unknown.  For the 700\,nm row above, add \texttt{-a 1} to the options for the experiment and give only \texttt{-r 0.1919} or
+only \texttt{-t 0.7033}.  $M_R$ needs $\mu_s'=0.44$ per mm, but $M_T$ needs 0.29.  With more absorption, $M_R$ needs
+even more scattering and $M_T$ needs even less, so no albedo makes them agree.
+
+This does not say which of the two is wrong.  To find out, measure the same sample with two port
+sizes.  The measurement that gives different scattering for the two ports is the one to distrust.
+
+\subsection{One measurement gives a different answer than two}
+
+With one measurement, \iadprog{} accepts the values that you fix and finds the one that is left.  The result nearly always looks
+reasonable, even when the fixed value is wrong.  With $M_R$, $M_T$, and $g$ there is nothing left to assume.  If the answers differ, then
+the measurements and the fixed values do not describe the same sample.
+
+\subsection{What can be measured}
+
+These limits come from the measurements and not from \iadprog{}.  They were calculated for $\mu_a=0.02$ and
+$\mu_s'=1$ per mm, $g=0.62$, and $n=1.4$ without slides, using a 50\,mm sphere with 11.5\,mm ports.  Both $M_R$ and $M_T$ were
+wrong by 0.005 in the same direction.
+\begin{center}
+\begin{tabular}{rcc}
+Thickness & $M_T$ & Range of $\mu_a$\\
+{[mm]} & & [1/mm]\\
+\hline
+\rule{0pt}{2.6ex}0.5 & 0.774 & 0.014--0.026\\
+1 & 0.639 & 0.017--0.023\\
+2 & 0.474 & 0.019--0.021\\
+5 & 0.219 & 0.019--0.021\\
+12 & 0.039 & 0.019--0.021\\
+20 & 0.005 & 0.017--0.031\\
+\end{tabular}
+\end{center}
+A sample between about 2 and 10 times $1/(\mu_a+\mu_s')$ thick works well.  Thinner samples absorb too little
+light, and thicker ones transmit too little.  When $\mu_a$ is only a few thousandths per mm, small calibration errors are as
+large as the absorption.
+
+\subsection{Is there a baffle?}
+
+What matters is whether the detector can see the sample.  A detector at the end of a narrow tube that sees only the
+wall behaves as if there were a baffle, so the default (\texttt{-H 3}) is right.  If the detector can see the sample, use \texttt{-H 0}.  To see how much
+this matters, analyze the measurements both ways.  For the 2\,mm sample above, treating a sphere without
+a baffle as if it had one gives $\mu_a=0.016$ and not 0.020 per mm, and $\mu_s'$ is 8\% too small.
+
+\clearpage
 \section{Experimental Procedure}
 
 \begin{enumerate}
@@ -3536,7 +3637,7 @@ Prepare your sample.  Sandwich it between between glass microscope
 slides.  Use normal saline to improve contact between tissue and glass slides.
 Do not
 squish your sample.  You may need to use spacers.
-Refer to section 3.5 for more information about sample preparation.  
+Refer to section~\ref{sampleprep} for more information about sample preparation.  
 
 \item
 Set up the transmission sphere with the proper port sizes.  Generally, you want your sample
@@ -3575,11 +3676,11 @@ Make sure that the sample is flat against the sphere.
 
 \item
 Collect your results into a data file.  Prepare the header as outlined in
-section 5.1.  Use equations 2 and 3 to calculate the values for $M_R$ and
+section~\ref{header}.  Use equations \ref{eqmr} and~\ref{eqmt} to calculate the values for $M_R$ and
 $M_T$.  Place these values after the header.
 
 \item
-Convert your data using the \iadprog{} program as outlined in Section 6.
+Convert your data using the \iadprog{} program as outlined in section~\ref{running}.
 
 
 \end{enumerate}
