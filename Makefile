@@ -60,7 +60,7 @@ TESTCLI = tests/cli/compare_numeric.py       tests/cli/lib.sh                   
         tests/cli/test_iad_order.sh             tests/cli/test_iad_convergence.sh   \
         tests/cli/test_iad_ray_trace.sh         tests/ray_trace/ray_trace.c          \
         tests/cli/test_iad_oblique.sh                                                \
-        tests/cli/test_iad_terse.sh                                                  \
+        tests/cli/test_iad_terse.sh             tests/cli/test_mc_port_wall.sh       \
         tests/cli/test_iad_oblique_slides.sh    tests/cli/test_iad_search_cases.sh   \
         tests/cli/test_iad_damaged_files.sh                                          \
         tests/cli/check_search_cases.py

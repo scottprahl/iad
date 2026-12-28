@@ -11,12 +11,19 @@
 #include "ad_frsnl.h"
 #include "iad_type.h"
 #include "iad_util.h"
+#include "mc_lost.h"
 
 #define MIN_WEIGHT 0.0001
 #define N_RADIAL_BINS  1001
 #define RADIAL_BIN_SIZE 0.02
 #define CLOSE(x, y) (fabs((x) - (y)) < 1e-8)
 #define DIFFUSE_SEED_OFFSET 0x9e3779b9UL
+#define STANDARD_SEED_OFFSET 0x3c6ef372UL
+
+#define IN_SPHERE      0
+#define BACK_IN_SAMPLE 1
+#define ABSORBED       2
+#define MISSED_PORT    3
 
 unsigned long photon_seed = 12345678;
 unsigned long lost_base_seed = 12345678;
@@ -349,16 +356,93 @@ double add_to_transmittance_array(double x, double y, double z, double w, double
     return r;
 }
 
-void MC_Radial(long photons, double a, double b, double g, double n_sample,
+static int cross_wall(double *x, double *y, double *u, double *v, double *w, double radius, struct port_wall_type wall)
+{
+    double d = 0;
+
+    while (1) {
+        double A = sqr(*u) + sqr(*v);
+        double B = *x ** u + *y ** v;
+        double C = sqr(*x) + sqr(*y) - sqr(radius);
+        double to_wall = HUGE_VAL;
+        double to_end = HUGE_VAL;
+        double nx, ny, cos_theta, sin_theta, phi;
+
+        if (C > 0)
+            C = 0;
+        if (A > 1e-14)
+            to_wall = (-B + sqrt(B * B - A * C)) / A;
+        if (*w > 0)
+            to_end = (wall.length - d) / *w;
+        if (*w < 0)
+            to_end = -d / *w;
+
+        if (to_end <= to_wall) {
+            *x += to_end ** u;
+            *y += to_end ** v;
+            return (*w > 0) ? IN_SPHERE : BACK_IN_SAMPLE;
+        }
+
+        *x += to_wall ** u;
+        *y += to_wall ** v;
+        d += to_wall ** w;
+
+        if (rand_zero_one() >= wall.reflectance)
+            return ABSORBED;
+
+        nx = -*x / radius;
+        ny = -*y / radius;
+        cos_theta = sqrt(rand_zero_one());
+        sin_theta = sqrt(1 - sqr(cos_theta));
+        phi = 2.0 * M_PI * rand_zero_one();
+        *u = cos_theta * nx - sin_theta * cos(phi) * ny;
+        *v = cos_theta * ny + sin_theta * cos(phi) * nx;
+        *w = sin_theta * sin(phi);
+
+        *x *= 1 - 1e-12;
+        *y *= 1 - 1e-12;
+    }
+}
+
+static int leave_sample(double *x, double *y, double *z, double *u, double *v, double *w,
+    double *weight, double radius, struct port_wall_type wall,
+    double z_inside, double b_slide, double n_slide, double n_sample)
+{
+    double outward = (*w < 0) ? -1 : 1;
+
+    while (1) {
+        int status;
+
+        if (sqrt(*x ** x + *y ** y) > radius)
+            return MISSED_PORT;
+        if (wall.length <= 0)
+            return IN_SPHERE;
+
+        *w *= outward;
+        status = cross_wall(x, y, u, v, w, radius, wall);
+        *w *= outward;
+        if (status != BACK_IN_SAMPLE)
+            return status;
+
+        move_in_slide(x, y, z, u, v, w, weight, *z, z_inside, b_slide, 1.0, n_slide, n_sample);
+        if (*w * outward < 0)
+            return BACK_IN_SAMPLE;
+    }
+}
+
+static void trace_photons(long photons, double a, double b, double g, double n_sample,
     double n_top_slide, double n_bottom_slide,
     double cos_cone_angle, double cos_incidence,
     double t_sample, double t_top_slide, double t_bottom_slide,
     double b_top_slide, double b_bottom_slide,
-    double dr_port, double dt_port, double d_beam, double *r_total, double *t_total, double *r_lost, double *t_lost)
+    double dr_port, double dt_port, double d_beam,
+    struct port_wall_type top_wall, struct port_wall_type bottom_wall,
+    double *r_total, double *t_total, double *r_lost, double *t_lost)
 {
+    int counted, status;
     double x, y, z, u, v, w, weight;
     long i, total_photons;
-    double total_weight, distance_remaining, r_beam, mu_t, r, total;
+    double total_weight, distance_remaining, r_beam, mu_t, total;
 
     double r_port_radius = dr_port / 2.0;
     double t_port_radius = dt_port / 2.0;
@@ -420,16 +504,34 @@ void MC_Radial(long photons, double a, double b, double g, double n_sample,
 
         weight = 1;
         total_weight += weight;
+        counted = FALSE;
+
+        if (top_wall.length > 0 && cos_cone_angle != COLLIMATED) {
+            counted = TRUE;
+            status = cross_wall(&x, &y, &u, &v, &w, r_port_radius, top_wall);
+            if (status == BACK_IN_SAMPLE)
+                *r_lost -= weight;
+            if (status != IN_SPHERE)
+                continue;
+        }
 
         move_in_slide(&x, &y, &z, &u, &v, &w, &weight, z, z + t_top_slide, b_top_slide, 1.0, n_top_slide, n_sample);
 
         if (w < 0) {
-            r = add_to_reflectance_array(x, y, z, w, weight);
-            *r_total += weight;
-            if (r > r_port_radius)
+
+            if (!counted) {
+                add_to_reflectance_array(x, y, z, w, weight);
+                *r_total += weight;
                 *r_lost += weight;
-            weight = 0;
-            continue;
+            }
+            status = leave_sample(&x, &y, &z, &u, &v, &w, &weight, r_port_radius, top_wall,
+                0.0, b_top_slide, n_top_slide, n_sample);
+            if (status == IN_SPHERE)
+                *r_lost -= weight;
+            counted = TRUE;
+
+            if (status != BACK_IN_SAMPLE)
+                continue;
         }
 
         assert(w > 0);
@@ -462,21 +564,41 @@ void MC_Radial(long photons, double a, double b, double g, double n_sample,
                         b_top_slide, n_sample, n_top_slide, 1.0);
 
                 if (CLOSE(z, -t_top_slide) && w < 0) {
-                    r = add_to_reflectance_array(x, y, z, w, weight);
-                    *r_total += weight;
-                    if (r > r_port_radius)
+
+                    if (!counted) {
+                        add_to_reflectance_array(x, y, z, w, weight);
+                        *r_total += weight;
                         *r_lost += weight;
-                    weight = 0;
-                    break;
+                    }
+                    status = leave_sample(&x, &y, &z, &u, &v, &w, &weight, r_port_radius, top_wall,
+                        0.0, b_top_slide, n_top_slide, n_sample);
+                    if (status == IN_SPHERE)
+                        *r_lost -= weight;
+                    counted = TRUE;
+
+                    if (status != BACK_IN_SAMPLE) {
+                        weight = 0;
+                        break;
+                    }
                 }
 
-                if (CLOSE(z, t_sample + t_bottom_slide) && w > 0) {
-                    r = add_to_transmittance_array(x, y, z, w, weight);
-                    *t_total += weight;
-                    if (r > t_port_radius)
+                else if (CLOSE(z, t_sample + t_bottom_slide) && w > 0) {
+
+                    if (!counted) {
+                        add_to_transmittance_array(x, y, z, w, weight);
+                        *t_total += weight;
                         *t_lost += weight;
-                    weight = 0;
-                    break;
+                    }
+                    status = leave_sample(&x, &y, &z, &u, &v, &w, &weight, t_port_radius, bottom_wall,
+                        t_sample, b_bottom_slide, n_bottom_slide, n_sample);
+                    if (status == IN_SPHERE)
+                        *t_lost -= weight;
+                    counted = TRUE;
+
+                    if (status != BACK_IN_SAMPLE) {
+                        weight = 0;
+                        break;
+                    }
                 }
 
                 assert((CLOSE(z, 0) && w > 0)
@@ -533,7 +655,108 @@ void MC_Radial(long photons, double a, double b, double g, double n_sample,
     }
 }
 
-void MC_Lost(struct measure_type m, struct invert_type r, long n_photons,
+void MC_Radial(long photons, double a, double b, double g, double n_sample,
+    double n_top_slide, double n_bottom_slide,
+    double cos_cone_angle, double cos_incidence,
+    double t_sample, double t_top_slide, double t_bottom_slide,
+    double b_top_slide, double b_bottom_slide,
+    double dr_port, double dt_port, double d_beam, double *r_total, double *t_total, double *r_lost, double *t_lost)
+{
+    struct port_wall_type none = { 0, 0 };
+    trace_photons(photons, a, b, g, n_sample, n_top_slide, n_bottom_slide, cos_cone_angle, cos_incidence,
+        t_sample, t_top_slide, t_bottom_slide, b_top_slide, b_bottom_slide,
+        dr_port, dt_port, d_beam, none, none, r_total, t_total, r_lost, t_lost);
+}
+
+void MC_Standard_Behind_Wall(long n_photons, double r_std, double d_port, double d_beam,
+    struct port_wall_type wall, struct wall_effect_type *effect)
+{
+    int k;
+    double radius = d_port / 2.0;
+
+    effect->standard_direct = r_std;
+    effect->standard_diffuse = r_std;
+    effect->empty_diffuse = 0;
+    if (wall.length <= 0)
+        return;
+
+    if (n_photons < 0)
+        n_photons = 1000000;
+
+    for (k = 0; k < 2; k++) {
+        double back = 0, empty = 0;
+        long i;
+
+        set_photon_seed(lost_base_seed + STANDARD_SEED_OFFSET + (unsigned long) k);
+        for (i = 0; i < n_photons; i++) {
+            double x, y, z, u, v, w;
+            double weight = 1;
+            int status = IN_SPHERE;
+
+            next_photon_seed();
+            launch_point(&x, &y, &z, (k == 0) ? d_beam / 2.0 : radius, 0.0);
+            if (k == 1) {
+                launch_direction(&u, &v, &w, DIFFUSE, 1.0);
+                status = cross_wall(&x, &y, &u, &v, &w, radius, wall);
+                if (status == BACK_IN_SAMPLE) {
+                    back += 1;
+                    empty += 1;
+                }
+                if (status != IN_SPHERE)
+                    continue;
+            }
+
+            do {
+                weight *= r_std;
+                if (weight < 1e-9)
+                    break;
+                launch_direction(&u, &v, &w, DIFFUSE, 1.0);
+                status = cross_wall(&x, &y, &u, &v, &w, radius, wall);
+            }
+            while (status == BACK_IN_SAMPLE);
+
+            if (status == IN_SPHERE && weight >= 1e-9)
+                back += weight;
+        }
+
+        if (k == 0)
+            effect->standard_direct = back / n_photons;
+        else {
+            effect->standard_diffuse = back / n_photons;
+            effect->empty_diffuse = empty / n_photons;
+        }
+    }
+}
+
+static void lost_from_sample(long photons, double a, double b, double g, double n_sample,
+    double n_top_slide, double n_bottom_slide,
+    double cos_cone_angle, double cos_incidence,
+    double t_sample, double t_top_slide, double t_bottom_slide,
+    double b_top_slide, double b_bottom_slide,
+    double dr_port, double dt_port, double d_beam,
+    struct port_wall_type top_wall, struct port_wall_type bottom_wall,
+    double *r_total, double *t_total, double *r_lost, double *t_lost)
+{
+    unsigned long seed = photon_seed;
+
+    trace_photons(photons, a, b, g, n_sample, n_top_slide, n_bottom_slide, cos_cone_angle, cos_incidence,
+        t_sample, t_top_slide, t_bottom_slide, b_top_slide, b_bottom_slide,
+        dr_port, dt_port, d_beam, top_wall, bottom_wall, r_total, t_total, r_lost, t_lost);
+
+    if (top_wall.length > 0 && cos_cone_angle != COLLIMATED) {
+        double r_ignore, t_ignore;
+
+        set_photon_seed(seed);
+        MC_Radial(photons, a, b, g, n_sample, n_top_slide, n_bottom_slide, cos_cone_angle, cos_incidence,
+            t_sample, t_top_slide, t_bottom_slide, b_top_slide, b_bottom_slide,
+            dr_port, dt_port, d_beam, r_total, t_total, &r_ignore, &t_ignore);
+        *r_lost += *r_total;
+        *t_lost += *t_total;
+    }
+}
+
+void MC_Lost_Behind_Walls(struct measure_type m, struct invert_type r, long n_photons,
+    struct port_wall_type wall_r, struct port_wall_type wall_t,
     double *ur1, double *ut1, double *uru, double *utu,
     struct lost_type *lost_r, struct lost_type *lost_t, double *utu_lost)
 {
@@ -553,7 +776,11 @@ void MC_Lost(struct measure_type m, struct invert_type r, long n_photons,
     double d_beam = m.d_beam;
     double mu = m.slab_cos_angle;
 
-    int slides_differ;
+    struct port_wall_type none = { 0, 0 };
+    struct port_wall_type far_r = none;
+    struct port_wall_type far_t = none;
+    struct port_wall_type near_beam = none;
+    int slides_differ, walls_differ;
     long n_each = n_photons / 2;
 
     if (m.num_spheres <= 0) {
@@ -584,10 +811,29 @@ void MC_Lost(struct measure_type m, struct invert_type r, long n_photons,
 
     slides_differ = (n_top != n_bottom) || (t_top != t_bottom) || (b_top != b_bottom);
 
+    walls_differ = (wall_r.length != wall_t.length) || (wall_r.reflectance != wall_t.reflectance);
+    if (wall_r.length <= 0 && wall_t.length <= 0)
+        walls_differ = FALSE;
+
+    if (m.num_spheres == 2) {
+        far_r = wall_t;
+        far_t = wall_r;
+        near_beam = wall_r;
+    }
+
     set_photon_seed(lost_base_seed);
-    MC_Radial(n_each, r.a, r.b, r.g, n_sample, n_top, n_bottom,
+    lost_from_sample(n_each, r.a, r.b, r.g, n_sample, n_top, n_bottom,
         COLLIMATED, mu, t_sample, t_top, t_bottom, b_top, b_bottom,
-        dr_port, dt_port, d_beam, ur1, ut1, &lost_r->direct, &lost_t->direct);
+        dr_port, dt_port, d_beam, wall_r, far_r, ur1, ut1, &lost_r->direct, &lost_t->direct);
+
+    if (m.num_spheres == 1 && (wall_r.length > 0 || wall_t.length > 0)) {
+        double beam_ur1, beam_ur1_lost;
+
+        set_photon_seed(lost_base_seed);
+        lost_from_sample(n_each, r.a, r.b, r.g, n_sample, n_top, n_bottom,
+            COLLIMATED, mu, t_sample, t_top, t_bottom, b_top, b_bottom,
+            dr_port, dt_port, d_beam, none, wall_t, &beam_ur1, ut1, &beam_ur1_lost, &lost_t->direct);
+    }
 
     lost_r->diffuse = 0;
     lost_t->diffuse = 0;
@@ -595,21 +841,22 @@ void MC_Lost(struct measure_type m, struct invert_type r, long n_photons,
 
     if (m.method == SUBSTITUTION) {
         set_photon_seed(lost_base_seed + DIFFUSE_SEED_OFFSET);
-        MC_Radial(n_each, r.a, r.b, r.g, n_sample, n_top, n_bottom,
+        lost_from_sample(n_each, r.a, r.b, r.g, n_sample, n_top, n_bottom,
             DIFFUSE, mu, t_sample, t_top, t_bottom, b_top, b_bottom,
-            dr_port, dt_port, d_beam, uru, utu, &lost_r->diffuse, utu_lost);
+            dr_port, dt_port, d_beam, wall_r, far_r, uru, utu, &lost_r->diffuse, utu_lost);
 
         {
-            if (dt_port == dr_port && !slides_differ) {
+            if (dt_port == dr_port && !slides_differ && !walls_differ) {
                 lost_t->diffuse = lost_r->diffuse;
             }
             else {
                 double flooded_uru, flooded_utu, flooded_utu_lost;
 
                 set_photon_seed(lost_base_seed + DIFFUSE_SEED_OFFSET);
-                MC_Radial(n_each, r.a, r.b, r.g, n_sample, n_bottom, n_top,
+                lost_from_sample(n_each, r.a, r.b, r.g, n_sample, n_bottom, n_top,
                     DIFFUSE, mu, t_sample, t_bottom, t_top, b_bottom, b_top,
-                    dt_port, dt_port, d_beam, &flooded_uru, &flooded_utu, &lost_t->diffuse, &flooded_utu_lost);
+                    dt_port, dt_port, d_beam, wall_t, far_t, &flooded_uru, &flooded_utu,
+                    &lost_t->diffuse, &flooded_utu_lost);
             }
         }
 
@@ -619,17 +866,27 @@ void MC_Lost(struct measure_type m, struct invert_type r, long n_photons,
         double flipped_ur1, flipped_uru, flipped_ur1_lost, flipped_uru_lost;
 
         set_photon_seed(lost_base_seed);
-        MC_Radial(n_each, r.a, r.b, r.g, n_sample, n_bottom, n_top,
+        lost_from_sample(n_each, r.a, r.b, r.g, n_sample, n_bottom, n_top,
             COLLIMATED, mu, t_sample, t_bottom, t_top, b_bottom, b_top,
-            dr_port, dt_port, d_beam, &flipped_ur1, ut1, &flipped_ur1_lost, &lost_t->direct);
+            dr_port, dt_port, d_beam, near_beam, wall_t, &flipped_ur1, ut1, &flipped_ur1_lost, &lost_t->direct);
 
         if (m.method == SUBSTITUTION) {
             set_photon_seed(lost_base_seed + DIFFUSE_SEED_OFFSET);
-            MC_Radial(n_each, r.a, r.b, r.g, n_sample, n_bottom, n_top,
+            lost_from_sample(n_each, r.a, r.b, r.g, n_sample, n_bottom, n_top,
                 DIFFUSE, mu, t_sample, t_bottom, t_top, b_bottom, b_top,
-                dr_port, dt_port, d_beam, &flipped_uru, utu, &flipped_uru_lost, utu_lost);
+                dr_port, dt_port, d_beam, wall_r, far_r, &flipped_uru, utu, &flipped_uru_lost, utu_lost);
         }
     }
+
+}
+
+void MC_Lost(struct measure_type m, struct invert_type r, long n_photons,
+    double *ur1, double *ut1, double *uru, double *utu,
+    struct lost_type *lost_r, struct lost_type *lost_t, double *utu_lost)
+{
+    struct port_wall_type none = { 0, 0 };
+
+    MC_Lost_Behind_Walls(m, r, n_photons, none, none, ur1, ut1, uru, utu, lost_r, lost_t, utu_lost);
 
     if (lost_r->direct < 0 || lost_t->direct < 0 || lost_r->diffuse < 0 || *utu_lost < 0) {
         exit(EXIT_FAILURE);

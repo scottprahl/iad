@@ -38,6 +38,7 @@ case "${1:-full}" in
     long)
         # Monte Carlo work, too slow for the short suite
         "$(dirname "$0")/test_mc_slides.sh"
+        "$(dirname "$0")/test_mc_port_wall.sh"
         ;;
     batch)
         shift
