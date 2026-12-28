@@ -743,6 +743,8 @@ The fitted values and the optical properties are zero when the measurements or t
 experiment are refused.  For \texttt{x} and \texttt{+} they are the best that was found.  For
 \texttt{L} and \texttt{m} the optical properties are the last ones that worked, and the fitted values
 show what those properties give with the latest estimate of the lost light.
+For \texttt{L}, the mismatch is larger than the fitted values suggest.  The calculation stops as soon as
+a match is impossible, and by then the lost light may not have grown to its full size.
 
 A row is still marked \texttt{*} when \texttt{-M} stops the lost-light calculation before it has
 settled, because the last search did match the measurements.  A warning says how many rows this happened to.
