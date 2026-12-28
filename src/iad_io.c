@@ -223,6 +223,12 @@ double column_value_from_state(char c, struct measure_type m, struct invert_type
         return m.rw_r;
     case 'W':
         return m.rw_t;
+    case 'y':
+        return m.wall_r.length;
+    case 'Y':
+        return m.wall_t.length;
+    case 'K':
+        return m.wall_r.reflectance;
     case 'g':
         return r.default_g;
     case 'H':
@@ -292,6 +298,19 @@ void print_maybe(char c, char *format, double x)
         printf(" (varies with input row)\n");
 }
 
+static void write_port_wall(char length_label, struct port_wall_type wall, double r_wall, int has_walls)
+{
+    if (!has_walls)
+        return;
+    printf("#                     port wall length = ");
+    print_maybe(length_label, "%7.1f mm\n", wall.length);
+    printf("#                port wall reflectance = ");
+    if (wall.reflectance == UNINITIALIZED)
+        print_maybe('w', "%7.1f %%\n", r_wall * 100);
+    else
+        print_maybe('K', "%7.1f %%\n", wall.reflectance * 100);
+}
+
 int Read_Data_Legend(FILE *fp)
 {
     char word[MAX_WORD];
@@ -349,6 +368,7 @@ static int check_column(FILE *fp, char c, double x)
     case 'c':
     case 'C':
     case 'f':
+    case 'K':
         if (x < 0 || x > 1)
             rule = "be between 0 and 1";
         break;
@@ -361,6 +381,8 @@ static int check_column(FILE *fp, char c, double x)
     case 'E':
     case 'F':
     case 'j':
+    case 'y':
+    case 'Y':
         if (x < 0)
             rule = "not be negative";
         break;
@@ -520,6 +542,16 @@ int Read_Data_Line_Per_Labels(FILE *fp, struct measure_type *m, struct invert_ty
             m->rw_t = x;
             W_unread = 0;
             break;
+        case 'y':
+            m->wall_r.length = x;
+            break;
+        case 'Y':
+            m->wall_t.length = x;
+            break;
+        case 'K':
+            m->wall_r.reflectance = x;
+            m->wall_t.reflectance = x;
+            break;
         default:
             fprintf(stderr, "legend variable '%c' unimplemented\n", c);
             return 2;
@@ -638,6 +670,8 @@ void Write_Header(struct measure_type m, struct invert_type r, int params, char 
     analyze_constant_columns(stdin, m, r, params);
 
     double xx;
+    int has_walls = m.wall_r.length > 0 || m.wall_t.length > 0 ||
+        Column_Label_Present('y') || Column_Label_Present('Y');
 
     printf("# Inverse Adding-Doubling iad %s \n", Version);
     printf("# %s\n", cmd);
@@ -682,6 +716,7 @@ void Write_Header(struct measure_type m, struct invert_type r, int params, char 
     printf("#                 detector reflectance = %7.1f %%\n", m.rd_r * 100);
     printf("#                     wall reflectance = ");
     print_maybe('w', "%7.1f %%\n", m.rw_r * 100);
+    write_port_wall('y', m.wall_r, m.rw_r, has_walls);
     printf("#                 calibration standard = ");
     print_maybe('R', "%7.1f %%\n", m.rstd_r * 100);
     printf("#\n");
@@ -707,6 +742,7 @@ void Write_Header(struct measure_type m, struct invert_type r, int params, char 
     else
         printf("#                     wall reflectance = ");
     print_maybe('w', "%7.1f %%\n", m.rw_t * 100);
+    write_port_wall('Y', m.wall_t, m.rw_t, has_walls);
     printf("#                 calibration standard = %7.1f %%", m.rstd_t * 100);
     if (m.at_t == 0)
         printf(" (ignored)");

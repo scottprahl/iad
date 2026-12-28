@@ -30,6 +30,8 @@ unsigned long g_util_debugging = 0;
     @<Definition for |sqr|@>@;
     @<Definition for |Port_Fraction|@>@;
     @<Definition for |Port_Diameter|@>@;
+    @<Definition for |Has_Port_Walls|@>@;
+    @<Definition for |Beam_Hits_Port_Wall|@>@;
     @<Definition for |Calculate_Mua_Musp|@>@;
     @<Definition for |Print_Invert_Type|@>@;
     @<Definition for |Print_Measure_Type|@>@;
@@ -51,6 +53,8 @@ unsigned long g_util_debugging = 0;
     @<Prototype for |sqr|@>;
     @<Prototype for |Port_Fraction|@>;
     @<Prototype for |Port_Diameter|@>;
+    @<Prototype for |Has_Port_Walls|@>;
+    @<Prototype for |Beam_Hits_Port_Wall|@>;
     @<Prototype for |Print_Invert_Type|@>;
     @<Prototype for |Print_Measure_Type|@>;
 
@@ -543,6 +547,66 @@ is rejected later because it is too big.
     return 2 * d_sphere * sqrt(a_port * (1 - a_port));
 }
 
+
+@ The wall of a sphere has some thickness, and so the sample port is a short cylinder.  Without
+a sphere there are no ports.
+
+@<Prototype for |Has_Port_Walls|@>=
+int Has_Port_Walls(struct measure_type m)
+
+@ @<Definition for |Has_Port_Walls|@>=
+@<Prototype for |Has_Port_Walls|@>
+{
+    return m.num_spheres > 0 && (m.wall_r.length > 0 || m.wall_t.length > 0);
+}
+
+@ The beam is centered on the port where it hits the sample.  When light is incident at an
+angle $\theta$, the center is $L\tan\theta$ away from the axis
+at the other end of a port with length $L$.  Light that is reflected by the sample is just as far away.
+Transmitted light has moved sideways in the sample and
+the slides before it gets to the second port.
+
+@<Prototype for |Beam_Hits_Port_Wall|@>=
+int Beam_Hits_Port_Wall(struct measure_type m)
+
+@ @<Definition for |Beam_Hits_Port_Wall|@>=
+@<Prototype for |Beam_Hits_Port_Wall|@>
+{
+    double n[3], t[3];
+    double slope, shift = 0;
+    double sine = sqrt(1 - m.slab_cos_angle * m.slab_cos_angle);
+    double slop = 1 + 1e-9;
+    int i;
+
+    if (!Has_Port_Walls(m) || sine < 1e-9)
+        return FALSE;
+    if (m.slab_cos_angle < 1e-9)
+        return TRUE;
+    slope = sine / m.slab_cos_angle;
+
+    if (m.wall_r.length > 0 &&
+        m.d_beam / 2 + m.wall_r.length * slope > slop * Port_Diameter(m.as_r, m.d_sphere_r) / 2)
+        return TRUE;
+
+    if (m.wall_t.length <= 0)
+        return FALSE;
+
+    n[0] = m.slab_top_slide_index;
+    t[0] = m.slab_top_slide_thickness;
+    n[1] = m.slab_index;
+    t[1] = m.slab_thickness;
+    n[2] = m.slab_bottom_slide_index;
+    t[2] = m.slab_bottom_slide_thickness;
+    for (i = 0; i < 3; i++) {
+        if (n[i] == 1.0 && i != 1)
+            continue;                   /* there is no slide */
+        if (n[i] <= sine)
+            continue;                   /* nothing is transmitted */
+        shift += t[i] * sine / sqrt(n[i] * n[i] - sine * sine);
+    }
+
+    return m.d_beam / 2 + shift + m.wall_t.length * slope > slop * Port_Diameter(m.as_t, m.d_sphere_t) / 2;
+}
 
 @ Just figure out the damn scattering and absorption.  This is a nuisance because
 |b| may be infinite.

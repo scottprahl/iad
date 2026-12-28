@@ -617,6 +617,9 @@ int measure_OK(struct measure_type m, struct invert_type r, int flag_bad)
                 return IAD_SAMPLE_PORTS_DIFFER;
         }
 
+        if (Beam_Hits_Port_Wall(m))
+            return IAD_BEAM_HITS_PORT_WALL;
+
     }
     return IAD_NO_ERROR;
 }
@@ -734,6 +737,10 @@ void Initialize_Measure(struct measure_type *m)
     m->lost_t.diffuse = 0;
     m->lost_t.direct = 0;
     m->utu_lost = 0;
+    m->wall_r.length = 0;
+    m->wall_r.reflectance = UNINITIALIZED;
+    m->wall_t = m->wall_r;
+    memset(&m->effect, 0, sizeof(m->effect));
 }
 
 void ez_Inverse_RT(double n, double nslide, double UR1, double UT1, double Tu,
@@ -897,12 +904,14 @@ void Calculate_MR_MT(struct measure_type m,
         m.lost_r.diffuse = 0;
         m.lost_t.diffuse = 0;
         m.utu_lost = 0;
+        m.effect.known = FALSE;
     }
 
     if (include_MC == MC_REDO) {
         double ur1, ut1, uru, utu;
         long n_photons = 100000;
         MC_Lost(m, r, n_photons, &ur1, &ut1, &uru, &utu, &m.lost_r, &m.lost_t, &m.utu_lost);
+        MC_Wall_Effect(&m);
     }
 
     if (!include_spheres) {

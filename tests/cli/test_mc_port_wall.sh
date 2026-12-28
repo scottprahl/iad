@@ -81,7 +81,6 @@ TABLE
 out=$(mc $clear -L -y 5 -Y 3 -K 1 -R 1)
 near "white standard in beam" 1e-8 "$(field 6 "$out")" 1
 near "white standard in diffuse light" 1e-8 "$(field 7 "$out")" 1
-near "white standard in transmission sphere" 1e-8 "$(field 9 "$out")" 1
 
 # The same standard behind a black wall is seen only by light that misses the wall twice.  The beam is
 # narrow, and light from the center misses the wall when tan(angle) < R/L.

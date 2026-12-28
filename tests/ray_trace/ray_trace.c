@@ -17,6 +17,11 @@
    cc -O2 -o ray_trace ray_trace.c -lm
    ray_trace spheres a b g n t D d_sample d_entrance d_beam r_wall r_std
              n_top t_top b_top n_bottom t_bottom b_bottom photons seed
+             [L_r L_t r_port_wall]
+
+   The last three numbers are the lengths of the walls of the sample ports in the
+   reflection and transmission spheres, and the reflectance of these walls.  They
+   can be left out.  When nothing is between two spheres, the ports touch.
 
    The output is M_R, its standard error, M_T, and its standard error. */
 
@@ -31,6 +36,7 @@
 
 enum { ABSORBED = 0, UP = -1, DOWN = 1 };
 enum { SAMPLE, STANDARD, EMPTY };
+enum { TO_SAMPLE = 2, TO_SPHERE = 3 };
 
 typedef struct {
     double x, y, u, v, w;
@@ -40,6 +46,7 @@ static int spheres;
 static double a, b, g;
 static double n_layer[5], t_layer[5], b_layer[5];       /* air, slide, sample, slide, air */
 static double R, r_port, r_entrance, r_beam, r_wall, r_std;
+static double port_length[2], r_port_wall;
 static double hits[2];          /* light on the wall of the reflection and transmission spheres */
 
 static uint64_t state[2];
@@ -170,65 +177,84 @@ static int misses_port(ray *p)
     return p->x * p->x + p->y * p->y > r_port * r_port;
 }
 
-/* Follow light that leaves the port and enters sphere number `side`.  The port
-   is at z=0 and the center of the sphere is above it. */
-static void follow(ray p, int side, int in_port, int skip_first)
+/* Follow light through the cylinder between the sample and the inside of a sphere.
+   The sample is at height 0 and the sphere starts at height port_length[side].  Light
+   starts at the sample if p->w > 0, and at the sphere if p->w < 0. */
+static int cross_port(ray *p, int side)
 {
-    double z = 0, weight = 1, z_center = sqrt(R * R - r_port * r_port);
+    double L = port_length[side], h = (p->w > 0) ? 0 : L;
 
-    p.w = fabs(p.w);
+    while (L > 0) {
+        double flat = p->u * p->u + p->v * p->v, out = p->x * p->u + p->y * p->v;
+        double gap = r_port * r_port - p->x * p->x - p->y * p->y;
+        double to_end = (p->w > 0) ? (L - h) / p->w : (p->w < 0) ? -h / p->w : 1e30;
+        double to_side = (flat > 0) ? (-out + sqrt(fmax(0, out * out + flat * gap))) / flat : 1e30;
+        double c, s, u, v, w;
+
+        if (to_end <= to_side) {
+            p->x += to_end * p->u;
+            p->y += to_end * p->v;
+            break;
+        }
+        if (uniform() > r_port_wall)
+            return ABSORBED;
+
+        p->x += to_side * p->u;
+        p->y += to_side * p->v;
+        h += to_side * p->w;
+
+        /* leave the wall in a random direction, w is along the inward normal */
+        c = -p->x / r_port;
+        s = -p->y / r_port;
+        lambertian(&u, &v, &w);
+        p->u = w * c - u * s;
+        p->v = w * s + u * c;
+        p->w = v;
+        p->x = -c * r_port * (1 - 1e-12);
+        p->y = -s * r_port * (1 - 1e-12);
+    }
+    return (p->w > 0) ? TO_SPHERE : TO_SAMPLE;
+}
+
+/* Follow light inside a sphere until it returns to the sample port or is gone.  The port
+   is at z=0 and the center of the sphere is above it. */
+static int cross_sphere(ray *p, int side, double *weight, int *skip_first)
+{
+    double z = 0, z_center = sqrt(R * R - r_port * r_port);
+
     while (1) {
-        double zc = z - z_center, half = p.x * p.u + p.y * p.v + zc * p.w;
-        double d = -half + sqrt(fmax(0, half * half - p.x * p.x - p.y * p.y - zc * zc + R * R));
+        double zc = z - z_center, half = p->x * p->u + p->y * p->v + zc * p->w;
+        double d = -half + sqrt(fmax(0, half * half - p->x * p->x - p->y * p->y - zc * zc + R * R));
         double nx, ny, nz, tx, ty, tz, size, u, v, w;
 
-        p.x += d * p.u;
-        p.y += d * p.v;
-        z += d * p.w;
+        p->x += d * p->u;
+        p->y += d * p->v;
+        z += d * p->w;
 
-        if (z < 0 && p.w < 0) { /* went through the port */
-            p.x -= z / p.w * p.u;
-            p.y -= z / p.w * p.v;
-            z = 0;
-            if (in_port == STANDARD) {
-                weight *= r_std;
-                lambertian(&p.u, &p.v, &p.w);
-            } else {
-                if (in_port == SAMPLE) {
-                    int scattered, out;
-                    if (side == 0)
-                        p.w = -p.w;     /* down, into the top of the sample */
-                    out = cross_sample(&p, &scattered);
-                    if (out == ABSORBED || misses_port(&p))
-                        return;
-                    side = (out == UP) ? 0 : 1;
-                } else
-                    side = 1 - side;
-                if (spheres == 1 && side != skip_first)
-                    return;
-                p.w = fabs(p.w);
-            }
-            continue;
+        if (z < 0 && p->w < 0) {        /* went through the port */
+            p->x -= z / p->w * p->u;
+            p->y -= z / p->w * p->v;
+            return TO_SAMPLE;
         }
 
-        if (side == 0 && z > z_center && p.x * p.x + p.y * p.y < r_entrance * r_entrance)
-            return;
+        if (side == 0 && z > z_center && p->x * p->x + p->y * p->y < r_entrance * r_entrance)
+            return ABSORBED;
 
-        if (skip_first < 2)
-            hits[side] += weight;
+        if (*skip_first < 2)
+            hits[side] += *weight;
         else
-            skip_first -= 2;    /* unscattered light only hits one spot */
+            *skip_first -= 2;   /* unscattered light only hits one spot */
 
-        weight *= r_wall;
-        if (weight < 1e-3) {
+        *weight *= r_wall;
+        if (*weight < 1e-3) {
             if (uniform() > 0.1)
-                return;
-            weight *= 10;
+                return ABSORBED;
+            *weight *= 10;
         }
 
         /* leave the wall in a random direction */
-        nx = -p.x;
-        ny = -p.y;
+        nx = -p->x;
+        ny = -p->y;
         nz = -(z - z_center);
         size = sqrt(nx * nx + ny * ny + nz * nz);
         nx /= size;
@@ -248,9 +274,47 @@ static void follow(ray p, int side, int in_port, int skip_first)
         tx /= size;
         ty /= size;
         tz /= size;
-        p.u = w * nx + u * tx + v * (ny * tz - nz * ty);
-        p.v = w * ny + u * ty + v * (nz * tx - nx * tz);
-        p.w = w * nz + u * tz + v * (nx * ty - ny * tx);
+        p->u = w * nx + u * tx + v * (ny * tz - nz * ty);
+        p->v = w * ny + u * ty + v * (nz * tx - nx * tz);
+        p->w = w * nz + u * tz + v * (nx * ty - ny * tx);
+    }
+}
+
+/* Follow light that has just left the sample, or whatever is in its place, on one side. */
+static void follow(ray p, int side, int in_port, int skip_first)
+{
+    double weight = 1;
+
+    p.w = fabs(p.w);
+    while (1) {
+        int where = cross_port(&p, side);
+
+        while (where == TO_SPHERE) {
+            where = cross_sphere(&p, side, &weight, &skip_first);
+            if (where == TO_SAMPLE)
+                where = cross_port(&p, side);
+        }
+        if (where == ABSORBED)
+            return;
+
+        if (in_port == STANDARD) {
+            weight *= r_std;
+            lambertian(&p.u, &p.v, &p.w);
+        } else {
+            if (in_port == SAMPLE) {
+                int scattered, out;
+                if (side == 0)
+                    p.w = -p.w; /* down, into the top of the sample */
+                out = cross_sample(&p, &scattered);
+                if (out == ABSORBED || misses_port(&p))
+                    return;
+                side = (out == UP) ? 0 : 1;
+            } else
+                side = 1 - side;
+            if (spheres == 1 && side != skip_first)
+                return;
+            p.w = fabs(p.w);
+        }
     }
 }
 
@@ -272,8 +336,8 @@ int main(int argc, char **argv)
     long i, photons, others;
     int k;
 
-    if (argc != 21) {
-        fprintf(stderr, "ray_trace needs 20 numbers, see the top of ray_trace.c\n");
+    if (argc != 21 && argc != 24) {
+        fprintf(stderr, "ray_trace needs 20 or 23 numbers, see the top of ray_trace.c\n");
         return 1;
     }
     spheres = atoi(argv[1]);
@@ -299,6 +363,11 @@ int main(int argc, char **argv)
     photons = atol(argv[19]);
     state[0] = (uint64_t) atol(argv[20]) * 0x9E3779B97F4A7C15ULL;
     state[1] = state[0] ^ 0xD1B54A32D192ED03ULL;
+    if (argc == 24) {
+        port_length[0] = atof(argv[21]);
+        port_length[1] = atof(argv[22]);
+        r_port_wall = atof(argv[23]);
+    }
     for (i = 0; i < 20; i++)
         uniform();
 

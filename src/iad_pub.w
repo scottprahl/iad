@@ -567,6 +567,9 @@ unscattered light that is supposed to leave stays in the sphere.
 
     @<Check that both spheres see the same sample port@>@;
 
+    if (Beam_Hits_Port_Wall(m))
+        return IAD_BEAM_HITS_PORT_WALL;
+
 @ A sample between two spheres presents one hole to each of them.  The port
 areas are stored as fractions of their own sphere, so the two fractions differ
 whenever the spheres do; it is the diameters that must agree.
@@ -1133,6 +1136,10 @@ void Initialize_Measure(struct measure_type *m)
     m->lost_t.diffuse = 0;
     m->lost_t.direct = 0;
     m->utu_lost = 0;
+    m->wall_r.length = 0;
+    m->wall_r.reflectance = UNINITIALIZED;
+    m->wall_t = m->wall_r;
+    memset(&m->effect, 0, sizeof(m->effect));
 }
 
 @ To avoid interfacing with C-structures it is necessary to pass the information
@@ -1307,6 +1314,7 @@ void Calculate_MR_MT(struct measure_type m,
         m.lost_r.diffuse = 0;
         m.lost_t.diffuse = 0;
         m.utu_lost = 0;
+        m.effect.known = FALSE;
     }
 
     if (include_MC == MC_REDO){
@@ -1314,6 +1322,7 @@ void Calculate_MR_MT(struct measure_type m,
         long n_photons = 100000;
         MC_Lost(m, r, n_photons, &ur1, &ut1, &uru, &utu,
                 &m.lost_r, &m.lost_t, &m.utu_lost);
+        MC_Wall_Effect(&m);
     }
 
     if (!include_spheres) {

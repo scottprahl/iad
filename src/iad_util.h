@@ -31,6 +31,10 @@ double Port_Fraction(double d_port, double d_sphere);
 
 double Port_Diameter(double a_port, double d_sphere);
 
+int Has_Port_Walls(struct measure_type m);
+
+int Beam_Hits_Port_Wall(struct measure_type m);
+
 void Print_Invert_Type(struct invert_type r);
 
 void Print_Measure_Type(struct measure_type m);

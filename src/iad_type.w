@@ -128,6 +128,11 @@ different samples would match equally well.
 @d IAD_CONSTRAINTS_DISAGREE            48
 @d IAD_NOT_ENOUGH_KNOWN                49
 
+@ A tilted beam moves sideways as it crosses the cylinder made by the wall of a sample port.  If it
+hits this wall then some of the light is scattered before it gets to the sample or after it leaves.
+
+@d IAD_BEAM_HITS_PORT_WALL             50
+
 @ A measurement that is missing differs from one that is zero.  A total transmission of
 zero means that the sample is opaque, but a missing one says nothing.  The field |given|
 in |measure_type| is a sum of these values.
@@ -180,6 +185,31 @@ typedef struct lost_type {
     double direct;
     double diffuse;
 } IAD_lost_type;
+
+@ Each sample port is a short cylinder through the wall of its sphere.  The length is in mm, and zero means
+that the wall is too thin to matter.  When the reflectance is |UNINITIALIZED| it is the same as the
+reflectance of the sphere wall.
+
+The calibration measurements are affected by these walls too, and |wall_effect_type| says how.  It holds what
+the standard and an empty port reflect when they are seen from inside a sphere, and what happens when nothing is
+between two spheres.  |MC_Wall_Effect| finds these and |Wall_Effect| explains
+where they are used.  They mean nothing when |known| is false.
+
+@s port_wall_type int
+@s wall_effect_type int
+
+@<Structs to export from IAD Types@>=
+typedef struct port_wall_type {
+    double length;
+    double reflectance;
+} IAD_port_wall_type;
+
+typedef struct wall_effect_type {
+    int known;
+    double standard_direct, standard_diffuse;
+    double empty_r, empty_t;
+    double joined_r, joined_t, joined_through;
+} IAD_wall_effect_type;
 
 @ Finding the lost light takes several passes.  This is what |MC_Update_Lost|
 needs to know about the previous one.  Set everything to zero before the first.
@@ -247,6 +277,8 @@ typedef struct measure_type {
     double utu_lost;
     double d_sphere_r, d_sphere_t;
     int given;
+    struct port_wall_type wall_r, wall_t;
+    struct wall_effect_type effect;
 } IAD_measure_type;
 
 @ This describes how the inversion process should proceed

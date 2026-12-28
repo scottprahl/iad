@@ -176,6 +176,22 @@ static void Third_Port(struct measure_type m, double *r_third, double *r_cal)
     }
 }
 
+static struct wall_effect_type Wall_Effect(struct measure_type m)
+{
+    struct wall_effect_type e = m.effect;
+
+    if (!e.known) {
+        e.standard_direct = m.rstd_r;
+        e.standard_diffuse = m.rstd_r;
+        e.empty_r = 0;
+        e.empty_t = 0;
+        e.joined_r = 0;
+        e.joined_t = 0;
+        e.joined_through = 1;
+    }
+    return e;
+}
+
 double Gain_11(struct measure_type m, double URU, double URU_t, double tdiffuse, double r_third)
 {
     double G, G11;
@@ -281,6 +297,8 @@ void Calculate_Distance_With_Corrections(double UR1, double UT1,
 
             {
                 *M_R = UR1_calc;
+                if (MM.effect.known && MM.effect.standard_direct > 0)
+                    *M_R *= MM.rstd_r / MM.effect.standard_direct;
                 *M_T = UT1_calc;
             }
 
@@ -288,17 +306,19 @@ void Calculate_Distance_With_Corrections(double UR1, double UT1,
         else {
 
             double P_std, P, P_0, G, G_0, G_std, P_w, P_ss, P_su;
+            struct wall_effect_type port = Wall_Effect(MM);
 
             UR1_calc = UR1 - Ru - MM.lost_r.direct;
             if (!SKIP_DISTANCE_CLAMP && UR1_calc < 0)
                 UR1_calc = 0;
 
-            G_0 = Gain(REFLECTION_SPHERE, MM, 0.0, 0.0);
+            G_0 = Gain(REFLECTION_SPHERE, MM, port.empty_r, 0.0);
             G = Gain(REFLECTION_SPHERE, MM, URU_calc, 0.0);
-            G_std = Gain(REFLECTION_SPHERE, MM, MM.rstd_r, 0.0);
+            G_std = Gain(REFLECTION_SPHERE, MM, port.standard_diffuse, 0.0);
 
             P_w = First_Bounce_From_Wall(REFLECTION_SPHERE, MM) * MM.f_r * MM.rw_r;
-            P_std = First_Bounce(REFLECTION_SPHERE, MM, MM.rstd_r, 0) * MM.rstd_r * (1 - MM.f_r);
+            P_std = First_Bounce(REFLECTION_SPHERE, MM, port.standard_diffuse, 0);
+            P_std *= port.standard_direct * (1 - MM.f_r);
             P_std = G_std * (P_std + P_w);
             P_0 = G_0 * P_w;
             P_ss = First_Bounce(REFLECTION_SPHERE, MM, URU_calc, 0) * UR1_calc * (1 - MM.f_r) + P_w;
@@ -340,7 +360,7 @@ void Calculate_Distance_With_Corrections(double UR1, double UT1,
                     UT1_calc = 0;
 
                 G = Gain(TRANSMISSION_SPHERE, MM, URU_t_calc, r_third);
-                G_std = Gain(TRANSMISSION_SPHERE, MM, 0, r_cal);
+                G_std = Gain(TRANSMISSION_SPHERE, MM, Wall_Effect(MM).empty_t, r_cal);
 
                 P_su = r_third * Tu * MM.fraction_of_tu_in_mt;
                 P_ss = r_first * UT1_calc;
@@ -381,6 +401,7 @@ void Calculate_Distance_With_Corrections(double UR1, double UT1,
 
         {
             double R_0, R_std, T_100, r_third, r_cal, Ru_calc, Tu_calc;
+            struct wall_effect_type port = Wall_Effect(MM);
 
             Third_Port(MM, &r_third, &r_cal);
 
@@ -395,9 +416,9 @@ void Calculate_Distance_With_Corrections(double UR1, double UT1,
             Ru_calc = MM.fraction_of_ru_in_mr * Ru;
             Tu_calc = MM.fraction_of_tu_in_mt * Tu;
 
-            R_0 = Two_Sphere_R(MM, 0, 0, 0, 0, 0, 0, 0, 0);
-            R_std = Two_Sphere_R(MM, MM.rstd_r, MM.rstd_r, MM.rstd_r, 0, 0, 0, 0, 0);
-            T_100 = Two_Sphere_T(MM, 0, 0, 0, 0, 1, 0, 1, r_cal);
+            R_0 = Two_Sphere_R(MM, 0, port.empty_r, port.empty_t, 0, 0, 0, 0, 0);
+            R_std = Two_Sphere_R(MM, port.standard_direct, port.standard_diffuse, port.empty_t, 0, 0, 0, 0, 0);
+            T_100 = Two_Sphere_T(MM, 0, port.joined_r, port.joined_t, 0, port.joined_through, 0, 1, r_cal);
 
             *M_R = MM.rstd_r * (Two_Sphere_R(MM, UR1_calc, URU_calc, URU_t_calc, UT1_calc, UTU_calc,
                     Ru_calc, Tu_calc, r_third) - R_0) / (R_std - R_0);

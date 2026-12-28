@@ -81,6 +81,8 @@
 #define IAD_CONSTRAINTS_DISAGREE 48
 #define IAD_NOT_ENOUGH_KNOWN 49 \
 
+#define IAD_BEAM_HITS_PORT_WALL 50 \
+
 #define GIVEN_M_R 1
 #define GIVEN_M_T 2
 #define GIVEN_M_U 4 \
@@ -113,6 +115,18 @@ typedef struct lost_type {
     double direct;
     double diffuse;
 } IAD_lost_type;
+
+typedef struct port_wall_type {
+    double length;
+    double reflectance;
+} IAD_port_wall_type;
+
+typedef struct wall_effect_type {
+    int known;
+    double standard_direct, standard_diffuse;
+    double empty_r, empty_t;
+    double joined_r, joined_t, joined_through;
+} IAD_wall_effect_type;
 
 typedef struct lost_history_type {
     int passes;
@@ -156,6 +170,8 @@ typedef struct measure_type {
     double utu_lost;
     double d_sphere_r, d_sphere_t;
     int given;
+    struct port_wall_type wall_r, wall_t;
+    struct wall_effect_type effect;
 } IAD_measure_type;
 
 typedef struct invert_type {

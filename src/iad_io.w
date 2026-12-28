@@ -40,6 +40,7 @@ static double ROW_VALUES[MAX_COLUMNS] = {0};
 @<Definition for |column_value_from_state|@>@;
 @<Definition for |analyze_constant_columns|@>@;
 @<Definition for |print_maybe|@>@;
+@<Definition for |write_port_wall|@>@;
 @<Definition for |Read_Data_Legend|@>@;
 @<Definition for |check_column|@>@;
 @<Definition for |Read_Data_Line_Per_Labels|@>@;
@@ -227,11 +228,11 @@ static int check_column(FILE *fp, char c, double x)
     const char *rule = NULL;
 
     switch (c) {
-        case 'a': case 'c': case 'C': case 'f':
+        case 'a': case 'c': case 'C': case 'f': case 'K':
             if (x < 0 || x > 1) rule = "be between 0 and 1";
             break;
         case 'A': case 'b': case 'B': case 'd': case 'D':
-        case 'e': case 'E': case 'F': case 'j':
+        case 'e': case 'E': case 'F': case 'j': case 'y': case 'Y':
             if (x < 0) rule = "not be negative";
             break;
         case 'g':
@@ -381,6 +382,16 @@ int Read_Data_Line_Per_Labels(FILE *fp, struct measure_type *m, struct invert_ty
             case 'W':
                 m->rw_t = x;
                 W_unread=0;
+                break;
+            case 'y':
+                m->wall_r.length = x;
+                break;
+            case 'Y':
+                m->wall_t.length = x;
+                break;
+            case 'K':
+                m->wall_r.reflectance = x;
+                m->wall_t.reflectance = x;
                 break;
             default:
                 fprintf(stderr, "legend variable '%c' unimplemented\n", c);
@@ -570,6 +581,8 @@ analyze_constant_columns(stdin, m, r, params);
 
 @ @<Write slab info@>=
         double xx;
+        int has_walls = m.wall_r.length > 0 || m.wall_t.length > 0 ||
+            Column_Label_Present('y') || Column_Label_Present('Y');
 
         printf("# Inverse Adding-Doubling iad %s \n",Version);
         printf("# %s\n", cmd);
@@ -621,6 +634,7 @@ analyze_constant_columns(stdin, m, r, params);
         printf("#                 detector reflectance = %7.1f %%\n", m.rd_r*100 );
         printf("#                     wall reflectance = ");
         print_maybe('w', "%7.1f %%\n", m.rw_r*100);
+        write_port_wall('y', m.wall_r, m.rw_r, has_walls);
         printf("#                 calibration standard = ");
         print_maybe('R', "%7.1f %%\n", m.rstd_r*100);
         printf("#\n");
@@ -651,6 +665,7 @@ analyze_constant_columns(stdin, m, r, params);
         else
             printf("#                     wall reflectance = ");
         print_maybe('w', "%7.1f %%\n", m.rw_t*100);
+        write_port_wall('Y', m.wall_t, m.rw_t, has_walls);
         printf("#                 calibration standard = %7.1f %%", m.rstd_t*100 );
         if (m.at_t == 0)
             printf(" (ignored)");
@@ -880,6 +895,9 @@ double column_value_from_state(char c, struct measure_type m, struct invert_type
         case 'R': return m.rstd_r;
         case 'w': return m.rw_r;
         case 'W': return m.rw_t;
+        case 'y': return m.wall_r.length;
+        case 'Y': return m.wall_t.length;
+        case 'K': return m.wall_r.reflectance;
         case 'g': return r.default_g;
         case 'H': return (m.baffle_r ? 1.0 : 0.0) + (m.baffle_t ? 2.0 : 0.0);
         case 'e': return r.tolerance;
@@ -977,6 +995,22 @@ void print_maybe(char c, char *format, double x) {
         printf(format, x);
     else
         printf(" (varies with input row)\n");
+}
+
+@ The wall of a sample port is only described when one is used.
+
+@<Definition for |write_port_wall|@>=
+static void write_port_wall(char length_label, struct port_wall_type wall, double r_wall, int has_walls)
+{
+    if (!has_walls)
+        return;
+    printf("#                     port wall length = ");
+    print_maybe(length_label, "%7.1f mm\n", wall.length);
+    printf("#                port wall reflectance = ");
+    if (wall.reflectance == UNINITIALIZED)
+        print_maybe('w', "%7.1f %%\n", r_wall * 100);
+    else
+        print_maybe('K', "%7.1f %%\n", wall.reflectance * 100);
 }
 
 @ The line after the sphere parameters is either a list of column letters or

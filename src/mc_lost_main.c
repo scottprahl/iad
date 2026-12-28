@@ -33,9 +33,11 @@ static void print_usage(int status)
     fprintf(stderr, "  -K #   reflectance of the port walls (default: 1)\n");
     fprintf(stderr, "  -L     only print the lost light that iad would use\n");
     fprintf(stderr, "           UR1 UT1 URU UTU URU(seen by transmission sphere)\n");
-    fprintf(stderr, "           with a port wall there are five more values for the calibration\n");
-    fprintf(stderr, "           reflection sphere: standard in beam, standard in diffuse light, empty port\n");
-    fprintf(stderr, "           transmission sphere: standard in diffuse light, empty port\n");
+    fprintf(stderr, "           with a port wall there are seven more values for the calibration\n");
+    fprintf(stderr, "           standard in beam, standard in diffuse light,\n");
+    fprintf(stderr, "           empty port of reflection sphere, empty port of transmission sphere,\n");
+    fprintf(stderr, "           and for -S 2 the empty ports facing each other: light returned to\n");
+    fprintf(stderr, "           each sphere, and light getting through\n");
     fprintf(stderr, "           photons are divided between direct and diffuse light\n");
     fprintf(stderr, "  -m     machine output only\n");
     fprintf(stderr, "  -n #   specify index of refraction of slab\n");
@@ -63,7 +65,7 @@ static void print_usage(int status)
 
 /* stop if the port walls make no sense */
 static void check_walls(struct port_wall_type wall_r, struct port_wall_type wall_t, double r_std, int num_spheres,
-    double dr_port, double dt_port, double d_beam, double mu0)
+    double dr_port, double dt_port)
 {
     const char *problem = NULL;
 
@@ -79,8 +81,6 @@ static void check_walls(struct port_wall_type wall_r, struct port_wall_type wall
         problem = "A port with a wall must have a diameter greater than zero";
     else if (num_spheres == 2 && (wall_r.length > 0 || wall_t.length > 0) && dr_port != dt_port)
         problem = "Two spheres used at the same time must have equal sample ports";
-    else if (wall_r.length > 0 && d_beam / 2 * mu0 + wall_r.length * sqrt(1 - mu0 * mu0) > dr_port / 2 * mu0)
-        problem = "The beam hits the port wall before it reaches the sample";
 
     if (problem != NULL) {
         fprintf(stderr, "%s\n", problem);
@@ -113,10 +113,11 @@ int main(int argc, char **argv)
     int method = SUBSTITUTION;
     int num_spheres = 1;
     int has_walls;
+    struct measure_type m;
+    struct invert_type r;
     double r_std = 1;
     struct port_wall_type wall_r = { 0, 1 };
     struct port_wall_type wall_t = { 0, 1 };
-    struct wall_effect_type effect_r, effect_t;
 
     /* bottom slide defaults to a copy of the top one; -j and -k override */
     double t_bottom_slide = UNINITIALIZED;
@@ -270,11 +271,12 @@ int main(int argc, char **argv)
         dt_port = dr_port;
 
     has_walls = (wall_r.length > 0 || wall_t.length > 0);
-    check_walls(wall_r, wall_t, r_std, num_spheres, dr_port, dt_port, d_beam, mu0);
+    check_walls(wall_r, wall_t, r_std, num_spheres, dr_port, dt_port);
+
+    memset(&m, 0, sizeof(m));
+    memset(&r, 0, sizeof(r));
 
     if (iad_losses || has_walls) {
-        struct measure_type m;
-        struct invert_type r;
         double utu_lost;
 
         if (!iad_losses && (collimated_rofr_test || diffuse_rofr_test)) {
@@ -287,8 +289,6 @@ int main(int argc, char **argv)
             exit(EXIT_FAILURE);
         }
 
-        memset(&m, 0, sizeof(m));
-        memset(&r, 0, sizeof(r));
         r.a = a;
         r.b = b;
         r.g = g;
@@ -311,26 +311,26 @@ int main(int argc, char **argv)
         m.as_r = Port_Fraction(dr_port, m.d_sphere_r);
         m.as_t = Port_Fraction(dt_port, m.d_sphere_t);
 
-        MC_Set_Seed(seed);
-        if (has_walls) {
-            /* each kind of light gets n_photons, as it does without walls */
-            long n = (iad_losses || n_photons < 0) ? n_photons : 2 * n_photons;
-
-            MC_Lost_Behind_Walls(m, r, n, wall_r, wall_t, &mc_ur1, &mc_ut1, &mc_uru, &mc_utu, &m.lost_r, &m.lost_t,
-                &utu_lost);
-            n = (n / 2 == 0) ? n : n / 2;
-            MC_Standard_Behind_Wall(n, r_std, dr_port, d_beam, wall_r, &effect_r);
-            MC_Standard_Behind_Wall(n, r_std, dt_port, d_beam, wall_t, &effect_t);
+        m.wall_r = wall_r;
+        m.wall_t = wall_t;
+        m.rstd_r = r_std;
+        if (Beam_Hits_Port_Wall(m) || (wall_r.length > 0 && d_beam > dr_port)) {
+            fprintf(stderr, "The beam hits the wall of a sample port\n");
+            exit(EXIT_FAILURE);
         }
-        else
-            MC_Lost(m, r, n_photons, &mc_ur1, &mc_ut1, &mc_uru, &mc_utu, &m.lost_r, &m.lost_t, &utu_lost);
+
+        MC_Set_Seed(seed);
+        MC_Wall_Effect(&m);
+        /* each kind of light gets n_photons, as it does without walls */
+        MC_Lost(m, r, (iad_losses || n_photons < 0) ? n_photons : 2 * n_photons, &mc_ur1, &mc_ut1, &mc_uru, &mc_utu,
+            &m.lost_r, &m.lost_t, &utu_lost);
 
         if (iad_losses) {
             printf("%.9f %.9f %.9f %.9f %.9f", m.lost_r.direct, m.lost_t.direct, m.lost_r.diffuse, utu_lost,
                 m.lost_t.diffuse);
             if (has_walls)
-                printf(" %.9f %.9f %.9f %.9f %.9f", effect_r.standard_direct, effect_r.standard_diffuse,
-                    effect_r.empty_diffuse, effect_t.standard_diffuse, effect_t.empty_diffuse);
+                printf(" %.9f %.9f %.9f %.9f %.9f %.9f %.9f", m.effect.standard_direct, m.effect.standard_diffuse,
+                    m.effect.empty_r, m.effect.empty_t, m.effect.joined_r, m.effect.joined_t, m.effect.joined_through);
             printf("\n");
             exit(EXIT_SUCCESS);
         }
@@ -412,11 +412,17 @@ int main(int argc, char **argv)
         printf("%9.5f \t%9.5f \t%9.5f \t%9.5f \tAD Calc\n", URx, UTx, URU, UTU);
         printf("%9.5f \t%9.5f \t%9.5f \t%9.5f \tMC Loss\n\n", mc_ur1_lost, mc_ut1_lost, mc_uru_lost, mc_utu_lost);
         if (has_walls) {
-            printf("# Behind the port walls  standard in beam   standard in diffuse   empty port\n");
-            printf("#     reflection sphere  %9.5f          %9.5f             %9.5f\n", effect_r.standard_direct,
-                effect_r.standard_diffuse, effect_r.empty_diffuse);
-            printf("#   transmission sphere                     %9.5f             %9.5f\n", effect_t.standard_diffuse,
-                effect_t.empty_diffuse);
+            printf("# Calibration with port walls\n");
+            printf("#            standard in beam %9.5f\n", m.effect.standard_direct);
+            printf("#   standard in diffuse light %9.5f\n", m.effect.standard_diffuse);
+            printf("#      empty reflection port  %9.5f\n", m.effect.empty_r);
+            printf("#    empty transmission port  %9.5f\n", m.effect.empty_t);
+            if (num_spheres == 2) {
+                printf("# Empty ports facing each other\n");
+                printf("#   back to reflection sphere %9.5f\n", m.effect.joined_r);
+                printf("# back to transmission sphere %9.5f\n", m.effect.joined_t);
+                printf("#     through to other sphere %9.5f\n", m.effect.joined_through);
+            }
         }
     }
     else {

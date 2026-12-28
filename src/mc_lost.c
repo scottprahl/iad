@@ -11,7 +11,6 @@
 #include "ad_frsnl.h"
 #include "iad_type.h"
 #include "iad_util.h"
-#include "mc_lost.h"
 
 #define MIN_WEIGHT 0.0001
 #define N_RADIAL_BINS  1001
@@ -19,6 +18,8 @@
 #define CLOSE(x, y) (fabs((x) - (y)) < 1e-8)
 #define DIFFUSE_SEED_OFFSET 0x9e3779b9UL
 #define STANDARD_SEED_OFFSET 0x3c6ef372UL
+#define JOINED_SEED_OFFSET 0x78dde6e4UL
+#define WALL_EFFECT_PHOTONS 1000000
 
 #define IN_SPHERE      0
 #define BACK_IN_SAMPLE 1
@@ -668,20 +669,26 @@ void MC_Radial(long photons, double a, double b, double g, double n_sample,
         dr_port, dt_port, d_beam, none, none, r_total, t_total, r_lost, t_lost);
 }
 
-void MC_Standard_Behind_Wall(long n_photons, double r_std, double d_port, double d_beam,
-    struct port_wall_type wall, struct wall_effect_type *effect)
+static struct port_wall_type port_wall(struct measure_type m, int transmission)
+{
+    struct port_wall_type wall = transmission ? m.wall_t : m.wall_r;
+
+    if (wall.reflectance == UNINITIALIZED)
+        wall.reflectance = transmission ? m.rw_t : m.rw_r;
+    return wall;
+}
+
+static void standard_behind_wall(long n_photons, double r_std, double d_port, double d_beam,
+    struct port_wall_type wall, double *direct, double *diffuse, double *empty_port)
 {
     int k;
     double radius = d_port / 2.0;
 
-    effect->standard_direct = r_std;
-    effect->standard_diffuse = r_std;
-    effect->empty_diffuse = 0;
+    *direct = r_std;
+    *diffuse = r_std;
+    *empty_port = 0;
     if (wall.length <= 0)
         return;
-
-    if (n_photons < 0)
-        n_photons = 1000000;
 
     for (k = 0; k < 2; k++) {
         double back = 0, empty = 0;
@@ -720,12 +727,102 @@ void MC_Standard_Behind_Wall(long n_photons, double r_std, double d_port, double
         }
 
         if (k == 0)
-            effect->standard_direct = back / n_photons;
+            *direct = back / n_photons;
         else {
-            effect->standard_diffuse = back / n_photons;
-            effect->empty_diffuse = empty / n_photons;
+            *diffuse = back / n_photons;
+            *empty_port = empty / n_photons;
         }
     }
+}
+
+static void joined_ports(long n_photons, double d_port, struct port_wall_type near_wall,
+    struct port_wall_type far_wall, double *back, double *through)
+{
+    long i;
+    double radius = d_port / 2.0;
+
+    *back = 0;
+    *through = 0;
+    for (i = 0; i < n_photons; i++) {
+        double x, y, z, u, v, w;
+        int which = 0;
+        int step = 1;
+
+        next_photon_seed();
+        launch_point(&x, &y, &z, radius, 0.0);
+        launch_direction(&u, &v, &w, DIFFUSE, 1.0);
+        while (which == 0 || which == 1) {
+            struct port_wall_type wall = (which == 0) ? near_wall : far_wall;
+            int status = (wall.length > 0) ? cross_wall(&x, &y, &u, &v, &w, radius, wall) : IN_SPHERE;
+
+            if (status == ABSORBED)
+                break;
+            if (status == BACK_IN_SAMPLE) {
+                step = -step;
+                w = -w;
+            }
+            which += step;
+        }
+        if (which < 0)
+            *back += 1;
+        if (which > 1)
+            *through += 1;
+    }
+    *back /= n_photons;
+    *through /= n_photons;
+}
+
+void MC_Wall_Effect(struct measure_type *m)
+{
+    static double last[9];
+    static struct wall_effect_type last_effect;
+    double now[9];
+    double ignore, ignore_too, back;
+    int i, same = TRUE;
+    double dr_port = Port_Diameter(m->as_r, m->d_sphere_r);
+    double dt_port = Port_Diameter(m->as_t, m->d_sphere_t);
+    struct port_wall_type wall_r = port_wall(*m, FALSE);
+    struct port_wall_type wall_t = port_wall(*m, TRUE);
+
+    m->effect.known = FALSE;
+    if (!Has_Port_Walls(*m))
+        return;
+
+    now[0] = wall_r.length;
+    now[1] = wall_r.reflectance;
+    now[2] = wall_t.length;
+    now[3] = wall_t.reflectance;
+    now[4] = dr_port;
+    now[5] = dt_port;
+    now[6] = m->d_beam;
+    now[7] = m->rstd_r;
+    now[8] = m->num_spheres + 10.0 * lost_base_seed;
+    for (i = 0; i < 9; i++) {
+        if (now[i] != last[i])
+            same = FALSE;
+        last[i] = now[i];
+    }
+
+    if (!same || !last_effect.known) {
+        struct wall_effect_type *e = &last_effect;
+
+        standard_behind_wall(WALL_EFFECT_PHOTONS, m->rstd_r, dr_port, m->d_beam, wall_r,
+            &e->standard_direct, &e->standard_diffuse, &e->empty_r);
+        standard_behind_wall(WALL_EFFECT_PHOTONS, 0.0, dt_port, m->d_beam, wall_t, &ignore, &ignore_too, &e->empty_t);
+
+        e->joined_r = 0;
+        e->joined_t = 0;
+        e->joined_through = 1;
+        if (m->num_spheres == 2) {
+            set_photon_seed(lost_base_seed + JOINED_SEED_OFFSET);
+            joined_ports(WALL_EFFECT_PHOTONS, dr_port, wall_r, wall_t, &e->joined_r, &e->joined_through);
+            joined_ports(WALL_EFFECT_PHOTONS, dr_port, wall_t, wall_r, &e->joined_t, &back);
+
+            e->joined_through = (e->joined_through + back) / 2;
+        }
+        e->known = TRUE;
+    }
+    m->effect = last_effect;
 }
 
 static void lost_from_sample(long photons, double a, double b, double g, double n_sample,
@@ -755,11 +852,12 @@ static void lost_from_sample(long photons, double a, double b, double g, double 
     }
 }
 
-void MC_Lost_Behind_Walls(struct measure_type m, struct invert_type r, long n_photons,
-    struct port_wall_type wall_r, struct port_wall_type wall_t,
+void MC_Lost(struct measure_type m, struct invert_type r, long n_photons,
     double *ur1, double *ut1, double *uru, double *utu,
     struct lost_type *lost_r, struct lost_type *lost_t, double *utu_lost)
 {
+    struct port_wall_type wall_r = port_wall(m, FALSE);
+    struct port_wall_type wall_t = port_wall(m, TRUE);
     double n_sample = m.slab_index;
     double t_sample = m.slab_thickness;
 
@@ -878,17 +976,7 @@ void MC_Lost_Behind_Walls(struct measure_type m, struct invert_type r, long n_ph
         }
     }
 
-}
-
-void MC_Lost(struct measure_type m, struct invert_type r, long n_photons,
-    double *ur1, double *ut1, double *uru, double *utu,
-    struct lost_type *lost_r, struct lost_type *lost_t, double *utu_lost)
-{
-    struct port_wall_type none = { 0, 0 };
-
-    MC_Lost_Behind_Walls(m, r, n_photons, none, none, ur1, ut1, uru, utu, lost_r, lost_t, utu_lost);
-
-    if (lost_r->direct < 0 || lost_t->direct < 0 || lost_r->diffuse < 0 || *utu_lost < 0) {
+    if (!Has_Port_Walls(m) && (lost_r->direct < 0 || lost_t->direct < 0 || lost_r->diffuse < 0 || *utu_lost < 0)) {
         exit(EXIT_FAILURE);
     }
 }
@@ -933,6 +1021,9 @@ double MC_Update_Lost(struct measure_type *m, struct invert_type r, long n_photo
     x[3] = &m->lost_t.diffuse;
     x[4] = &m->utu_lost;
 
+    if (!m->effect.known)
+        MC_Wall_Effect(m);
+
     MC_Lost(*m, r, n_photons, &ur1, &ut1, &uru, &utu, &lost_r, &lost_t, &utu_lost);
     f[0] = lost_r.direct;
     f[1] = lost_t.direct;
@@ -966,7 +1057,7 @@ double MC_Update_Lost(struct measure_type *m, struct invert_type r, long n_photo
         h->lost[i] = *x[i];
         h->change[i] = change[i];
         *x[i] += h->factor * change[i];
-        if (*x[i] < 0)
+        if (*x[i] < 0 && !Has_Port_Walls(*m))
             *x[i] = 0;
     }
     h->n_photons = n_photons;

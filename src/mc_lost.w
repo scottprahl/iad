@@ -23,7 +23,6 @@ the reflection or transmission port.
 #include "ad_frsnl.h"
 #include "iad_type.h"
 #include "iad_util.h"
-#include "mc_lost.h"
 
 @<Monte Carlo constants@>@;
 @<Monte Carlo global state@>@;
@@ -51,9 +50,11 @@ the reflection or transmission port.
 @<Definition for |leave_sample|@>@;
 @<Definition for |trace_photons|@>@;
 @<Definition for |MC_Radial|@>@;
-@<Definition for |MC_Standard_Behind_Wall|@>@;
+@<Definition for |port_wall|@>@;
+@<Definition for |standard_behind_wall|@>@;
+@<Definition for |joined_ports|@>@;
+@<Definition for |MC_Wall_Effect|@>@;
 @<Definition for |lost_from_sample|@>@;
-@<Definition for |MC_Lost_Behind_Walls|@>@;
 @<Definition for |MC_Lost|@>@;
 @<Definition for |MC_RT|@>@;
 @<Definition for |MC_Print_RT_Arrays|@>@;
@@ -65,11 +66,9 @@ standalone |mc_lost| diagnostic program.
 @(mc_lost.h@>=
 #define MC_LOST_TOLERANCE 1e-4
 
-@<Structs to export from Monte Carlo@>@;
 @<Prototype for |MC_Set_Seed|@>;
 @<Prototype for |MC_Lost|@>;
-@<Prototype for |MC_Lost_Behind_Walls|@>;
-@<Prototype for |MC_Standard_Behind_Wall|@>;
+@<Prototype for |MC_Wall_Effect|@>;
 @<Prototype for |MC_RT|@>;
 @<Prototype for |MC_Radial|@>;
 @<Prototype for |MC_Print_RT_Arrays|@>;
@@ -92,6 +91,8 @@ both.
 #define CLOSE(x, y) (fabs((x) - (y)) < 1e-8)
 #define DIFFUSE_SEED_OFFSET 0x9e3779b9UL
 #define STANDARD_SEED_OFFSET 0x3c6ef372UL
+#define JOINED_SEED_OFFSET 0x78dde6e4UL
+#define WALL_EFFECT_PHOTONS 1000000
 
 #define IN_SPHERE      0
 #define BACK_IN_SAMPLE 1
@@ -518,20 +519,18 @@ cylinder is absorbed or goes off in a random direction, and about half of it tur
 A length of zero means that there is no wall.  Then every result
 is exactly what it was before walls were added.
 
-@s port_wall_type int
-@s wall_effect_type int
+The length and reflectance of each wall are in |measure_type|.  If the reflectance is not known
+then the wall is made of the same material as the inside of its sphere.
 
-@<Structs to export from Monte Carlo@>=
-typedef struct port_wall_type {
-    double length;              /* [mm] */
-    double reflectance;         /* 0 to 1 */
-} MC_port_wall_type;
+@<Definition for |port_wall|@>=
+static struct port_wall_type port_wall(struct measure_type m, int transmission)
+{
+    struct port_wall_type wall = transmission ? m.wall_t : m.wall_r;
 
-typedef struct wall_effect_type {
-    double standard_direct;     /* standard seems this bright to the beam */
-    double standard_diffuse;    /* and this bright to diffuse light */
-    double empty_diffuse;       /* an empty port reflects this much */
-} MC_wall_effect_type;
+    if (wall.reflectance == UNINITIALIZED)
+        wall.reflectance = transmission ? m.rw_t : m.rw_r;
+    return wall;
+}
 
 @ |cross_wall| follows one photon through the cylinder.  It enters at one end,
 where the distance $d$ along the axis is zero, and |w| is positive when it moves
@@ -919,9 +918,8 @@ total = total_weight - residual_weight;
 
 @*1 Public entry points.
 
-|MC_Lost_Behind_Walls| translates the current |iad| measurement and inverse records into
-the geometry needed by |trace_photons|.  |MC_Lost| is the same calculation for
-ports without walls.  Half of the photons are launched as the
+|MC_Lost| translates the current |iad| measurement and inverse records into
+the geometry needed by |trace_photons|.  Half of the photons are launched as the
 beam and half as diffuse light.
 
 The diffuse losses flood the whole sample port evenly from every angle, because
@@ -979,29 +977,24 @@ static void lost_from_sample(long photons, double a, double b, double g, double 
 is absorbed by the wall, and some comes back to it and is reflected again.
 An empty port is no longer perfectly black, because the wall turns some light back.
 |M_R| and |M_T| are measured relative to these, and so the
-sphere equations need all three numbers.  None of them depends on the sample.
+sphere equations need to know how bright each of them looks from inside the sphere.
+None of this depends on the sample.
 
-An empty port is the same as a standard that reflects nothing.  The length
-may be zero, and then the answers are |r_std| and zero.
+|direct| is for the beam and |diffuse| is for diffuse light from the sphere.
+An empty port is the same as a standard that reflects nothing.
 
-@<Prototype for |MC_Standard_Behind_Wall|@>=
-void MC_Standard_Behind_Wall(long n_photons, double r_std, double d_port, double d_beam,
-    struct port_wall_type wall, struct wall_effect_type *effect)
-
-@ @<Definition for |MC_Standard_Behind_Wall|@>=
-@<Prototype for |MC_Standard_Behind_Wall|@>
+@<Definition for |standard_behind_wall|@>=
+static void standard_behind_wall(long n_photons, double r_std, double d_port, double d_beam,
+    struct port_wall_type wall, double *direct, double *diffuse, double *empty_port)
 {
     int k;
     double radius = d_port / 2.0;
 
-    effect->standard_direct = r_std;
-    effect->standard_diffuse = r_std;
-    effect->empty_diffuse = 0;
+    *direct = r_std;
+    *diffuse = r_std;
+    *empty_port = 0;
     if (wall.length <= 0)
         return;
-
-    if (n_photons < 0)
-        n_photons = 1000000;
 
     for (k = 0; k < 2; k++) {
         double back = 0, empty = 0;
@@ -1040,12 +1033,120 @@ void MC_Standard_Behind_Wall(long n_photons, double r_std, double d_port, double
         }
 
         if (k == 0)
-            effect->standard_direct = back / n_photons;
+            *direct = back / n_photons;
         else {
-            effect->standard_diffuse = back / n_photons;
-            effect->empty_diffuse = empty / n_photons;
+            *diffuse = back / n_photons;
+            *empty_port = empty / n_photons;
         }
     }
+}
+
+@ When the sample is removed from between two spheres, the ports face each other and
+the two walls make one longer cylinder.  Light from the first sphere either comes back or
+gets through to the second one.  The walls may have different reflectances, and so
+the photon crosses one at a time.  The fractions are for light that starts in the sphere next
+to |near_wall|.
+
+@<Definition for |joined_ports|@>=
+static void joined_ports(long n_photons, double d_port, struct port_wall_type near_wall,
+    struct port_wall_type far_wall, double *back, double *through)
+{
+    long i;
+    double radius = d_port / 2.0;
+
+    *back = 0;
+    *through = 0;
+    for (i = 0; i < n_photons; i++) {
+        double x, y, z, u, v, w;
+        int which = 0;          /* 0 is near, 1 is far, and anything else is in a sphere */
+        int step = 1;
+
+        next_photon_seed();
+        launch_point(&x, &y, &z, radius, 0.0);
+        launch_direction(&u, &v, &w, DIFFUSE, 1.0);
+        while (which == 0 || which == 1) {
+            struct port_wall_type wall = (which == 0) ? near_wall : far_wall;
+            int status = (wall.length > 0) ? cross_wall(&x, &y, &u, &v, &w, radius, wall) : IN_SPHERE;
+
+            if (status == ABSORBED)
+                break;
+            if (status == BACK_IN_SAMPLE) {
+                step = -step;
+                w = -w;
+            }
+            which += step;
+        }
+        if (which < 0)
+            *back += 1;
+        if (which > 1)
+            *through += 1;
+    }
+    *back /= n_photons;
+    *through /= n_photons;
+}
+
+@ |MC_Wall_Effect| finds everything about the walls that the sphere equations need and stores
+it in |m|.  Without walls |known| is false, and then the
+sphere equations use the reflectance of the standard, a black empty port, and a clear path between two spheres.
+
+These numbers are usually the same for every row in a file and so the last ones are saved.
+
+@<Prototype for |MC_Wall_Effect|@>=
+void MC_Wall_Effect(struct measure_type *m)
+
+@ @<Definition for |MC_Wall_Effect|@>=
+@<Prototype for |MC_Wall_Effect|@>
+{
+    static double last[9];
+    static struct wall_effect_type last_effect;     /* |known| starts as zero */
+    double now[9];
+    double ignore, ignore_too, back;
+    int i, same = TRUE;
+    double dr_port = Port_Diameter(m->as_r, m->d_sphere_r);
+    double dt_port = Port_Diameter(m->as_t, m->d_sphere_t);
+    struct port_wall_type wall_r = port_wall(*m, FALSE);
+    struct port_wall_type wall_t = port_wall(*m, TRUE);
+
+    m->effect.known = FALSE;
+    if (!Has_Port_Walls(*m))
+        return;
+
+    now[0] = wall_r.length;
+    now[1] = wall_r.reflectance;
+    now[2] = wall_t.length;
+    now[3] = wall_t.reflectance;
+    now[4] = dr_port;
+    now[5] = dt_port;
+    now[6] = m->d_beam;
+    now[7] = m->rstd_r;
+    now[8] = m->num_spheres + 10.0 * lost_base_seed;
+    for (i = 0; i < 9; i++) {
+        if (now[i] != last[i])
+            same = FALSE;
+        last[i] = now[i];
+    }
+
+    if (!same || !last_effect.known) {
+        struct wall_effect_type *e = &last_effect;
+
+        standard_behind_wall(WALL_EFFECT_PHOTONS, m->rstd_r, dr_port, m->d_beam, wall_r,
+            &e->standard_direct, &e->standard_diffuse, &e->empty_r);
+        standard_behind_wall(WALL_EFFECT_PHOTONS, 0.0, dt_port, m->d_beam, wall_t,
+            &ignore, &ignore_too, &e->empty_t);
+
+        e->joined_r = 0;
+        e->joined_t = 0;
+        e->joined_through = 1;
+        if (m->num_spheres == 2) {
+            set_photon_seed(lost_base_seed + JOINED_SEED_OFFSET);
+            joined_ports(WALL_EFFECT_PHOTONS, dr_port, wall_r, wall_t, &e->joined_r, &e->joined_through);
+            joined_ports(WALL_EFFECT_PHOTONS, dr_port, wall_t, wall_r, &e->joined_t, &back);
+            /* the same fraction gets through in both directions */
+            e->joined_through = (e->joined_through + back) / 2;
+        }
+        e->known = TRUE;
+    }
+    m->effect = last_effect;
 }
 
 @ @<Prototype for |MC_Lost|@>=
@@ -1053,23 +1154,7 @@ void MC_Lost(struct measure_type m, struct invert_type r, long n_photons,
     double *ur1, double *ut1, double *uru, double *utu,
     struct lost_type *lost_r, struct lost_type *lost_t, double *utu_lost)
 
-@ @<Definition for |MC_Lost|@>=
-@<Prototype for |MC_Lost|@>
-{
-    struct port_wall_type none = { 0, 0 };
-
-    MC_Lost_Behind_Walls(m, r, n_photons, none, none, ur1, ut1, uru, utu, lost_r, lost_t, utu_lost);
-
-    if (lost_r->direct < 0 || lost_t->direct < 0 ||
-        lost_r->diffuse < 0 || *utu_lost < 0) {
-        exit(EXIT_FAILURE);
-    }
-}
-
-@ |MC_Lost_Behind_Walls| does the work.  |wall_r| belongs to the sample port of the reflection
-sphere and |wall_t| to that of the transmission sphere.
-
-With two spheres the sample has a wall on each side.  With one sphere at a time
+@ With two spheres the sample has a wall on each side.  With one sphere at a time
 it has only one, on the side facing the sphere being used.  The beam then needs two runs,
 one with the wall above the sample for |M_R| and another with
 the wall below for |M_T|.  Neither is needed if there are no walls.
@@ -1077,18 +1162,14 @@ the wall below for |M_T|.  Neither is needed if there are no walls.
 With one sphere |utu_lost| describes light crossing from the reflection
 sphere to a transmission port that has no wall.  The one-sphere equations do not use it.
 
-A loss can be negative here.  A dark sample behind a white wall
+A loss can be negative when there are walls.  A dark sample behind a white wall
 returns more diffuse light than the sample alone would.
 
-@<Prototype for |MC_Lost_Behind_Walls|@>=
-void MC_Lost_Behind_Walls(struct measure_type m, struct invert_type r, long n_photons,
-    struct port_wall_type wall_r, struct port_wall_type wall_t,
-    double *ur1, double *ut1, double *uru, double *utu,
-    struct lost_type *lost_r, struct lost_type *lost_t, double *utu_lost)
-
-@ @<Definition for |MC_Lost_Behind_Walls|@>=
-@<Prototype for |MC_Lost_Behind_Walls|@>
+@<Definition for |MC_Lost|@>=
+@<Prototype for |MC_Lost|@>
 {
+    struct port_wall_type wall_r = port_wall(m, FALSE);
+    struct port_wall_type wall_t = port_wall(m, TRUE);
     double n_sample = m.slab_index;
     double t_sample = m.slab_thickness;
 
@@ -1160,6 +1241,11 @@ void MC_Lost_Behind_Walls(struct measure_type m, struct invert_type r, long n_ph
 
     if (m.flip_sample && slides_differ)
         @<Take the transmission losses from the flipped sample@>@;
+
+    if (!Has_Port_Walls(m) && (lost_r->direct < 0 || lost_t->direct < 0 ||
+        lost_r->diffuse < 0 || *utu_lost < 0)) {
+        exit(EXIT_FAILURE);
+    }
 }
 
 @ Port sizes come from the sphere descriptions and from nowhere else, so with
@@ -1290,7 +1376,8 @@ cases --- no slides, matching slides, every \.{.rxt} file --- cost nothing.
     }
 }
 
-@ |MC_Update_Lost| makes one improvement of the lost light stored in |m|.
+@ |MC_Update_Lost| makes one improvement of the lost light stored in |m|.  The first time, it
+also finds the effect of the port walls on the calibration.
 The losses depend on the optical properties, and the optical properties depend
 on the losses.  So the stored losses $x$ are right when a simulation using the
 properties found with $x$ gives $F(x)=x$.
@@ -1331,6 +1418,9 @@ double MC_Update_Lost(struct measure_type *m, struct invert_type r, long n_photo
     x[3] = &m->lost_t.diffuse;
     x[4] = &m->utu_lost;
 
+    if (!m->effect.known)
+        MC_Wall_Effect(m);
+
     MC_Lost(*m, r, n_photons, &ur1, &ut1, &uru, &utu, &lost_r, &lost_t, &utu_lost);
     f[0] = lost_r.direct;
     f[1] = lost_t.direct;
@@ -1364,7 +1454,7 @@ double MC_Update_Lost(struct measure_type *m, struct invert_type r, long n_photo
         h->lost[i] = *x[i];
         h->change[i] = change[i];
         *x[i] += h->factor * change[i];
-        if (*x[i] < 0)
+        if (*x[i] < 0 && !Has_Port_Walls(*m))
             *x[i] = 0;
     }
     h->n_photons = n_photons;

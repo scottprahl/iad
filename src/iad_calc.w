@@ -60,6 +60,7 @@ static double scaled_l2_component(double calculated, double measured)
     @<Definition for |Spread_To_Sample|@>@;
     @<Definition for |Sample_To_Sample|@>@;
     @<Definition for |Third_Port|@>@;
+    @<Definition for |Wall_Effect|@>@;
     @<Definition for |Gain_11|@>@;
     @<Definition for |Gain_22|@>@;
     @<Definition for |Two_Sphere_R|@>@;
@@ -312,6 +313,42 @@ static double Sample_To_Sample(int sphere, struct measure_type m, double uru_sam
 
     if (!baffle) Y -= a_s;
     return First_Bounce(sphere, m, uru_sample, uru_third) * Y;
+}
+
+@ The sample port has a wall, and the sample or the standard is behind it.  From inside the sphere, the wall and
+whatever is behind it look like one flat surface with the area of the port.  Therefore all the equations
+keep their form and only the reflectances change.  For the sample this is part of the lost
+light.  The other reflectances are
+
+\item{$s_{\rm direct}$} the standard illuminated by the beam (|standard_direct|), instead of $r_\std$
+
+\item{$s_{\rm diffuse}$} the standard illuminated by diffuse light (|standard_diffuse|), instead of $r_\std$
+
+\item{$e$, $e'$} the empty sample port of each sphere (|empty_r|, |empty_t|), instead of 0
+
+\item{$c$, $c'$} two empty ports facing each other as seen from each sphere (|joined_r|, |joined_t|), instead of 0
+
+\item{$t_c$} diffuse light that passes through these two ports (|joined_through|), instead of 1
+
+\noindent
+Light leaving the port is assumed to be spread evenly over all directions, although the wall makes
+it point slightly more forward.
+
+@<Definition for |Wall_Effect|@>=
+static struct wall_effect_type Wall_Effect(struct measure_type m)
+{
+    struct wall_effect_type e = m.effect;
+
+    if (!e.known) {
+        e.standard_direct = m.rstd_r;
+        e.standard_diffuse = m.rstd_r;
+        e.empty_r = 0;
+        e.empty_t = 0;
+        e.joined_r = 0;
+        e.joined_t = 0;
+        e.joined_through = 1;
+    }
+    return e;
 }
 
 @ Unscattered light that crosses the transmission sphere is reflected by whatever is
@@ -955,17 +992,19 @@ $$
 
 @ The reflection standard.
 
-We let ${\tt UR1}={\tt URU}=r_\std$, $R_\unscat=0$, $R_\lost=0$ to get
+We let ${\tt UR1}=s_{\rm direct}$, ${\tt URU}=s_{\rm diffuse}$, $R_\unscat=0$, $R_\lost=0$ to get
 $$
-P_\std = [a_d (1-r_d)] \cdot r_\first \left[(1-f_\miss) r_\std + f_\miss r_w\right] G(r_\std,0) P_i
+P_\std = [a_d (1-r_d)] \cdot r_\first \left[(1-f_\miss) s_{\rm direct} + f_\miss r_w\right] G(s_{\rm diffuse},0) P_i
 $$
+Both are $r_\std$ unless the port has a wall.
 
 @ The open port.
 
-We let ${\tt UR1}={\tt URU}=0$, $R_\unscat=0$, $R_\lost=0$ to get
+We let ${\tt UR1}=0$, ${\tt URU}=e$, $R_\unscat=0$, $R_\lost=0$ to get
 $$
-P_0 = [a_d (1-r_d)] \cdot r_\first f_\miss r_w G(0,0) P_i
+P_0 = [a_d (1-r_d)] \cdot r_\first f_\miss r_w G(e,0) P_i
 $$
+The beam never touches the wall of the port, and so nothing is reflected by an empty port.
 
 @ The single reflectance sphere.
 
@@ -985,16 +1024,18 @@ from the $r_\first$ calculation.  This leads to the following code for |M_R|
 
 @<Calc |M_R| for single beam sphere@>=
     double P_std, P, P_0, G, G_0, G_std, P_w, P_ss, P_su;
+    struct wall_effect_type port = Wall_Effect(MM);
 
     UR1_calc = UR1 - Ru - MM.lost_r.direct;
     if (!SKIP_DISTANCE_CLAMP && UR1_calc < 0) UR1_calc = 0;
 
-    G_0      = Gain(REFLECTION_SPHERE, MM, 0.0, 0.0);
+    G_0      = Gain(REFLECTION_SPHERE, MM, port.empty_r, 0.0);
     G        = Gain(REFLECTION_SPHERE, MM, URU_calc, 0.0);
-    G_std    = Gain(REFLECTION_SPHERE, MM, MM.rstd_r, 0.0);
+    G_std    = Gain(REFLECTION_SPHERE, MM, port.standard_diffuse, 0.0);
 
     P_w      = First_Bounce_From_Wall(REFLECTION_SPHERE, MM) * MM.f_r * MM.rw_r;
-    P_std    = First_Bounce(REFLECTION_SPHERE, MM, MM.rstd_r, 0) * MM.rstd_r * (1-MM.f_r);
+    P_std    = First_Bounce(REFLECTION_SPHERE, MM, port.standard_diffuse, 0);
+    P_std   *= port.standard_direct * (1-MM.f_r);
     P_std    = G_std * (P_std + P_w);
     P_0      = G_0 * P_w;
     P_ss = First_Bounce(REFLECTION_SPHERE, MM, URU_calc, 0) * UR1_calc * (1-MM.f_r) + P_w;
@@ -1090,19 +1131,20 @@ empty sample port has $M_T=1$, just as it does with two spheres.
 With an empty sample port the beam crosses the sphere and is reflected by whatever is in
 the third port.  If its reflectance is $r_\cal$ then
 $$
-P_\cal = r_\cal G(0, r_\cal) P_i
+P_\cal = r_\cal G(e', r_\cal) P_i
 $$
+where $e'$ is zero unless the sample port has a wall.
 The values of $r_t$ and $r_\cal$ come from |Third_Port|.
 
 @ Collecting everything together.
 
 $$
-M_T = {P_s \over P_\cal} = {G({\tt URU} - {\tt URU}_\lost, r_t) \over r_\cal G(0, r_\cal)}{P_{ss}+P_{su} \over P_i}
+M_T = {P_s \over P_\cal} = {G({\tt URU} - {\tt URU}_\lost, r_t) \over r_\cal G(e', r_\cal)}{P_{ss}+P_{su} \over P_i}
 $$
 or
 $$
 M_T = {r_\first ({\tt UT1} - T_u - T_\lost) + r_t f_\unscat T_u \over r_\cal}\cdot
-{G({\tt URU} - {\tt URU}_\lost, r_t) \over G(0, r_\cal)}
+{G({\tt URU} - {\tt URU}_\lost, r_t) \over G(e', r_\cal)}
 $$
 
 @<Calc |M_T| for single beam sphere@>=
@@ -1116,7 +1158,7 @@ $$
     if (!SKIP_DISTANCE_CLAMP && UT1_calc < 0) UT1_calc = 0;
 
     G = Gain(TRANSMISSION_SPHERE, MM, URU_t_calc, r_third);
-    G_std = Gain(TRANSMISSION_SPHERE, MM, 0, r_cal);
+    G_std = Gain(TRANSMISSION_SPHERE, MM, Wall_Effect(MM).empty_t, r_cal);
 
     P_su = r_third * Tu * MM.fraction_of_tu_in_mt;
     P_ss = r_first * UT1_calc;
@@ -1167,9 +1209,14 @@ that hits the sphere wall first.  Since the exact details of how a
 dual beam spectrometer reports its measurements is unknown, it makes
 no sense to try and account for it.
 
+If the ports have walls, then the beam that hits the standard loses some light too.  This assumes that the
+sample and the standard are in ports with the same wall.
+
 @<Calc |M_R| and |M_T| for dual beam sphere@>=
 {
     *M_R     = UR1_calc;
+    if (MM.effect.known && MM.effect.standard_direct > 0)
+        *M_R *= MM.rstd_r / MM.effect.standard_direct;
     *M_T     = UT1_calc;
 }
 
@@ -1181,14 +1228,15 @@ double integrating sphere formulas are slightly more complicated.
 The normalized sphere measurements for two spheres are
 
 $$
-M_R = r_\std {R(\rdirect,\rdiffuse,\tdirect,\tdiffuse) - R(0,0,0,0)
-\over R(r_\std,r_\std,0,0) - R(0,0,0,0)}
+M_R = r_\std {R(\rdirect,\rdiffuse,\tdirect,\tdiffuse) - R(0,e,0,0)
+\over R(s_{\rm direct},s_{\rm diffuse},0,0) - R(0,e,0,0)}
 $$
 and
 $$
 M_T = {T(\rdirect,\rdiffuse,\tdirect,\tdiffuse) - T(0,0,0,0)
-                   \over T(0,0,1,1) - T(0,0,0,0)}
+                   \over T(0,c,1,t_c) - T(0,e,0,0)}
 $$
+Without walls $s_{\rm direct}=s_{\rm diffuse}=r_\std$, $e=c=0$, and $t_c=1$.
 
 |T_0| is always zero because no light passes through a sample with |UT1=UTU=0|, and
 |R_0| is zero unless one has explicitly set the fraction |m.f_r| to be non-zero.
@@ -1197,16 +1245,19 @@ Unscattered light is treated exactly as it is for one sphere.  When the sample p
 all the light is unscattered, and it is reflected by $r_\cal$ in the third port
 of the second sphere.  Therefore the 100\% measurement is
 $$
-T(0,0,1,1) = \hbox{\it signal for } \rdirect=\tdirect=0,\quad R_u=0,\quad T_u=1,
-\quad \rdiffuse=0,\quad \tdiffuse=1,\quad r_t'=r_\cal
+T(0,c,1,t_c) = \hbox{\it signal for } \rdirect=\tdirect=0,\quad R_u=0,\quad T_u=1,
+\quad \rdiffuse=c,\quad \tdiffuse=t_c,\quad r_t'=r_\cal
 $$
 If the third port is open while the sample is measured, then the unscattered light is lost
 and $r_t'=0$.  Before version 4 all the light was treated as if it were scattered and
 the third port of the second sphere was always open.
 
+The spheres are assumed to be pushed together when the sample is removed, so that no light escapes between them.
+
 @<Calc |M_R| and |M_T| for two spheres@>=
 {
 double R_0, R_std, T_100, r_third, r_cal, Ru_calc, Tu_calc;
+struct wall_effect_type port = Wall_Effect(MM);
 
 Third_Port(MM, &r_third, &r_cal);
 
@@ -1219,9 +1270,9 @@ if (!SKIP_DISTANCE_CLAMP && UT1_calc < 0) UT1_calc = 0;
 Ru_calc = MM.fraction_of_ru_in_mr * Ru;
 Tu_calc = MM.fraction_of_tu_in_mt * Tu;
 
-R_0   = Two_Sphere_R(MM, 0, 0, 0, 0, 0, 0, 0, 0);
-R_std = Two_Sphere_R(MM, MM.rstd_r, MM.rstd_r, MM.rstd_r, 0, 0, 0, 0, 0);
-T_100 = Two_Sphere_T(MM, 0, 0, 0, 0, 1, 0, 1, r_cal);
+R_0   = Two_Sphere_R(MM, 0, port.empty_r, port.empty_t, 0, 0, 0, 0, 0);
+R_std = Two_Sphere_R(MM, port.standard_direct, port.standard_diffuse, port.empty_t, 0, 0, 0, 0, 0);
+T_100 = Two_Sphere_T(MM, 0, port.joined_r, port.joined_t, 0, port.joined_through, 0, 1, r_cal);
 
 *M_R = MM.rstd_r * (Two_Sphere_R(MM, UR1_calc, URU_calc, URU_t_calc, UT1_calc, UTU_calc,
                                  Ru_calc, Tu_calc, r_third) - R_0) / (R_std - R_0);

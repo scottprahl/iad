@@ -194,6 +194,48 @@ double Port_Diameter(double a_port, double d_sphere)
     return 2 * d_sphere * sqrt(a_port * (1 - a_port));
 }
 
+int Has_Port_Walls(struct measure_type m)
+{
+    return m.num_spheres > 0 && (m.wall_r.length > 0 || m.wall_t.length > 0);
+}
+
+int Beam_Hits_Port_Wall(struct measure_type m)
+{
+    double n[3], t[3];
+    double slope, shift = 0;
+    double sine = sqrt(1 - m.slab_cos_angle * m.slab_cos_angle);
+    double slop = 1 + 1e-9;
+    int i;
+
+    if (!Has_Port_Walls(m) || sine < 1e-9)
+        return FALSE;
+    if (m.slab_cos_angle < 1e-9)
+        return TRUE;
+    slope = sine / m.slab_cos_angle;
+
+    if (m.wall_r.length > 0 && m.d_beam / 2 + m.wall_r.length * slope > slop * Port_Diameter(m.as_r, m.d_sphere_r) / 2)
+        return TRUE;
+
+    if (m.wall_t.length <= 0)
+        return FALSE;
+
+    n[0] = m.slab_top_slide_index;
+    t[0] = m.slab_top_slide_thickness;
+    n[1] = m.slab_index;
+    t[1] = m.slab_thickness;
+    n[2] = m.slab_bottom_slide_index;
+    t[2] = m.slab_bottom_slide_thickness;
+    for (i = 0; i < 3; i++) {
+        if (n[i] == 1.0 && i != 1)
+            continue;
+        if (n[i] <= sine)
+            continue;
+        shift += t[i] * sine / sqrt(n[i] * n[i] - sine * sine);
+    }
+
+    return m.d_beam / 2 + shift + m.wall_t.length * slope > slop * Port_Diameter(m.as_t, m.d_sphere_t) / 2;
+}
+
 void Calculate_Mua_Musp(struct measure_type m, struct invert_type r, double *mus, double *musp, double *mua)
 {
     if (r.b == HUGE_VAL || isinf(r.b)) {

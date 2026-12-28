@@ -149,6 +149,7 @@ irrelevant.  |last_error| is therefore the only error there was.
     int warned_exit_port = 0;
     int read_status = 0;
     int warned_extra = 0;
+    int warned_wall = 0;
     int mc_unsettled = 0;
     int mc_total = 0;
     int file_index = 0;
@@ -185,6 +186,9 @@ irrelevant.  |last_error| is therefore the only error there was.
     double cl_lambda      = UNINITIALIZED;
     double cl_rwall_r     = UNINITIALIZED;
     double cl_rwall_t     = UNINITIALIZED;
+    double cl_wall_length_r = UNINITIALIZED;
+    double cl_wall_length_t = UNINITIALIZED;
+    double cl_wall_reflectance = UNINITIALIZED;
 
     double cl_search      = UNINITIALIZED;
     double cl_mus0        = UNINITIALIZED;
@@ -205,7 +209,7 @@ irrelevant.  |last_error| is therefore the only error there was.
 
     clock_t start_time=clock();
     char command_line_options[] =
-             "1:2:a:A:b:B:c:C:d:D:e:E:f:F:g:G:hH:i:j:Jl:L:M:n:N:o:p:q:r:R:s:S:t:T:u:vV:w:W:x:Xz";
+             "1:2:a:A:b:B:c:C:d:D:e:E:f:F:g:G:hH:i:j:JK:l:L:M:n:N:o:p:q:r:R:s:S:t:T:u:vV:w:W:x:Xy:Y:z";
     char *command_line = NULL;
 
 @ I want to include the command line to the output file.  To do this, we need to save
@@ -642,6 +646,36 @@ that this strips any quotes from the command line.
                 cl_method=COMPARISON;
                 break;
 
+            case 'y':
+                cl_wall_length_r = my_strtod(optarg);
+                if (!(cl_wall_length_r >= 0)) {
+                    fprintf(stderr, "Error in the command line\n");
+                    fprintf(stderr, "    refl port wall length '-y %s'\n", optarg);
+                    fprintf(stderr, "    must not be negative\n");
+                    exit(EXIT_FAILURE);
+                }
+                break;
+
+            case 'Y':
+                cl_wall_length_t = my_strtod(optarg);
+                if (!(cl_wall_length_t >= 0)) {
+                    fprintf(stderr, "Error in the command line\n");
+                    fprintf(stderr, "    trans port wall length '-Y %s'\n", optarg);
+                    fprintf(stderr, "    must not be negative\n");
+                    exit(EXIT_FAILURE);
+                }
+                break;
+
+            case 'K':
+                cl_wall_reflectance = my_strtod(optarg);
+                if (!(cl_wall_reflectance >= 0 && cl_wall_reflectance <= 1)) {
+                    fprintf(stderr, "Error in the command line\n");
+                    fprintf(stderr, "    port wall reflectance '-K %s'\n", optarg);
+                    fprintf(stderr, "    must be between 0 and 1\n");
+                    exit(EXIT_FAILURE);
+                }
+                break;
+
             case 'z':
                 cl_forward_calc = 1;
                 process_command_line=1;
@@ -735,6 +769,11 @@ specified, then the thickness is assumed infinite.
     r.slab.g = r.g;
 
     @<Warn if the exit port does not suit the unscattered light@>@;
+    @<Warn if the port walls are ignored@>@;
+    if (Beam_Hits_Port_Wall(m) && MAX_MC_iterations != 0) {
+        print_long_error(IAD_BEAM_HITS_PORT_WALL);
+        exit(EXIT_FAILURE);
+    }
 
     {
         double mu_s, mu_sp, mu_a, m_r, m_t;
@@ -846,6 +885,11 @@ The old call also overwrote |uru| and |utu|, which |RT| had just computed.
            Port_Diameter(m.ad_r, m.d_sphere_r));
     printf("                 detector reflectance = %7.1f %%\n", m.rd_r * 100);
     printf("                     wall reflectance = %7.1f %%\n", m.rw_r * 100);
+    if (Has_Port_Walls(m)) {
+        printf("                     port wall length = %7.1f mm\n", m.wall_r.length);
+        printf("                port wall reflectance = %7.1f %%\n",
+               100 * (m.wall_r.reflectance == UNINITIALIZED ? m.rw_r : m.wall_r.reflectance));
+    }
     printf("                 calibration standard = %7.1f %%\n", m.rstd_r * 100);
 }
 
@@ -862,6 +906,11 @@ The old call also overwrote |uru| and |utu|, which |RT| had just computed.
            Port_Diameter(m.ad_t, m.d_sphere_t));
     printf("                 detector reflectance = %7.1f %%\n", m.rd_t * 100);
     printf("                     wall reflectance = %7.1f %%\n", m.rw_t * 100);
+    if (Has_Port_Walls(m)) {
+        printf("                     port wall length = %7.1f mm\n", m.wall_t.length);
+        printf("                port wall reflectance = %7.1f %%\n",
+               100 * (m.wall_t.reflectance == UNINITIALIZED ? m.rw_t : m.wall_t.reflectance));
+    }
     printf("                 calibration standard = %7.1f %%\n", m.rstd_t * 100);
 }
 
@@ -968,6 +1017,7 @@ if (use_mc) {
     r.a = r.slab.a;
     r.b = r.slab.b;
     r.g = g;
+    MC_Wall_Effect(&m);
     MC_Lost(m, r, 100000, &ur1, &ut1, &uru, &utu,
             &m.lost_r, &m.lost_t, &m.utu_lost);
 }
@@ -1132,6 +1182,7 @@ We scan for it explicitly before the "too many files" check.
     rt_total = 0;
     warned_exit_port = 0;
     warned_extra = 0;
+    warned_wall = 0;
     mc_unsettled = 0;
     mc_total = 0;
     if (Read_Header (stdin, &m, &params) != 0)
@@ -1193,8 +1244,10 @@ measurements.
         if (m.m_t != 0 || m.num_spheres == 2) {
             @<Warn if the exit port does not suit the unscattered light@>@;
         }
+        @<Warn if the port walls are ignored@>@;
         @<Write Header @>@;
 
+        m.effect.known = FALSE;
         m.lost_r.direct = 0;
         m.lost_r.diffuse = 0;
     m.lost_t.diffuse = 0;
@@ -1556,8 +1609,10 @@ the last good estimate rather than passed off as a converged answer.
     struct lost_type lost_r = m.lost_r;
     struct lost_type lost_t = m.lost_t;
     double utu_lost = m.utu_lost;
+    struct wall_effect_type effect = m.effect;
 
     m = good_m;
+    m.effect = effect;
     m.lost_r = lost_r;
     m.lost_t = lost_t;
     m.utu_lost = utu_lost;
@@ -2040,6 +2095,31 @@ first sphere rather than anything to do with the second sphere at all, so
     if (cl_rwall_t != UNINITIALIZED)
         m.rw_t = cl_rwall_t;
 
+@ The wall of a sample port can be given with every kind of sphere description.
+
+@<Command-line changes to |m|@>=
+    if (cl_wall_length_r != UNINITIALIZED)
+        m.wall_r.length = cl_wall_length_r;
+
+    if (cl_wall_length_t != UNINITIALIZED)
+        m.wall_t.length = cl_wall_length_t;
+
+    if (cl_wall_reflectance != UNINITIALIZED) {
+        m.wall_r.reflectance = cl_wall_reflectance;
+        m.wall_t.reflectance = cl_wall_reflectance;
+    }
+
+@ The effect of the port walls is part of the lost light, so it is found by Monte Carlo.  Without
+spheres there are no ports.
+
+@<Warn if the port walls are ignored@>=
+    if (!warned_wall && cl_verbosity > 0 && (m.wall_r.length > 0 || m.wall_t.length > 0) &&
+        (m.num_spheres == 0 || MAX_MC_iterations == 0)) {
+        warned_wall = 1;
+        fprintf(stderr, "Warning: the port walls (-y and -Y) are ignored because %s.\n",
+            (m.num_spheres == 0) ? "no spheres are used" : "-M 0 turns off lost light");
+    }
+
 @ Saying a sphere was used says nothing about its size.  Without \.{-1} the
 sphere keeps whatever |Initialize_Measure| left behind, and its sample port is
 zero --- a sphere with no hole for the sample.  Every geometry test then reads
@@ -2132,6 +2212,7 @@ fprintf(stdout, "                   # = 3, baffle for both R and T spheres (defa
 fprintf(stdout, "  -i #             incident angle in degrees\n");
 fprintf(stdout, "  -j #             use this reduced scattering coefficient, even if g changes \n");
 fprintf(stdout, "  -J               generate grid after inverse calculation\n");
+fprintf(stdout, "  -K #             reflectance of the port walls (default: same as the sphere wall)\n");
 fprintf(stdout, "  -l #             wavelength limits\n");
 fprintf(stdout, "  -L #             specify the wavelength lambda\n");
 fprintf(stdout, "  -M #             limit number of Monte Carlo iterations\n");
@@ -2158,6 +2239,8 @@ fprintf(stdout, "                       one sphere is used at a time, unless -W 
 fprintf(stdout, "  -W #             wall reflectivity for transmission sphere\n");
 fprintf(stdout, "  -x #             set debugging level\n");
 fprintf(stdout, "  -X               dual beam configuration\n");
+fprintf(stdout, "  -y #             length of the wall of the sample port in the reflection sphere\n");
+fprintf(stdout, "  -Y #             length of the wall of the sample port in the transmission sphere\n");
 fprintf(stdout, "  -z               do forward calculation\n");
 fprintf(stdout, "Examples:\n");
 fprintf(stdout, "  iad file.rxt              Results will be put in file.txt\n");
@@ -2479,6 +2562,7 @@ static char what_char(int err)
     if (err == IAD_SAMPLE_PORTS_DIFFER)            return 'P';
     if (err == IAD_BEAM_TOO_BIG_FOR_EXIT_PORT)     return 'P';
     if (err == IAD_BEAM_NOT_VALID)                 return 'P';
+    if (err == IAD_BEAM_HITS_PORT_WALL)            return 'P';
     return '?';
 }
 
@@ -2524,6 +2608,10 @@ static void print_long_error(int err)
         fprintf(stderr, "    with -C 0 all the unscattered light must leave;\n");
         fprintf(stderr, "    check the beam diameter and the exit port size, or\n");
         fprintf(stderr, "    use -C 1 if the port was closed or held the standard\n"); break;
+    case IAD_BEAM_HITS_PORT_WALL:
+        fprintf(stderr, "Failed Search, the tilted beam hits the wall of a sample port\n");
+        fprintf(stderr, "    check the angle (-i), the beam diameter, the sample port,\n");
+        fprintf(stderr, "    and the lengths of the port walls (-y and -Y)\n"); break;
     case IAD_SAMPLE_PORTS_DIFFER:
         fprintf(stderr, "Failed Search, the two spheres disagree about the sample port\n");
         fprintf(stderr, "    the sample sits in one hole, so both sphere blocks\n");

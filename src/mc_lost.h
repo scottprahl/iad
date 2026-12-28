@@ -2,30 +2,13 @@
 
 #define MC_LOST_TOLERANCE 1e-4
 
-typedef struct port_wall_type {
-    double length;
-    double reflectance;
-} MC_port_wall_type;
-
-typedef struct wall_effect_type {
-    double standard_direct;
-    double standard_diffuse;
-    double empty_diffuse;
-} MC_wall_effect_type;
-
 void MC_Set_Seed(unsigned long seed);
 
 void MC_Lost(struct measure_type m, struct invert_type r, long n_photons,
     double *ur1, double *ut1, double *uru, double *utu,
     struct lost_type *lost_r, struct lost_type *lost_t, double *utu_lost);
 
-void MC_Lost_Behind_Walls(struct measure_type m, struct invert_type r, long n_photons,
-    struct port_wall_type wall_r, struct port_wall_type wall_t,
-    double *ur1, double *ut1, double *uru, double *utu,
-    struct lost_type *lost_r, struct lost_type *lost_t, double *utu_lost);
-
-void MC_Standard_Behind_Wall(long n_photons, double r_std, double d_port, double d_beam,
-    struct port_wall_type wall, struct wall_effect_type *effect);
+void MC_Wall_Effect(struct measure_type *m);
 
 void MC_RT(struct AD_slab_type s, long n_photons, double t_sample,
     double t_top_slide, double t_bottom_slide, double *UR1, double *UT1, double *URU, double *UTU);

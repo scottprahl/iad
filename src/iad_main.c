@@ -88,6 +88,7 @@ static void print_usage(void)
     fprintf(stdout, "  -i #             incident angle in degrees\n");
     fprintf(stdout, "  -j #             use this reduced scattering coefficient, even if g changes \n");
     fprintf(stdout, "  -J               generate grid after inverse calculation\n");
+    fprintf(stdout, "  -K #             reflectance of the port walls (default: same as the sphere wall)\n");
     fprintf(stdout, "  -l #             wavelength limits\n");
     fprintf(stdout, "  -L #             specify the wavelength lambda\n");
     fprintf(stdout, "  -M #             limit number of Monte Carlo iterations\n");
@@ -114,6 +115,8 @@ static void print_usage(void)
     fprintf(stdout, "  -W #             wall reflectivity for transmission sphere\n");
     fprintf(stdout, "  -x #             set debugging level\n");
     fprintf(stdout, "  -X               dual beam configuration\n");
+    fprintf(stdout, "  -y #             length of the wall of the sample port in the reflection sphere\n");
+    fprintf(stdout, "  -Y #             length of the wall of the sample port in the transmission sphere\n");
     fprintf(stdout, "  -z               do forward calculation\n");
     fprintf(stdout, "Examples:\n");
     fprintf(stdout, "  iad file.rxt              Results will be put in file.txt\n");
@@ -278,6 +281,8 @@ static char what_char(int err)
         return 'P';
     if (err == IAD_BEAM_NOT_VALID)
         return 'P';
+    if (err == IAD_BEAM_HITS_PORT_WALL)
+        return 'P';
     return '?';
 }
 
@@ -324,6 +329,11 @@ static void print_long_error(int err)
         fprintf(stderr, "    with -C 0 all the unscattered light must leave;\n");
         fprintf(stderr, "    check the beam diameter and the exit port size, or\n");
         fprintf(stderr, "    use -C 1 if the port was closed or held the standard\n");
+        break;
+    case IAD_BEAM_HITS_PORT_WALL:
+        fprintf(stderr, "Failed Search, the tilted beam hits the wall of a sample port\n");
+        fprintf(stderr, "    check the angle (-i), the beam diameter, the sample port,\n");
+        fprintf(stderr, "    and the lengths of the port walls (-y and -Y)\n");
         break;
     case IAD_SAMPLE_PORTS_DIFFER:
         fprintf(stderr, "Failed Search, the two spheres disagree about the sample port\n");
@@ -641,6 +651,7 @@ int main(int argc, char **argv)
     int warned_exit_port = 0;
     int read_status = 0;
     int warned_extra = 0;
+    int warned_wall = 0;
     int mc_unsettled = 0;
     int mc_total = 0;
     int file_index = 0;
@@ -677,6 +688,9 @@ int main(int argc, char **argv)
     double cl_lambda = UNINITIALIZED;
     double cl_rwall_r = UNINITIALIZED;
     double cl_rwall_t = UNINITIALIZED;
+    double cl_wall_length_r = UNINITIALIZED;
+    double cl_wall_length_t = UNINITIALIZED;
+    double cl_wall_reflectance = UNINITIALIZED;
 
     double cl_search = UNINITIALIZED;
     double cl_mus0 = UNINITIALIZED;
@@ -698,7 +712,8 @@ int main(int argc, char **argv)
     double cl_wave_limit[2] = { UNINITIALIZED, UNINITIALIZED };
 
     clock_t start_time = clock();
-    char command_line_options[] = "1:2:a:A:b:B:c:C:d:D:e:E:f:F:g:G:hH:i:j:Jl:L:M:n:N:o:p:q:r:R:s:S:t:T:u:vV:w:W:x:Xz";
+    char command_line_options[] =
+        "1:2:a:A:b:B:c:C:d:D:e:E:f:F:g:G:hH:i:j:JK:l:L:M:n:N:o:p:q:r:R:s:S:t:T:u:vV:w:W:x:Xy:Y:z";
     char *command_line = NULL;
 
     {
@@ -1132,6 +1147,36 @@ int main(int argc, char **argv)
             cl_method = COMPARISON;
             break;
 
+        case 'y':
+            cl_wall_length_r = my_strtod(optarg);
+            if (!(cl_wall_length_r >= 0)) {
+                fprintf(stderr, "Error in the command line\n");
+                fprintf(stderr, "    refl port wall length '-y %s'\n", optarg);
+                fprintf(stderr, "    must not be negative\n");
+                exit(EXIT_FAILURE);
+            }
+            break;
+
+        case 'Y':
+            cl_wall_length_t = my_strtod(optarg);
+            if (!(cl_wall_length_t >= 0)) {
+                fprintf(stderr, "Error in the command line\n");
+                fprintf(stderr, "    trans port wall length '-Y %s'\n", optarg);
+                fprintf(stderr, "    must not be negative\n");
+                exit(EXIT_FAILURE);
+            }
+            break;
+
+        case 'K':
+            cl_wall_reflectance = my_strtod(optarg);
+            if (!(cl_wall_reflectance >= 0 && cl_wall_reflectance <= 1)) {
+                fprintf(stderr, "Error in the command line\n");
+                fprintf(stderr, "    port wall reflectance '-K %s'\n", optarg);
+                fprintf(stderr, "    must be between 0 and 1\n");
+                exit(EXIT_FAILURE);
+            }
+            break;
+
         case 'z':
             cl_forward_calc = 1;
             process_command_line = 1;
@@ -1345,6 +1390,17 @@ int main(int argc, char **argv)
     if (cl_lambda != UNINITIALIZED)
         m.lambda = cl_lambda;
 
+    if (cl_wall_length_r != UNINITIALIZED)
+        m.wall_r.length = cl_wall_length_r;
+
+    if (cl_wall_length_t != UNINITIALIZED)
+        m.wall_t.length = cl_wall_length_t;
+
+    if (cl_wall_reflectance != UNINITIALIZED) {
+        m.wall_r.reflectance = cl_wall_reflectance;
+        m.wall_t.reflectance = cl_wall_reflectance;
+    }
+
     Initialize_Result(m, &r, TRUE);
 
     if (cl_forward_calc != UNINITIALIZED) {
@@ -1482,6 +1538,18 @@ int main(int argc, char **argv)
             }
         }
 
+        if (!warned_wall && cl_verbosity > 0 && (m.wall_r.length > 0 || m.wall_t.length > 0) &&
+            (m.num_spheres == 0 || MAX_MC_iterations == 0)) {
+            warned_wall = 1;
+            fprintf(stderr, "Warning: the port walls (-y and -Y) are ignored because %s.\n",
+                (m.num_spheres == 0) ? "no spheres are used" : "-M 0 turns off lost light");
+        }
+
+        if (Beam_Hits_Port_Wall(m) && MAX_MC_iterations != 0) {
+            print_long_error(IAD_BEAM_HITS_PORT_WALL);
+            exit(EXIT_FAILURE);
+        }
+
         {
             double mu_s, mu_sp, mu_a, m_r, m_t;
             double ur1, ut1, uru, utu, ru, tu;
@@ -1551,6 +1619,11 @@ int main(int argc, char **argv)
                             Port_Diameter(m.ad_r, m.d_sphere_r));
                         printf("                 detector reflectance = %7.1f %%\n", m.rd_r * 100);
                         printf("                     wall reflectance = %7.1f %%\n", m.rw_r * 100);
+                        if (Has_Port_Walls(m)) {
+                            printf("                     port wall length = %7.1f mm\n", m.wall_r.length);
+                            printf("                port wall reflectance = %7.1f %%\n",
+                                100 * (m.wall_r.reflectance == UNINITIALIZED ? m.rw_r : m.wall_r.reflectance));
+                        }
                         printf("                 calibration standard = %7.1f %%\n", m.rstd_r * 100);
                     }
 
@@ -1568,6 +1641,11 @@ int main(int argc, char **argv)
                                 Port_Diameter(m.ad_t, m.d_sphere_t));
                             printf("                 detector reflectance = %7.1f %%\n", m.rd_t * 100);
                             printf("                     wall reflectance = %7.1f %%\n", m.rw_t * 100);
+                            if (Has_Port_Walls(m)) {
+                                printf("                     port wall length = %7.1f mm\n", m.wall_t.length);
+                                printf("                port wall reflectance = %7.1f %%\n",
+                                    100 * (m.wall_t.reflectance == UNINITIALIZED ? m.rw_t : m.wall_t.reflectance));
+                            }
                             printf("                 calibration standard = %7.1f %%\n", m.rstd_t * 100);
                         }
 
@@ -1825,6 +1903,13 @@ int main(int argc, char **argv)
 
                 }
 
+                if (!warned_wall && cl_verbosity > 0 && (m.wall_r.length > 0 || m.wall_t.length > 0) &&
+                    (m.num_spheres == 0 || MAX_MC_iterations == 0)) {
+                    warned_wall = 1;
+                    fprintf(stderr, "Warning: the port walls (-y and -Y) are ignored because %s.\n",
+                        (m.num_spheres == 0) ? "no spheres are used" : "-M 0 turns off lost light");
+                }
+
                 if (rt_total == 1 && cl_verbosity > 0) {
                     Write_Header(m, r, params, command_line);
                     if (MAX_MC_iterations > 0) {
@@ -1841,6 +1926,7 @@ int main(int argc, char **argv)
                     print_results_header(stdout);
                 }
 
+                m.effect.known = FALSE;
                 m.lost_r.direct = 0;
                 m.lost_r.diffuse = 0;
                 m.lost_t.diffuse = 0;
@@ -2087,8 +2173,10 @@ int main(int argc, char **argv)
                                 struct lost_type lost_r = m.lost_r;
                                 struct lost_type lost_t = m.lost_t;
                                 double utu_lost = m.utu_lost;
+                                struct wall_effect_type effect = m.effect;
 
                                 m = good_m;
+                                m.effect = effect;
                                 m.lost_r = lost_r;
                                 m.lost_t = lost_t;
                                 m.utu_lost = utu_lost;
@@ -2148,8 +2236,10 @@ int main(int argc, char **argv)
                                 struct lost_type lost_r = m.lost_r;
                                 struct lost_type lost_t = m.lost_t;
                                 double utu_lost = m.utu_lost;
+                                struct wall_effect_type effect = m.effect;
 
                                 m = good_m;
+                                m.effect = effect;
                                 m.lost_r = lost_r;
                                 m.lost_t = lost_t;
                                 m.utu_lost = utu_lost;
@@ -2425,12 +2515,24 @@ int main(int argc, char **argv)
     if (cl_lambda != UNINITIALIZED)
         m.lambda = cl_lambda;
 
+    if (cl_wall_length_r != UNINITIALIZED)
+        m.wall_r.length = cl_wall_length_r;
+
+    if (cl_wall_length_t != UNINITIALIZED)
+        m.wall_t.length = cl_wall_length_t;
+
+    if (cl_wall_reflectance != UNINITIALIZED) {
+        m.wall_r.reflectance = cl_wall_reflectance;
+        m.wall_t.reflectance = cl_wall_reflectance;
+    }
+
     Initialize_Result(m, &r, TRUE);
 
     params = 0;
     rt_total = 0;
     warned_exit_port = 0;
     warned_extra = 0;
+    warned_wall = 0;
     mc_unsettled = 0;
     mc_total = 0;
     if (Read_Header(stdin, &m, &params) != 0)
@@ -2632,6 +2734,17 @@ int main(int argc, char **argv)
         if (cl_lambda != UNINITIALIZED)
             m.lambda = cl_lambda;
 
+        if (cl_wall_length_r != UNINITIALIZED)
+            m.wall_r.length = cl_wall_length_r;
+
+        if (cl_wall_length_t != UNINITIALIZED)
+            m.wall_t.length = cl_wall_length_t;
+
+        if (cl_wall_reflectance != UNINITIALIZED) {
+            m.wall_r.reflectance = cl_wall_reflectance;
+            m.wall_t.reflectance = cl_wall_reflectance;
+        }
+
         {
 
             double mu_a = 0;
@@ -2777,6 +2890,13 @@ int main(int argc, char **argv)
 
                 }
 
+                if (!warned_wall && cl_verbosity > 0 && (m.wall_r.length > 0 || m.wall_t.length > 0) &&
+                    (m.num_spheres == 0 || MAX_MC_iterations == 0)) {
+                    warned_wall = 1;
+                    fprintf(stderr, "Warning: the port walls (-y and -Y) are ignored because %s.\n",
+                        (m.num_spheres == 0) ? "no spheres are used" : "-M 0 turns off lost light");
+                }
+
                 if (rt_total == 1 && cl_verbosity > 0) {
                     Write_Header(m, r, params, command_line);
                     if (MAX_MC_iterations > 0) {
@@ -2793,6 +2913,7 @@ int main(int argc, char **argv)
                     print_results_header(stdout);
                 }
 
+                m.effect.known = FALSE;
                 m.lost_r.direct = 0;
                 m.lost_r.diffuse = 0;
                 m.lost_t.diffuse = 0;
@@ -3039,8 +3160,10 @@ int main(int argc, char **argv)
                                 struct lost_type lost_r = m.lost_r;
                                 struct lost_type lost_t = m.lost_t;
                                 double utu_lost = m.utu_lost;
+                                struct wall_effect_type effect = m.effect;
 
                                 m = good_m;
+                                m.effect = effect;
                                 m.lost_r = lost_r;
                                 m.lost_t = lost_t;
                                 m.utu_lost = utu_lost;
@@ -3100,8 +3223,10 @@ int main(int argc, char **argv)
                                 struct lost_type lost_r = m.lost_r;
                                 struct lost_type lost_t = m.lost_t;
                                 double utu_lost = m.utu_lost;
+                                struct wall_effect_type effect = m.effect;
 
                                 m = good_m;
+                                m.effect = effect;
                                 m.lost_r = lost_r;
                                 m.lost_t = lost_t;
                                 m.utu_lost = utu_lost;
@@ -3215,6 +3340,7 @@ int main(int argc, char **argv)
                     r.a = r.slab.a;
                     r.b = r.slab.b;
                     r.g = g;
+                    MC_Wall_Effect(&m);
                     MC_Lost(m, r, 100000, &ur1, &ut1, &uru, &utu, &m.lost_r, &m.lost_t, &m.utu_lost);
                 }
 
