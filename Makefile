@@ -3,7 +3,7 @@
 #
 
 export VERSION = 4-0-0
-export VERSION_DATE = 29 Jul 2026
+export VERSION_DATE = 1 Jan 2027
 
 #Base directory for installation
 DESTDIR=/usr/local
