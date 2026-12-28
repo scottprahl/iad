@@ -36,7 +36,7 @@ field() {
 
 # impossible geometry is refused
 for bad in "-y -1" "-Y -1" "-y nan" "-y 2 -K 1.1" "-y 2 -K -0.1" "-y 2 -R 2" "-y 2 -S 3" \
-    "-y 2 -P 10 -B 11" "-y 6 -P 10 -B 4 -i 45" "-y 2 -P 0" "-y 2 -S 2 -P 10 -Q 12" "-y 2 -C" "-y 2 -f"; do
+    "-y 2 -P 10 -B 11" "-y 6 -P 10 -B 4 -i 45" "-y 2 -P 0" "-y 2 -S 2 -P 10 -Q 12" "-y 2 -C" "-y 2 -f" "-c" "-Y 2 -W 2"; do
     # shellcheck disable=SC2086
     if "$MC_LOST_EXECUTABLE" -p 100 $bad >/dev/null 2>&1; then
         fail "mc_lost $bad should fail"
@@ -59,8 +59,8 @@ while read -r ratio white back through; do
     near "light returned by wall, L/D=$ratio r=$white" 0.004 "$(field 11 "$out" | sed 's/^-//')" "$back"
     near "light through wall, L/D=$ratio r=$white" 0.004 "$(field 12 "$out" | awk '{ print 1 - $1 }')" "$through"
     # shellcheck disable=SC2086
-    out=$(mc $clear -L -y "$length" -K "$white")
-    near "empty port, L/D=$ratio r=$white" 0.005 "$(field 8 "$out")" "$back"
+    out=$(mc $clear -c -y "$length" -K "$white")
+    near "empty port, L/D=$ratio r=$white" 0.005 "$(field 3 "$out")" "$back"
 done <<'TABLE'
 0.05 1    0.0476 0.9524
 0.1  1    0.091  0.909
@@ -78,20 +78,28 @@ TABLE
 
 # Light from a white standard behind a white wall has nowhere else to go
 # shellcheck disable=SC2086
-out=$(mc $clear -L -y 5 -Y 3 -K 1 -R 1)
-near "white standard in beam" 1e-8 "$(field 6 "$out")" 1
-near "white standard in diffuse light" 1e-8 "$(field 7 "$out")" 1
+out=$(mc $clear -c -y 5 -Y 3 -K 1 -R 1)
+near "white standard in beam" 1e-8 "$(field 1 "$out")" 1
+near "white standard in diffuse light" 1e-8 "$(field 2 "$out")" 1
 
 # The same standard behind a black wall is seen only by light that misses the wall twice.  The beam is
 # narrow, and light from the center misses the wall when tan(angle) < R/L.
-out=$(mc -L -P 10 -Q 10 -B 0.01 -y 5 -K 0 -R 0.9 -t 0.001 -b 0 -p 400000)
-near "standard behind black wall" 0.004 "$(field 6 "$out")" 0.45
-same "empty port with black wall" "$(field 8 "$out")" "0.000000000"
+out=$(mc -c -P 10 -Q 10 -B 0.01 -y 5 -K 0 -R 0.9 -t 0.001 -b 0 -p 400000)
+near "standard behind black wall" 0.004 "$(field 1 "$out")" 0.45
+same "empty port with black wall" "$(field 3 "$out")" "0.000000000"
 
 # No light may vanish or appear when nothing absorbs and the sample is too thin to spread it
 out=$(mc -a 1 -b 1 -g 0 -n 1.4 -N 1 -T 0 -t 0.001 -B 3 -P 10 -y 3 -Y 5 -K 1 -S 2 -m -p 200000)
 near "energy in beam" 0.002 "$(echo "$out" | awk '{ print $9 + $10 }')" 0
 near "energy in diffuse light" 0.004 "$(echo "$out" | awk '{ print $11 + $12 }')" 0
+
+# Two empty ports of length 5 facing each other are one port with length 10, from Clausing again.  The
+# walls may have different reflectances.
+out=$(mc -c -S 2 -P 10 -y 5 -Y 5 -K 1)
+near "returned by joined ports" 0.003 "$(field 5 "$out")" 0.486
+near "through joined ports" 0.003 "$(field 7 "$out")" 0.514
+same "walls with different reflectances" "$(mc -c -P 10 -y 5 -Y 3 -K 0.5 -W 0.9 | awk '{ print $3, $4 }')" \
+    "$(mc -c -P 10 -y 5 -K 0.5 | awk '{ print $3 }') $(mc -c -P 10 -Y 3 -K 0.9 | awk '{ print $4 }')"
 
 # Light goes from one sphere to the other as easily as it comes back
 common="-a 0.99 -b 3 -g 0.5 -n 1.4 -t 2 -B 3 -P 10 -K 0.9 -S 2 -m -p 200000"

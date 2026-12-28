@@ -20,6 +20,11 @@ static void print_usage(int status)
     fprintf(stderr, "  -a #   albedo (0-1)\n");
     fprintf(stderr, "  -b #   optical thickness (>0)\n");
     fprintf(stderr, "  -B #   beam diameter\n");
+    fprintf(stderr, "  -c     only print the calibration that iad would use with port walls\n");
+    fprintf(stderr, "           standard in beam, standard in diffuse light,\n");
+    fprintf(stderr, "           empty port of reflection sphere, empty port of transmission sphere,\n");
+    fprintf(stderr, "           and for -S 2 the empty ports facing each other: light returned to\n");
+    fprintf(stderr, "           each sphere, and light getting through\n");
     fprintf(stderr, "  -C     do collimated beam test\n");
     fprintf(stderr, "  -D     do diffuse beam test\n");
     fprintf(stderr, "  -E #   optical depth of top slide (only with -L)\n");
@@ -30,14 +35,9 @@ static void print_usage(int status)
     fprintf(stderr, "  -i #   light is incident at this angle in degrees\n");
     fprintf(stderr, "  -j #   index of refraction of bottom slide (default: same as -N)\n");
     fprintf(stderr, "  -k #   thickness of bottom slide (default: same as -T)\n");
-    fprintf(stderr, "  -K #   reflectance of the port walls (default: 1)\n");
+    fprintf(stderr, "  -K #   reflectance of the port walls (default: 1), see -W\n");
     fprintf(stderr, "  -L     only print the lost light that iad would use\n");
     fprintf(stderr, "           UR1 UT1 URU UTU URU(seen by transmission sphere)\n");
-    fprintf(stderr, "           with a port wall there are seven more values for the calibration\n");
-    fprintf(stderr, "           standard in beam, standard in diffuse light,\n");
-    fprintf(stderr, "           empty port of reflection sphere, empty port of transmission sphere,\n");
-    fprintf(stderr, "           and for -S 2 the empty ports facing each other: light returned to\n");
-    fprintf(stderr, "           each sphere, and light getting through\n");
     fprintf(stderr, "           photons are divided between direct and diffuse light\n");
     fprintf(stderr, "  -m     machine output only\n");
     fprintf(stderr, "  -n #   specify index of refraction of slab\n");
@@ -50,6 +50,7 @@ static void print_usage(int status)
     fprintf(stderr, "  -S #   spheres used at the same time, 1 or 2, only matters for port walls (default: 1)\n");
     fprintf(stderr, "  -t #   thickness of sample\n");
     fprintf(stderr, "  -T #   thickness of glass slide\n");
+    fprintf(stderr, "  -W #   reflectance of the port wall of the transmission sphere (default: same as -K)\n");
     fprintf(stderr, "  -X     comparison method, so no diffuse lost light (only with -L)\n");
     fprintf(stderr, "  -y #   length of the port wall of the reflection sphere (default: 0)\n");
     fprintf(stderr, "  -Y #   length of the port wall of the transmission sphere (default: 0)\n");
@@ -73,6 +74,8 @@ static void check_walls(struct port_wall_type wall_r, struct port_wall_type wall
         problem = "The length of a port wall (-y or -Y) must not be negative";
     else if (!(wall_r.reflectance >= 0 && wall_r.reflectance <= 1))
         problem = "The reflectance of the port walls (-K) must be between 0 and 1";
+    else if (!(wall_t.reflectance >= 0 && wall_t.reflectance <= 1))
+        problem = "The reflectance of a port wall (-W) must be between 0 and 1";
     else if (!(r_std >= 0 && r_std <= 1))
         problem = "The reflectance of the standard (-R) must be between 0 and 1";
     else if (num_spheres != 1 && num_spheres != 2)
@@ -109,6 +112,7 @@ int main(int argc, char **argv)
     double b_top_loss = 0;      /* slide absorption is only for -L */
     double b_bottom_loss = UNINITIALIZED;
     int iad_losses = FALSE;
+    int calibration = FALSE;
     int flip_sample = FALSE;
     int method = SUBSTITUTION;
     int num_spheres = 1;
@@ -117,7 +121,7 @@ int main(int argc, char **argv)
     struct invert_type r;
     double r_std = 1;
     struct port_wall_type wall_r = { 0, 1 };
-    struct port_wall_type wall_t = { 0, 1 };
+    struct port_wall_type wall_t = { 0, UNINITIALIZED };
 
     /* bottom slide defaults to a copy of the top one; -j and -k override */
     double t_bottom_slide = UNINITIALIZED;
@@ -128,7 +132,7 @@ int main(int argc, char **argv)
     int collimated_rofr_test = FALSE;
     int diffuse_rofr_test = FALSE;
 
-    while ((c = getopt(argc, argv, "hva:b:B:CDE:fF:g:i:j:k:K:Ln:mN:p:P:Q:R:s:S:t:T:Xy:Y:")) != -1) {
+    while ((c = getopt(argc, argv, "hva:b:B:cCDE:fF:g:i:j:k:K:Ln:mN:p:P:Q:R:s:S:t:T:W:Xy:Y:")) != -1) {
         switch (c) {
 
         case 'a':
@@ -231,7 +235,14 @@ int main(int argc, char **argv)
 
         case 'K':
             wall_r.reflectance = strtod(optarg, NULL);
-            wall_t.reflectance = wall_r.reflectance;
+            break;
+
+        case 'W':
+            wall_t.reflectance = strtod(optarg, NULL);
+            break;
+
+        case 'c':
+            calibration = TRUE;
             break;
 
         case 'R':
@@ -269,9 +280,15 @@ int main(int argc, char **argv)
         b_bottom_loss = b_top_loss;
     if (dt_port == UNINITIALIZED)
         dt_port = dr_port;
+    if (wall_t.reflectance == UNINITIALIZED)
+        wall_t.reflectance = wall_r.reflectance;
 
     has_walls = (wall_r.length > 0 || wall_t.length > 0);
     check_walls(wall_r, wall_t, r_std, num_spheres, dr_port, dt_port);
+    if (calibration && !has_walls) {
+        fprintf(stderr, "-c needs a port wall (-y or -Y)\n");
+        exit(EXIT_FAILURE);
+    }
 
     memset(&m, 0, sizeof(m));
     memset(&r, 0, sizeof(r));
@@ -320,7 +337,14 @@ int main(int argc, char **argv)
         }
 
         MC_Set_Seed(seed);
-        MC_Wall_Effect(&m);
+        if (calibration || !iad_losses)
+            MC_Wall_Effect(&m);
+        if (calibration) {
+            printf("%.9f %.9f %.9f %.9f %.9f %.9f %.9f\n", m.effect.standard_direct, m.effect.standard_diffuse,
+                m.effect.empty_r, m.effect.empty_t, m.effect.joined_r, m.effect.joined_t, m.effect.joined_through);
+            exit(EXIT_SUCCESS);
+        }
+
         /* each kind of light gets n_photons, as it does without walls */
         MC_Lost(m, r, (iad_losses || n_photons < 0) ? n_photons : 2 * n_photons, &mc_ur1, &mc_ut1, &mc_uru, &mc_utu,
             &m.lost_r, &m.lost_t, &utu_lost);
@@ -328,9 +352,6 @@ int main(int argc, char **argv)
         if (iad_losses) {
             printf("%.9f %.9f %.9f %.9f %.9f", m.lost_r.direct, m.lost_t.direct, m.lost_r.diffuse, utu_lost,
                 m.lost_t.diffuse);
-            if (has_walls)
-                printf(" %.9f %.9f %.9f %.9f %.9f %.9f %.9f", m.effect.standard_direct, m.effect.standard_diffuse,
-                    m.effect.empty_r, m.effect.empty_t, m.effect.joined_r, m.effect.joined_t, m.effect.joined_through);
             printf("\n");
             exit(EXIT_SUCCESS);
         }
@@ -366,7 +387,8 @@ int main(int argc, char **argv)
             printf("# Port walls\n");
             printf("#     reflection length   %10.5f mm\n", wall_r.length);
             printf("#   transmission length   %10.5f mm\n", wall_t.length);
-            printf("#            reflectance  %10.5f\n", wall_r.reflectance);
+            printf("# reflection reflectance  %10.5f\n", wall_r.reflectance);
+            printf("# transmission reflectance%10.5f\n", wall_t.reflectance);
             printf("#       spheres at once   %10d\n", num_spheres);
         }
         printf("# Incidence angle         %10.5f\n", acos(mu0) * 180.0 / M_PI);
