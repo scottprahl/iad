@@ -2655,7 +2655,108 @@ L           r           t           u           w           W           R       
 \end{minipage}
 \end{center}
 
+\subsubsection{Examples}
+\label{examples}
+
+The layout is flexible, but there are three rules.  The header values must be in order, each row of measurements must be on its own
+line, and numbers are separated by spaces or tabs and never by commas.  The numbers in the header may be on one line or many.
+Every example here was calculated from known optical properties, so you can check that \iadprog{} finds them.
+
+\textit{A spectrum.}  The five numbers for a sphere fit nicely on one line.  The wall reflectance is different at each wavelength,
+so the \texttt{w} column is used and the wall reflectances in the header are ignored.
+
+{\scriptsize
+\begin{verbatim}
+IAD1
+1.4                    # index of the sample
+1.5                    # index of the slides
+1.0                    # [mm] thickness of the sample
+1.0                    # [mm] thickness of the slides
+2.0                    # [mm] diameter of the beam
+0.98                   # reflectance of the standard
+1                      # one sphere at a time
+150 25 12 5 0.97       # reflection sphere: sphere, sample, entrance, detector, wall
+150 25  0 5 0.97       # transmission sphere: sphere, sample, exit, detector, wall
+
+#lambda  M_R     M_T     r_w
+L        r       t       w
+500      0.3375  0.4667  0.96
+600      0.3305  0.5608  0.97
+700      0.2987  0.6236  0.98
+\end{verbatim}
+}
+If this is \texttt{spectrum.rxt}, then \texttt{iad -g 0.8 spectrum.rxt} produces
+
+{\scriptsize
+\begin{verbatim}
+  500.0  0.3375  0.3375  0.4667  0.4667  0.0499  1.4998  0.8000       *
+  600.0  0.3305  0.3305  0.5608  0.5608  0.0200  1.2001  0.8000       *
+  700.0  0.2987  0.2987  0.6236  0.6236  0.0098  1.0037  0.8000       *
+\end{verbatim}
+}
+The columns are the wavelength, measured and fitted $M_R$, measured and fitted $M_T$, $\mu_a$, $\mu_s'$, $g$, and the mark.
+The values used to make the data were $\mu_a=0.05$, 0.02, and 0.01 per mm and $\mu_s'=1.5$, 1.2, and 1.0 per mm.
+
+\textit{Different samples in one file.}  Anything that has a label can change from row to row.  Here three samples of the same
+material have different thicknesses.  The whole header is on one line, and a comment says which sample is which.
+
+{\scriptsize
+\begin{verbatim}
+IAD1 1.4 1.5 1 1 2 0.98 1  150 25 12 5 0.97  150 25 0 5 0.97
+#d    M_R     M_T
+d     r       t
+0.5   0.2302  0.6671   # thin
+1.0   0.3151  0.5032   # medium
+3.0   0.3972  0.1850   # thick
+\end{verbatim}
+}
+The results should agree, because the material is the same.  This is a good test of an experiment.
+
+{\scriptsize
+\begin{verbatim}
+      1  0.2302  0.2302  0.6671  0.6671  0.0499  1.4996  0.0000       *
+      2  0.3151  0.3151  0.5032  0.5032  0.0500  1.5013  0.0000       *
+      3  0.3972  0.3972  0.1850  0.1850  0.0500  1.4965  0.0000       *
+\end{verbatim}
+}
+The correct values are $\mu_a=0.05$ and $\mu_s'=1.5$ per mm.  There is no \texttt{L} column, so the first column is the row number.
+
+\textit{Only reflectance, with known absorption.}  When most of the absorption is from water, $\mu_a$ can be
+looked up.  The \texttt{A} column gives \iadprog{} the value for each wavelength, and then $M_R$ is enough to find the scattering.
+
+{\scriptsize
+\begin{verbatim}
+IAD1 1.4 1.5 5 1 2 0.98 1  150 25 12 5 0.97  150 25 0 5 0.97
+#lambda  M_R     mu_a
+L        r       A
+900      0.5216  0.007
+970      0.3503  0.045
+1000      0.3559  0.040
+\end{verbatim}
+}
+The sample is 5\,mm thick and the result is
+
+{\scriptsize
+\begin{verbatim}
+  900.0  0.5216  0.5216  0.0000  0.2675  0.0070  1.0000  0.0000       *
+  970.0  0.3503  0.3503  0.0000  0.1293  0.0450  0.9487  0.0000       *
+ 1000.0  0.3559  0.3559  0.0000  0.1480  0.0400  0.8993  0.0000       *
+\end{verbatim}
+}
+The correct values are $\mu_s'=1.0$, 0.95, and 0.9 per mm.  $M_T$ was not measured, so its first column is zero and the second
+is what it should have been.
+
+\textit{Data from a spreadsheet.}  Save the columns as \texttt{data.csv}, with one line of titles.  Put the header and the
+column labels in \texttt{header.txt}.  Then
+\begin{verbatim}
+  prompt> cp header.txt data.rxt
+  prompt> tail -n +2 data.csv | tr ',' ' ' >> data.rxt
+\end{verbatim}
+remove the titles, change the commas to spaces, and make a file that \iadprog{} can read.  An empty cell will be reported as a
+missing value, so leave out rows that are not complete.
+
 \subsubsection{Putting it all together}
+Table~\ref{fullexample} is a complete file with a comment for every value.
 \begin{table}
 \begin{center}
 \begin{minipage}{10cm}
@@ -2712,6 +2813,7 @@ with accurately calculated values for $M_R$ and $M_T$.  As a consequence
 the number of spheres has been set to zero.  Other test files in the
 \texttt{tests/rxt} directory, grouped by the number of spheres used, may be
 helpful starting templates for your data.}
+\label{fullexample}
 \end{table}
 
 \clearpage
@@ -3707,6 +3809,7 @@ For example, the output for the first data point from
                 prompt> iad -x 1 tests/rxt/2_sphere/sample_E.rxt
 \end{verbatim}
 includes this before any lost light is calculated (the first line is shortened)
+
 {\small
 \begin{verbatim}
 mu_a=0.4360, mu_s=1.3556, mus'=1.3556
@@ -3719,6 +3822,7 @@ mu_a=0.4360, mu_s=1.3556, mus'=1.3556
 \end{verbatim}
 }
 and this after the fourth Monte Carlo iteration
+
 {\small
 \begin{verbatim}
 mu_a=0.4328, mu_s=1.3587, mus'=1.3587
@@ -3739,6 +3843,7 @@ wider than the beam.
 
 \subsubsection{Displaying the choice of search}
 The \texttt{-x 32} option shows what \iadprog{} thinks is known, and what it decided to look for.
+
 {\small
 \begin{verbatim}
 SEARCH: starting with 2 measurement(s)
@@ -3758,6 +3863,7 @@ ones listed for \texttt{-s}, and \texttt{mu} is the cosine of the angle of incid
 
 \subsubsection{Displaying the starting point}
 The \texttt{-x 16} option shows the points that the search might start from.
+
 {\small
 \begin{verbatim}
 BEST: AGRID + PREV GUESSES
@@ -3783,6 +3889,7 @@ sample is a good match.  The \texttt{-x 64} option shows every calculation made 
 
 \subsubsection{Displaying the search}
 The \texttt{-x 4} option shows each guess and how well it matches (the columns are wider on the screen).
+
 {\footnotesize
 \begin{verbatim}
       a        b        g   |   M_R      calc  |   M_T      calc  | distance
@@ -3807,6 +3914,7 @@ The \texttt{-x 8} option shows the results after each Monte Carlo calculation.  
     prompt> iad -x 8 -l '699 701' lost_light_1_sphere.rxt
 \end{verbatim}
 gives (without the columns for the measurements, $\mu_s'$, and $g$)
+
 {\small
 \begin{verbatim}
     M_R     M_T |  calc  |  Lost   Lost   Lost   Lost  | MC    AD  Error
@@ -3839,6 +3947,7 @@ easiest to understand with \texttt{-z}
                -1 '200 25.4 12.7 5 0.98' -2 '200 25.4 0 5 0.98'
 \end{verbatim}
 which includes
+
 {\small
 \begin{verbatim}
 SPHERE: REFLECTION
