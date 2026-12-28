@@ -112,6 +112,9 @@ Inversion
 *   fix ``-r -t -a -b``, which could stop with an error before the remaining rows were done
 *   fix searches that stopped at zero absorption.  They failed, or reported no
     absorption, for measurements that can be matched exactly
+*   fix searches for a single optical depth in thick samples.  With one measurement and a
+    known ``a``, ``mu_a``, or ``mu_s``, they could jump over the answer and mark the row ``x``.
+    For example, ``iad -t 0.16 -a 0.995 -g 0.8`` failed
 *   replace the precomputed grid with an adaptive grid (``iad_agrid``) for initial guesses
 *   refine adaptive-grid cells that bracket the measurements, not just cells
     where the model bends.  A smooth cell containing the answer used to stay

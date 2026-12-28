@@ -45,6 +45,7 @@ int compare_guesses (const void *p1, const void *p2)
 }
 
     @<Definition for |search_with_restarts|@>@;
+    @<Definition for |best_optical_depth|@>@;
     @<Definition for |U_Find_Ba|@>@;
     @<Definition for |U_Find_Bs|@>@;
     @<Definition for |U_Find_A|@>@;
@@ -307,6 +308,39 @@ This is the most common case.
     free_dvector(y,1,3);
     free_dmatrix(p,1,3,1,2);
 
+@*1 Searching for one optical depth.
+|U_Find_Ba|, |U_Find_Bs|, and |U_Find_B| each vary one optical depth.  Once the sample
+is thick the calculated values hardly change, and so the error does not either.  A
+search that takes longer and longer steps can jump over the answer, land
+there, and never come back.
+
+Trying every factor of two between $2^{-20}$ and $2^{20}$ avoids this.  The answer
+is next to the best of these, and then |brent| finds it.  The result is
+the transformed optical depth; use |bcalc2b| to recover the real one.
+
+@<Definition for |best_optical_depth|@>=
+static double best_optical_depth(double (*f)(double), struct invert_type *r)
+{
+    double x, fx, best, fbest, result;
+    int i;
+
+    best = b2bcalc(pow(2.0, -20));
+    fbest = (*f)(best);
+    for (i = -19; i <= 20; i++) {
+        x = b2bcalc(pow(2.0, i));
+        fx = (*f)(x);
+        if (fx < fbest) {
+            fbest = fx;
+            best = x;
+        }
+    }
+
+    r->final_distance = brent(best-log(2.0), best, best+log(2.0), f, r->tolerance,
+                              &result, &r->AD_iterations);
+    r->AD_iterations += 41;
+    return result;
+}
+
 @*1 Fixed Absorption and Anisotropy.
 Typically, this routine is called when the absorption coefficient is
 known, the anisotropy is known, and the physical thickness of the sample
@@ -332,7 +366,7 @@ value of |ba| or $d \cdot \mu_a$ when the |Find_Bs_fn| is used.
 @ @<Definition for |U_Find_Bs|@>=
 @<Prototype for |U_Find_Bs|@>
 {
-    double ax, bx, cx, fa, fb, fc, bs;
+    double bs;
 
     if (Debug(DEBUG_SEARCH)) {
         fprintf(stderr,"SEARCH: Using U_Find_Bs()");
@@ -356,10 +390,7 @@ value of |ba| or $d \cdot \mu_a$ when the |Find_Bs_fn| is used.
 
     Set_Calc_State(m,*r);
 
-    ax = b2bcalc(0.1);
-    bx = b2bcalc(1.0);
-    mnbrak(&ax,&bx,&cx,&fa,&fb,&fc, Find_Bs_fn, &r->AD_iterations);
-    r->final_distance=brent(ax,bx,cx,Find_Bs_fn,r->tolerance,&bs, &r->AD_iterations);
+    bs = best_optical_depth(Find_Bs_fn, r);
 
     r->slab.a = bcalc2b(bs)/(bcalc2b(bs)+r->slab.b);
     r->slab.b = bcalc2b(bs) + r->slab.b;
@@ -382,7 +413,7 @@ value of |bs| or $d \cdot \mu_s$ when the |Find_Ba_fn| is used.
 @ @<Definition for |U_Find_Ba|@>=
 @<Prototype for |U_Find_Ba|@>
 {
-    double ax, bx, cx, fa, fb, fc, ba;
+    double ba;
 
     if (Debug(DEBUG_SEARCH)) {
         fprintf(stderr,"SEARCH: Using U_Find_Bs()");
@@ -406,10 +437,7 @@ value of |bs| or $d \cdot \mu_s$ when the |Find_Ba_fn| is used.
 
     Set_Calc_State(m,*r);
 
-    ax = b2bcalc(0.1);
-    bx = b2bcalc(1.0);
-    mnbrak(&ax,&bx,&cx,&fa,&fb,&fc, Find_Ba_fn, &r->AD_iterations);
-    r->final_distance=brent(ax,bx,cx,Find_Ba_fn,r->tolerance,&ba, &r->AD_iterations);
+    ba = best_optical_depth(Find_Ba_fn, r);
 
     r->slab.a = (r->slab.b)/(bcalc2b(ba)+r->slab.b);
     r->slab.b = bcalc2b(ba) + r->slab.b;
@@ -593,18 +621,9 @@ which of these cases we happen to have.
     @<Put final values in result@>@;
 }
 
-@ This could be improved tremendously.  I just don't want to
-mess with it at the moment.
-@<Iteratively solve for |b|@>=
+@ @<Iteratively solve for |b|@>=
 {
-    double x,ax,bx,cx,fa,fb,fc;
-
-    ax=b2bcalc(0.1);
-    bx=b2bcalc(10);
-
-    mnbrak(&ax,&bx,&cx,&fa,&fb,&fc, Find_B_fn, &r->AD_iterations);
-    r->final_distance=brent(ax,bx,cx,Find_B_fn,r->tolerance,&x, &r->AD_iterations);
-    r->slab.b = bcalc2b(x);
+    r->slab.b = bcalc2b(best_optical_depth(Find_B_fn, r));
     Set_Calc_State(m,*r);
 }
 

@@ -118,9 +118,30 @@ static void search_with_restarts(double **p, double *y, double tolerance,
     }
 }
 
+static double best_optical_depth(double (*f)(double), struct invert_type *r)
+{
+    double x, fx, best, fbest, result;
+    int i;
+
+    best = b2bcalc(pow(2.0, -20));
+    fbest = (*f) (best);
+    for (i = -19; i <= 20; i++) {
+        x = b2bcalc(pow(2.0, i));
+        fx = (*f) (x);
+        if (fx < fbest) {
+            fbest = fx;
+            best = x;
+        }
+    }
+
+    r->final_distance = brent(best - log(2.0), best, best + log(2.0), f, r->tolerance, &result, &r->AD_iterations);
+    r->AD_iterations += 41;
+    return result;
+}
+
 void U_Find_Ba(struct measure_type m, struct invert_type *r)
 {
-    double ax, bx, cx, fa, fb, fc, ba;
+    double ba;
 
     if (Debug(DEBUG_SEARCH)) {
         fprintf(stderr, "SEARCH: Using U_Find_Bs()");
@@ -144,10 +165,7 @@ void U_Find_Ba(struct measure_type m, struct invert_type *r)
 
     Set_Calc_State(m, *r);
 
-    ax = b2bcalc(0.1);
-    bx = b2bcalc(1.0);
-    mnbrak(&ax, &bx, &cx, &fa, &fb, &fc, Find_Ba_fn, &r->AD_iterations);
-    r->final_distance = brent(ax, bx, cx, Find_Ba_fn, r->tolerance, &ba, &r->AD_iterations);
+    ba = best_optical_depth(Find_Ba_fn, r);
 
     r->slab.a = (r->slab.b) / (bcalc2b(ba) + r->slab.b);
     r->slab.b = bcalc2b(ba) + r->slab.b;
@@ -162,7 +180,7 @@ void U_Find_Ba(struct measure_type m, struct invert_type *r)
 
 void U_Find_Bs(struct measure_type m, struct invert_type *r)
 {
-    double ax, bx, cx, fa, fb, fc, bs;
+    double bs;
 
     if (Debug(DEBUG_SEARCH)) {
         fprintf(stderr, "SEARCH: Using U_Find_Bs()");
@@ -186,10 +204,7 @@ void U_Find_Bs(struct measure_type m, struct invert_type *r)
 
     Set_Calc_State(m, *r);
 
-    ax = b2bcalc(0.1);
-    bx = b2bcalc(1.0);
-    mnbrak(&ax, &bx, &cx, &fa, &fb, &fc, Find_Bs_fn, &r->AD_iterations);
-    r->final_distance = brent(ax, bx, cx, Find_Bs_fn, r->tolerance, &bs, &r->AD_iterations);
+    bs = best_optical_depth(Find_Bs_fn, r);
 
     r->slab.a = bcalc2b(bs) / (bcalc2b(bs) + r->slab.b);
     r->slab.b = bcalc2b(bs) + r->slab.b;
@@ -270,14 +285,7 @@ void U_Find_B(struct measure_type m, struct invert_type *r)
     Set_Calc_State(m, *r);
 
     {
-        double x, ax, bx, cx, fa, fb, fc;
-
-        ax = b2bcalc(0.1);
-        bx = b2bcalc(10);
-
-        mnbrak(&ax, &bx, &cx, &fa, &fb, &fc, Find_B_fn, &r->AD_iterations);
-        r->final_distance = brent(ax, bx, cx, Find_B_fn, r->tolerance, &x, &r->AD_iterations);
-        r->slab.b = bcalc2b(x);
+        r->slab.b = bcalc2b(best_optical_depth(Find_B_fn, r));
         Set_Calc_State(m, *r);
     }
 
