@@ -425,8 +425,8 @@ that this strips any quotes from the command line.
                 else {
                     fprintf(stderr, "Error in the command line\n");
                     fprintf(stderr, "    Argument for '-G %s' must be \n", optarg);
-                    fprintf(stderr, "    't' --- light always hits top slide first\n");
-                    fprintf(stderr, "    'b' --- light always hits bottom slide first\n");
+                    fprintf(stderr, "    't' --- light always hits the slide first\n");
+                    fprintf(stderr, "    'b' --- light always hits the sample first, then the slide\n");
                     fprintf(stderr, "    'n' --- slide always closest to sphere\n");
                     fprintf(stderr, "    'f' --- slide always farthest from sphere\n");
                     exit(EXIT_FAILURE);
@@ -2121,7 +2121,7 @@ fprintf(stdout, "  -g #             scattering anisotropy (default 0) \n");
 fprintf(stdout, "  -G #             type of boundary '0', '2', 't', 'b', 'n', 'f' \n");
 fprintf(stdout, "                   '0' or '2'                --- number of slides\n");
 fprintf(stdout, "                   't' (top) or 'b' (bottom) \
---- one slide that is hit by light first\n");
+--- one slide, light hits the top first\n");
 fprintf(stdout, "                   'n' (near) or 'f' (far)   \
 --- one slide position relative to sphere\n");
 fprintf(stdout, "  -h               display help\n");
