@@ -1,7 +1,7 @@
 IAD1       # Must be first four characters
 
 # Low absorption between 2 mm slides, with a wide sample port in a small sphere.
-# These converge with -M 0, but the three middle rows fail with lost light.
+# These converge with -M 0, but the row at 700 nm fails with lost light.
 
 1.3382     # Index of refraction of the sample
 1.5        # Index of refraction of the top and bottom slides
