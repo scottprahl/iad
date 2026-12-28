@@ -230,6 +230,7 @@ Documentation
 *   rewrite the README and convert it from Markdown to ``README.rst``
 *   document every command-line option in the manual
 *   add a trouble-shooting section to the manual
+*   the manual explains baffles and ports, and has the formulas for one sphere
 *   describe the current inversion algorithm in the manual
 *   ``cweave`` now produces warning-free docs; fix ``iad_src.pdf`` generation
 

@@ -1379,17 +1379,8 @@ BaSO$_4$, glue it back together, attach detectors, and voil\'{a}!  Or you can pl
 down a thousand bucks and buy one from LabSphere.  
 
 The integrating sphere is characterized by its diameter, its ports, its baffle,
-and its wall reflectance (typically $\sim$98\%).  In the validated derivations
-that follow, it is assumed that the baffle (inside the sphere) is located
-between the sample and the detector.  This ensures that all the light leaving 
-the sample hits the diffuse white coating on the sphere walls and is more-or-less
-uniformly distributed across the sphere walls.  If the baffle is not present, then
-some fraction of light directly propagates from the sample to the detector, while
-the rest of the light bounces around in the sphere.  The current code can still
-model these alternative baffle states with \texttt{-H}, but the gain expressions
-must then be adjusted accordingly.  For matching the equations, notebook checks,
-and examples in this manual, it is much better to keep the baffle and avoid the
-whole mess.  
+and its wall reflectance (typically $\sim$98\%).  Section~\ref{ports} explains what each port
+does, section~\ref{baffles} explains baffles, and section~\ref{onesphere} has the formulas.
 
 The size of the sphere is usually determined by what sphere you happen to
 have in the lab.  The sphere diameter pretty much determines the maximum
@@ -1422,6 +1413,64 @@ wants to have large aspect ratios for the sample (port diameter is ten times
 the sample thickness).  So for example, a beam 1\,mm in diameter,
 a sample 1\,mm thick, a port 10\,mm in diameter, and a sphere 100\,mm in diameter 
 are all reasonable, practical values.
+
+\subsection{Is there a baffle?}
+\label{baffles}
+
+A baffle is a small white screen inside the sphere that hides the sample from the detector.  Light from the sample must
+then hit the wall at least once, which spreads it evenly before it is detected.  Without a baffle, some of the light goes straight
+from the sample to the detector.
+
+A good baffle
+\begin{itemize}
+\setlength{\itemsep}{0pt}
+\item is between the sample port and the detector, so that neither can see the other,
+\item is no larger than needed, and is coated like the wall,
+\item does not block the beam, and
+\item does not hide the place where the beam or the specular reflection hits the wall.  The detector must see that place.
+\end{itemize}
+
+What matters is what the detector can see.  Look from the place of the detector, or shine a light from there.  Then choose
+\begin{center}
+\begin{tabular}{lp{8.2cm}}
+\texttt{-H 3} & The detector cannot see the sample for either measurement.  This is the default.\\
+\texttt{-H 0} & The detector sees the sample for both measurements.\\
+\texttt{-H 1} & The sample is hidden only when measuring $M_R$.\\
+\texttt{-H 2} & The sample is hidden only when measuring $M_T$.\\
+\end{tabular}
+\end{center}
+The last two are needed when one sphere is used for both measurements, but the sample is put on a different port for each and
+the baffle hides just one of them.  The column label \texttt{H} does the same thing for each row of a file.
+
+A detector at the end of a narrow tube usually sees only the wall across from it.  If it cannot see the sample, then
+this works like a baffle, so use \texttt{-H 3}.  The formulas assume that the detector is equally sensitive to light from every
+part of the sphere that it can see.  This is not true for a detector or fiber with a narrow view, but it matters little once the light has
+bounced many times.
+
+\subsubsection{How much does it matter?}
+
+Table~\ref{wrongbaffle} shows what happens when \texttt{-H 3} is used for a sphere that has no baffle.
+The scattering is a few percent too small.  The error in the absorption is small, except for samples that
+absorb little.  Small spheres with relatively large ports are the worst, because then the light bounces fewer times.  When
+you are not sure, analyze your data both ways.  If the answers differ too much, add a baffle.
+
+\begin{table}[!ht]
+\centering
+\begin{tabular}{rrrcccc}
+\multicolumn{3}{c}{\textbf{Sphere}} & \multicolumn{2}{c}{\textbf{True}} & \multicolumn{2}{c}{\textbf{Found with \texttt{-H 3}}}\\
+Sphere & Sample port & $r_w$ & $\mu_a$ & $\mu_s'$ & $\mu_a$ & $\mu_s'$\\
+\hline
+\rule{0pt}{2.6ex}200\,mm & 25.4\,mm & 0.98 & 0.02 & 1 & 0.019 & 0.98\\
+ & & & 0.10 & 1 & 0.099 & 0.99\\
+100\,mm & 25.4\,mm & 0.98 & 0.02 & 1 & 0.018 & 0.97\\
+ & & & 0.10 & 1 & 0.098 & 0.98\\
+50\,mm & 11.5\,mm & 0.95 & 0.02 & 1 & 0.017 & 0.94\\
+ & & & 0.10 & 1 & 0.096 & 0.96\\
+\end{tabular}
+\caption{Errors made by assuming a baffle in a sphere without one.  The coefficients are per mm.  The sample is 2\,mm thick with $n=1.4$,
+$g=0$, and no slides.  The detector port is 3\,mm and the entrance port is 12.7\,mm (11.5\,mm for the small sphere).  Lost light is ignored.}
+\label{wrongbaffle}
+\end{table}
 
 \subsection{How many spheres?}
 
@@ -1456,7 +1505,7 @@ is significant.
 \item
 You want to evaluate how much effect the sphere corrections are having on
 your final derived optical properties.\footnote{There is a simpler
-way to do this: just specify \texttt{-s} as a command line switch when processing
+way to do this: just specify \texttt{-S 0} as a command line switch when processing
 your data.}
 \item
 You don't know the sphere wall reflectivity.  If you want robust measurements,
@@ -1725,6 +1774,42 @@ port $a_s$.}
 \end{figure}
 
 \clearpage
+\subsection{What each port does}
+\label{ports}
+
+Each sphere has three ports: one for the sample, one for the detector, and one for the beam.  The third
+one means something different in the two spheres, and this is easy to get wrong.
+\begin{center}
+\small
+\begin{tabular}{p{1.5cm}p{4.6cm}p{4.6cm}}
+Port & Reflection sphere & Transmission sphere\\
+\hline
+\rule{0pt}{2.6ex}Sample & The hole next to the sample.  It also decides how much light is lost when $M_R$ is measured. &
+   The same, for $M_T$.  It must be the same size as the other one when two spheres are used together.\\[1mm]
+Third & The \textit{entrance} port.  The beam comes in here, so it is always open and must be at least as wide as the beam. &
+   The \textit{exit} port, across from the sample.  See below.\\[1mm]
+Detector & The part that is not white. & The same.\\
+\end{tabular}
+\end{center}
+The unscattered beam goes through the sample and hits the exit port of the transmission sphere.  There are three possibilities
+\begin{center}
+\small
+\begin{tabular}{p{4.4cm}p{3.4cm}cc}
+Exit port & What to use & $r_e$ & $r_\mathit{cal}$\\
+\hline
+\rule{0pt}{2.6ex}Closed with something like the wall & diameter 0 & $r_w$ & $r_w$\\[1mm]
+Holds a standard all the time & its diameter, \texttt{-C 1}, \texttt{-T} & $r_\mathit{std}'$ & $r_\mathit{std}'$\\[1mm]
+Open for the sample, but holds a standard for the 100\% measurement & its diameter, \texttt{-C 0}, \texttt{-T} & 0 & $r_\mathit{std}'$\\
+\end{tabular}
+\end{center}
+Here $r_e$ is the reflectance of the exit port while the sample is measured, $r_\mathit{cal}$ is its reflectance during the 100\%
+measurement, and $r_\mathit{std}'$ is the reflectance of the standard in it (\texttt{-T}).
+
+If the same sphere is used for both measurements, then its third port may need two different diameters.  For example, a
+port that is open for $M_R$, but closed with a white plug for $M_T$, has its real diameter in the reflection block and
+zero in the transmission block.  If there is another open port, then add its
+area to that of the entrance port, or to that of the detector port in the transmission sphere.
+
 \subsection{Single Sphere $M_R$ and $M_T$}
 
 Standard usage is that \textit{reflection} is the light being reflected by the sample,
@@ -1766,6 +1851,59 @@ M_T \equiv {{T(\tdirect, \rdiffuse) - T_{\mathit{dark}}\over
 \end{equation}
 where $T(\tdirect, \rdiffuse)$, $T(0, 0)$, 
 and $T_{\mathit{dark}}$ are defined in Figure~\ref{spherert}. 
+
+\subsection{Formulas for a single sphere}
+\label{onesphere}
+
+These formulas are what \iadprog{} uses to calculate $M_R$ and $M_T$ for one sphere.  You do not need them to use the
+program, but they show which numbers matter.
+
+The \textit{gain} $G$ is how many times brighter the sphere makes the light on the detector.  Light that is spread around the sphere bounces many times,
+and each time some is absorbed by the wall or leaves through a port.  A brighter sample raises the gain, and that is why $M_R$
+is not the reflectance of the sample.  If the sample reflects $\rdiffuse$ and the third port reflects $r_e$, then with a baffle
+\begin{equation}
+{1\over G(\rdiffuse,r_e)} = 1 - \left(r_w+{a_e\over a_w} r_e\right)\left[a_w + (1-a_e)(a_d r_d+a_s\rdiffuse)\right].
+\label{gainbaffle}
+\end{equation}
+The areas $a_s$, $a_d$, $a_e$, and $a_w$ and the reflectance of the detector $r_d$ are the same as in section~\ref{rwmeasurement},
+but here $a_e$ is the third port of either sphere.  Without a baffle
+\begin{equation}
+G(\rdiffuse,r_e) = {(1-a_d)\, s(a_d,r_d) \over 1 - a_w r_w - a_d r_d\, s(a_d,r_d) - a_s \rdiffuse\, s(a_s,\rdiffuse) - a_e r_e},
+\label{gainnobaffle}
+\end{equation}
+where $s(a,r)=1/[1-a(1-r)]$ is needed because light leaving a flat port cannot return directly to it.
+
+Scattered light from the sample must hit something before it can reach the detector when there is a baffle,
+\begin{equation}
+r_\mathit{first}(\rdiffuse) = \left\{\begin{array}{ll}
+(1-a_e) r_w + a_e r_e & \mbox{with a baffle}\\[1mm]
+s(a_s,\rdiffuse) & \mbox{without one.}
+\end{array}\right.
+\end{equation}
+
+If the whole beam hits the sample, then the measured reflectance is
+\begin{equation}
+M_R = {r_\mathit{first}(\rdiffuse)\, \rdirect + r_w c\,R_u \over r_\mathit{first}(r_\mathit{std})}\cdot
+{G(\rdiffuse,0)\over G(r_\mathit{std},0)}
+\end{equation}
+where $\rdirect$ includes only scattered light, $R_u$ is the specular reflection, and $c$ is the fraction of it that stays
+in the sphere (\texttt{-c}).  The measured transmittance is
+\begin{equation}
+M_T = {r_\mathit{first}(\rdiffuse)\, \tdirect + r_e C\,T_u \over r_\mathit{cal}}\cdot
+{G(\rdiffuse,r_e)\over G(0,r_\mathit{cal})}
+\end{equation}
+where $\tdirect$ includes only scattered light, $T_u$ is the unscattered transmission, and $C$ is the fraction of it that is
+collected (\texttt{-C}).  Lost light is subtracted from $\rdirect$, $\tdirect$, and $\rdiffuse$ first.
+
+These formulas show that
+\begin{itemize}
+\item With a standard about as bright as the sample, the two gains for $M_R$ nearly cancel.  Then errors in the wall reflectance and in the port sizes
+hardly matter.
+\item The gains for $M_T$ never cancel, because the 100\% measurement has an empty sample port.  The sample makes the sphere
+brighter, and so $M_T$ is usually larger than the transmittance.
+\item The gain is large when $r_w$ is close to one and the ports are small.  Then a small error in $r_w$ makes a large difference.
+\end{itemize}
+Use \texttt{-x 128} to see the gains and all the other values for your own measurements.
 
 \subsection{Double Sphere $M_R$ and $M_T$}
 
@@ -2036,7 +2174,7 @@ r           t
 In this annotated header, the details of the
 geometry of the experiment are immediately apparent: reflectance
 and transmittance was measured using a single sphere in which 
-the 12.7\,mm diameter sample was illuminated by a 5\,mm diameter beam.
+the 25.4\,mm diameter sample port was illuminated by a 5\,mm diameter beam.
 We also know that the sample was sandwiched between glass slides
 ($n=1.5$) that were 1\,mm thick.
 
@@ -2083,8 +2221,8 @@ course, in our current set up in the lab, we have mounted the reflectance fiber
 permanently in one sphere that is used for both transmittance and reflectance
 measurements.  In this case, there are identical causes of light loss in both
 spheres and therefore the exit port size in the transmittance sphere might
-be non-zero or this area could be lumped into the detector port size.  In practice
-it is just easiest to make the parameters for both spheres be equal to one another.}
+be non-zero or this area could be lumped into the detector port size.  Remember that a non-zero
+exit port is either open or holds a standard (section~\ref{ports}).}
 
 The two sphere blocks are always both present, even when only one sphere is
 used.  ``One sphere'' means one sphere at a time: the reflectance is measured
@@ -3327,7 +3465,7 @@ baffle between the sample and the detector.  Use \texttt{-H 0} for no baffles,
 \texttt{-H 1} for a reflection-sphere baffle only, \texttt{-H 2} for a
 transmission-sphere baffle only, and \texttt{-H 3} for baffles in both spheres.
 The fully baffled case is the recommended reference geometry and is the one used
-for most derivations in this manual.
+for most derivations in this manual.  Section~\ref{baffles} explains how to choose.
 
 \subsubsection{Sphere Wall Reflectivity Overrides}
 \label{wallreflectivity}
@@ -3621,12 +3759,10 @@ A sample between about 2 and 10 times $1/(\mu_a+\mu_s')$ thick works well.  Thin
 light, and thicker ones transmit too little.  When $\mu_a$ is only a few thousandths per mm, small calibration errors are as
 large as the absorption.
 
-\subsection{Is there a baffle?}
+\subsection{The wrong baffle setting}
 
-What matters is whether the detector can see the sample.  A detector at the end of a narrow tube that sees only the
-wall behaves as if there were a baffle, so the default (\texttt{-H 3}) is right.  If the detector can see the sample, use \texttt{-H 0}.  To see how much
-this matters, analyze the measurements both ways.  For the 2\,mm sample above, treating a sphere without
-a baffle as if it had one gives $\mu_a=0.016$ and not 0.020 per mm, and $\mu_s'$ is 8\% too small.
+Assuming a baffle that is not there makes $\mu_s'$ and $\mu_a$ too small, mostly for small spheres and samples that absorb
+little.  Section~\ref{baffles} explains how to choose \texttt{-H}, also for a detector at the end of a tube.
 
 \clearpage
 \section{Experimental Procedure}
