@@ -2187,13 +2187,12 @@ fprintf(stdout, "  iad -G t file.rxt         One top slide with properties from 
 fprintf(stdout, "  iad -G b -N 1.5 -D 1 file Use 1 bottom slide with n=1.5 and thickness=1\n");
 fprintf(stdout, "  iad -x   1 file.rxt       Show sphere and MC effects\n");
 fprintf(stdout, "  iad -x   2 file.rxt       Show grid decisions\n");
-fprintf(stdout, "  iad -x   4 file.rxt       Show iterations\n");
+fprintf(stdout, "  iad -x   4 file.rxt       Show every step of the search\n");
 fprintf(stdout, "  iad -x   8 file.rxt       Show lost light effects\n");
 fprintf(stdout, "  iad -x  16 file.rxt       Show best grid points\n");
 fprintf(stdout, "  iad -x  32 file.rxt       Show decisions for type of search\n");
 fprintf(stdout, "  iad -x  64 file.rxt       Show all grid calculations\n");
 fprintf(stdout, "  iad -x 128 file.rxt       Show sphere calculations\n");
-fprintf(stdout, "  iad -x 256 file.rxt       DEBUG_EVERY_CALC\n");
 fprintf(stdout, "  iad -x 1024 -i 45 file    Show quadrature angles for oblique light\n");
 fprintf(stdout, "  iad -x 2047 file.rxt      Show all debugging output\n");
 fprintf(stdout, "  iad -X -i 8 file.rxt      Dual beam spectrometer with 8 degree incidence\n\n");

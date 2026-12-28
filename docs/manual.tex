@@ -4,6 +4,7 @@
 \usepackage{cite}
 \usepackage{latexsym}
 \usepackage{fancyhdr}
+\usepackage{tikz}
 \newcommand\pdflatex{pdf\LaTeX}
 \newcommand\iadprog{\texttt{iad}}
 \newcommand\rzero{R^{\mathit{diffuse}}_\mathit{0}}
@@ -2878,7 +2879,7 @@ The Python program \texttt{iadp} has the same options.
                  slide thickness and absorption.
 
                  The \texttt{n} and \texttt{f} forms describe a sample that is turned
-                 over between the two measurements, as the figure below shows, so the
+                 over between the two measurements (figure~\ref{slidefig}), so the
                  slide keeps its position relative to the sphere.  Their reflectances
                  are identical to those of \texttt{t} and \texttt{b}, because the
                  reflectance is calculated for the face the beam strikes
@@ -2887,9 +2888,7 @@ The Python program \texttt{iadp} has the same options.
                  The Monte Carlo estimate of lost light changes too, since it
                  depends on which face carries the glass that spreads the light
                  sideways.
-                 \begin{center}
-                 \includegraphics[width=\textwidth]{option-G.jpg}
-                 \end{center}
+                 
     \item[-h] display help
     \item[-H \#] Specify the integrating-sphere baffle configuration.\\[1mm]
                  Use \texttt{-H 0} for no baffle in either sphere, \texttt{-H 1}
@@ -3441,12 +3440,58 @@ The same value is applied to both slides; the slide configuration selected by
 \texttt{-G} can then remove the top or bottom slide as needed.
 
 \subsubsection{The Slide or Boundary Configuration}
+\label{slideconfig}
 The \texttt{-G \#} option specifies how many slides are present and where a
-single slide is located.  Use \texttt{-G 0} for no slides, \texttt{-G 2} for
-identical slides on both sides, \texttt{-G t} when the incident beam hits the
-slide first, and \texttt{-G b} when it hits the sample first.  The
-values \texttt{-G n} and \texttt{-G f} describe a single slide by whether it is
-near or far from the collecting sphere.  This option is normally paired with
+single slide is located.  Use \texttt{-G 0} for no slides and \texttt{-G 2} for
+identical slides on both sides.  With only one slide there are four possibilities, shown in
+figure~\ref{slidefig}.
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=latex,
+   beam/.style={->,line width=1pt},
+   ball/.style={draw,line width=0.7pt,fill=black!10},
+   sample/.style={draw,line width=0.6pt,fill=black!60},
+   slide/.style={draw,line width=0.6pt,fill=cyan!25}]
+% #1 = x of column, #2 = top of the stack, #3 = 1 if the beam hits the slide first
+\newcommand\stack[3]{%
+  \ifnum#3=1
+    \draw[slide]  (#1-0.85,#2) rectangle ++(1.7,-0.12);
+    \draw[sample] (#1-0.70,#2-0.12) rectangle ++(1.4,-0.24);
+  \else
+    \draw[sample] (#1-0.70,#2) rectangle ++(1.4,-0.24);
+    \draw[slide]  (#1-0.85,#2-0.24) rectangle ++(1.7,-0.12);
+  \fi}
+\foreach \x/\name/\R/\T in {0/t/1/1, 2.5/b/0/0, 5/n/1/0, 7.5/f/0/1} {
+  \node at (\x,1.9) {\texttt{-G \name}};
+  \draw[ball] (\x,0) circle (0.9);
+  \stack{\x}{-0.80}{\R}
+  \draw[beam] (\x,1.45) -- (\x,-0.78);
+  \draw[ball] (\x,-4.0) circle (0.9);
+  \stack{\x}{-2.84}{\T}
+  \draw[beam] (\x,-2.0) -- (\x,-2.82);
+}
+\node[anchor=east] at (-1.1,0) {$M_R$};
+\node[anchor=east] at (-1.1,-4.0) {$M_T$};
+\draw[dashed,black!50] (3.75,2.1) -- (3.75,-4.9);
+\node at (1.25,-5.3) {\small never turned over};
+\node at (6.25,-5.3) {\small turned over};
+\end{tikzpicture}
+\caption{The four ways to use one slide.  The slide is light and the sample is dark.  The beam always comes from the top.
+The sample is under the sphere when $M_R$ is measured and on top of it when $M_T$ is measured.}
+\label{slidefig}
+\end{figure}
+
+\begin{itemize}
+\setlength{\itemsep}{0pt}
+\item \texttt{-G t}: the beam always hits the slide first.
+\item \texttt{-G b}: the beam always hits the sample first.
+\item \texttt{-G n}: the slide always touches the sphere (near).
+\item \texttt{-G f}: the sample always touches the sphere, and the slide is on the other side (far).
+\end{itemize}
+Two spheres used at the same time share one sample, so it cannot be turned over.  Then only \texttt{t} or \texttt{b} makes sense.
+\iadprog{} does not check this.
+  This option is normally paired with
 \texttt{-N}, and often with \texttt{-D} and \texttt{-E}, to provide the slide
 index, thickness, and absorption.
 
@@ -3607,24 +3652,48 @@ explains the marks after processing the file if any row failed.
 \subsubsection{Showing Intermediate Calculations}
 
 Add the numbers to show more than one thing; for example, \texttt{-x 12} shows both 4 and 8.  The
-Python program \texttt{iadp} has all of these except 1024.
+Python program \texttt{iadp} has all of these except 1024.  The examples are from \iadprog{}, and \texttt{iadp} prints some
+of them differently.
 
 \begin{center}
 \begin{tabular}{lp{7cm}}
 \texttt{ -x 1                }& show sphere and light loss effects              \\
 \texttt{ -x 2                }& show how the grid was filled, and its good points \\
-\texttt{ -x 4                }& show Monte Carlo iterations              \\
+\texttt{ -x 4                }& show every step of the search              \\
 \texttt{ -x 8                }& show lost light          \\
 \texttt{ -x 16               }& show starting guess / best-grid choice         \\
 \texttt{ -x 32               }& show information about the search choice       \\
 \texttt{ -x 64               }& show every calculation made to fill the grid   \\
-\texttt{ -x 128              }& show sphere gain calculations                  \\
-\texttt{ -x 256              }& show every calculation                         \\
-\texttt{ -x 512              }& show Monte Carlo internals                     \\
+\texttt{ -x 128              }& show sphere gain calculations (one sphere)     \\
+\texttt{ -x 256              }& show every calculation (only \texttt{iadp})     \\
+\texttt{ -x 512              }& show each lost-light estimate (only \texttt{iadp}) \\
 \texttt{ -x 1024             }& show quadrature angles for oblique light       \\
 \texttt{ -x 2047             }& all of the above                               \\
 \end{tabular}
 \end{center}
+
+\subsubsection{Which one to use}
+
+\begin{center}
+\begin{tabular}{p{7.5cm}l}
+Question & Option\\
+\hline
+\rule{0pt}{2.6ex}Do the spheres and lost light matter? & \texttt{-x 1}\\
+Did the program understand what I know and what I want? & \texttt{-x 32}\\
+Did the search start in a sensible place? & \texttt{-x 16}\\
+Did the search get stuck? & \texttt{-x 4}\\
+Why did the row fail with \texttt{L} or \texttt{m}? & \texttt{-x 8}\\
+Why is $M_R$ or $M_T$ so different from the sample? & \texttt{-x 128}\\
+\end{tabular}
+\end{center}
+
+There can be a lot of output.  One row takes about ten lines with \texttt{-x 2}, but hundreds with \texttt{-x 4} or
+\texttt{-x 64}.  Choose one row with \texttt{-l}, start with \texttt{-M 0}, and save the output in a file.  It is sent to
+the standard error stream, so use \texttt{2>}
+\begin{verbatim}
+  prompt> iad -x 4 -M 0 -l '795 805' sample_E.rxt 2> debug.txt
+\end{verbatim}
+The examples below are from this row of \texttt{sample\_E.rxt}, unless another command is shown.
 
 \subsubsection{Displaying light loss effects}
 The \texttt{-x 1} option shows how large the light loss effects are.  After each
@@ -3668,6 +3737,146 @@ $\mu_a$ and $\mu_s'$ hardly change.  The sphere corrections are much larger.  Lo
 matters more when the sample is thick, scatters little, or the port is not much
 wider than the beam.
 
+\subsubsection{Displaying the choice of search}
+The \texttt{-x 32} option shows what \iadprog{} thinks is known, and what it decided to look for.
+{\small
+\begin{verbatim}
+SEARCH: starting with 2 measurement(s)
+SEARCH:      and with 0 constraint(s)
+SEARCH: m_r =  0.16830 m_t =  0.24974 m_u =  0.00000
+SEARCH:  rt =  0.16830  rd =  0.12850  ru =  0.03980
+SEARCH:  tt =  0.24974  td =  0.24974  tu =  0.00000
+SEARCH: using g =  0.00000
+SEARCH: final choice for search = FIND_AB
+SEARCH: Using U_Find_AB() mu=1.00, g=    0.000 (constrained g)
+\end{verbatim}
+}
+Here \texttt{rt} is the total reflectance, \texttt{rd} is the part that was scattered, and \texttt{ru} is the unscattered part.
+The next line has the same for transmission.  The constraints are the values that you gave, like \texttt{-a} or \texttt{-A}.
+In this example nothing was given, so $g=0$ was assumed, and $a$ and $b$ will be found.  The names of the searches are the
+ones listed for \texttt{-s}, and \texttt{mu} is the cosine of the angle of incidence.
+
+\subsubsection{Displaying the starting point}
+The \texttt{-x 16} option shows the points that the search might start from.
+{\small
+\begin{verbatim}
+BEST: AGRID + PREV GUESSES
+BEST:  k      albedo          b          g   distance
+BEST:  0     0.72675    1.64872    0.00000    0.01015
+BEST:  1     0.72675    1.64872    0.00000    0.01015
+BEST:  2     0.76697    1.64872    0.00000    0.01766
+BEST:  3     0.68286    1.64872    0.00000    0.02982
+BEST:  4     0.50000    1.00000    0.00000    0.44770
+-----------------------------------------------------
+BEST: <1>    0.72675    1.64872    0.00000    0.01015
+BEST: <2> (physical simplex, a+step)
+BEST: <3> (physical simplex, b+step)
+\end{verbatim}
+}
+The candidates are the best points in the grid and the last point that was calculated.  They are sorted by how far the calculated measurements
+are from the real ones, and the same point may be listed twice.  The search starts with the first one and
+with two points that have a slightly larger $a$ or $b$.  When lost light is included, the search is repeated and starts from the previous
+answer, so there is only one candidate.
+
+The \texttt{-x 2} option shows how many points are in the grid and all of those that are close.  If there are none, then perhaps no
+sample is a good match.  The \texttt{-x 64} option shows every calculation made to fill the grid, in the same columns as \texttt{-x 4}.
+
+\subsubsection{Displaying the search}
+The \texttt{-x 4} option shows each guess and how well it matches (the columns are wider on the screen).
+{\footnotesize
+\begin{verbatim}
+      a        b        g   |   M_R      calc  |   M_T      calc  | distance
+   0.72675   1.6487  0.000 | 0.16830  0.15540 | 0.24974  0.26607 |  0.010
+   0.76308   1.6487  0.000 | 0.16830  0.17143 | 0.24974  0.28038 |  0.015
+   0.72675   1.7312  0.000 | 0.16830  0.15526 | 0.24974  0.24974 |  0.006
+   ...
+   0.75664   1.7916  0.000 | 0.16830  0.16830 | 0.24974  0.24974 |  0.000
+Final amoeba/brent result after 77 iterations
+\end{verbatim}
+}
+The first three columns are the guess.  Then come the measured and calculated $M_R$, the measured and calculated $M_T$, and the
+error (section~\ref{error}).  The calculated values should approach the measured ones.  If they stop
+somewhere else, then no sample near there matches.  If they are still changing after 200 iterations, then the row is marked \texttt{+}.  Lines before the
+search starts, or after it ends, are checks of what is possible.  With lost light there is a search after
+each Monte Carlo calculation, and a sentence says why it was repeated.
+
+\subsubsection{Displaying the lost light}
+The \texttt{-x 8} option shows the results after each Monte Carlo calculation.  This is the most useful option for rows marked
+\texttt{L}.  For example,
+\begin{verbatim}
+    prompt> iad -x 8 -l '699 701' lost_light_1_sphere.rxt
+\end{verbatim}
+gives (without the columns for the measurements, $\mu_s'$, and $g$)
+{\small
+\begin{verbatim}
+    M_R     M_T |  calc  |  Lost   Lost   Lost   Lost  | MC    AD  Error
+    fit     fit |  mu_a  |   UR1    URU    UT1    UTU  |  #    #   Type
+ 0.1919  0.7033 |  0.018 | 0.0000 0.0000 0.0000 0.0000 |  0   81    *
+ 0.1919  0.7033 |  0.002 | 0.0496 0.0937 0.0502 0.1294 |  1   99    *
+ 0.1859  0.6343 |  0.000 | 0.0869 0.1431 0.0856 0.1832 |  2  116    x
+ 0.1919  0.7033 |  0.000 | 0.0571 0.1036 0.0573 0.1401 |  3   75    *
+ 0.1909  0.6913 |  0.000 | 0.0632 0.1118 0.0633 0.1492 |  4  107    x
+The lost light puts the measurements out of reach.
+    with no absorption at b = 0.9965 the model gives
+    M_R  0.17996  measured  0.19190  short by  0.01194
+    M_T  0.70330  measured  0.70330
+\end{verbatim}
+}
+The four columns of lost light are fractions of the light that hits the sample.  \texttt{UR1} and \texttt{UT1} are for the beam and
+\texttt{URU} and \texttt{UTU} are for diffuse light from the sphere.  The last columns are the number of Monte Carlo calculations, the
+number of guesses in the search, and the mark for that search.
+
+In this example the absorption falls to zero as more lost light is included, because lost light and absorption
+both make the measurements smaller.  The second step was too large, so the program went back and took smaller steps.  That failed too.  The
+last lines compare the measurements with those for a sample that absorbs nothing and has the measured $M_T$.  It would reflect
+less than was measured.  Section~\ref{tooBright} explains what to do.
+
+\subsubsection{Displaying the sphere calculations}
+The \texttt{-x 128} option shows the numbers used in the formulas of section~\ref{onesphere}.  Nothing is shown for two spheres.  It is
+easiest to understand with \texttt{-z}
+\begin{verbatim}
+    prompt> iad -z -x 128 -a 0.9 -b 1 -S 1 -B 2 \
+               -1 '200 25.4 12.7 5 0.98' -2 '200 25.4 0 5 0.98'
+\end{verbatim}
+which includes
+{\small
+\begin{verbatim}
+SPHERE: REFLECTION
+SPHERE:       baffle = 1
+SPHERE:       R_u collected = 100.0%
+SPHERE:       hits sphere wall first =   0.0%
+SPHERE:       UR1 =   0.267   UR1_calc =   0.267
+SPHERE:       URU =   0.353   URU_calc =   0.353
+SPHERE:       R_u =   0.000
+SPHERE:       G_0 =  39.825        P_0 =   0.000
+SPHERE:         G =  42.173          P =  11.041
+SPHERE:     G_cal =  47.290      P_cal =  46.298
+SPHERE:       M_R =   0.238
+SPHERE: TRANSMISSION
+SPHERE:       baffle = 1
+SPHERE:       T_u collected = 100.0%
+SPHERE:       UR1 =   0.267   UR1_calc =   0.267
+SPHERE:       URU =   0.353 URU_t_calc =   0.353
+SPHERE:       UT1 =   0.592   UT1_calc =   0.224
+SPHERE:       T_u =   0.368
+SPHERE:         G =  44.011          P =   0.580
+SPHERE:     G_cal =  41.458      P_cal =  40.629
+SPHERE:   r_third =   0.980      r_cal =   0.980
+SPHERE:   r_first =   0.980
+SPHERE:       Psu =   0.361        Pss =   0.219
+SPHERE:       M_T =   0.628
+\end{verbatim}
+}
+\texttt{UR1} and \texttt{URU} are the reflectances of the sample for the beam and for diffuse light.  Those with \texttt{calc}
+are what is left after lost light and unscattered light are removed.  The gain is \texttt{G} for the sample, \texttt{G\_0} for an empty port,
+and \texttt{G\_cal} for the 100\% measurement.  Each \texttt{P} is the light on the detector, but in the transmission
+part \texttt{P} must still be multiplied by \texttt{G}.  For example, $M_T=0.580\times44.011/40.629=0.628$.
+
+\subsubsection{Displaying the quadrature angles}
+The \texttt{-x 1024} option lists the angles used in the adding-doubling calculation when \texttt{-i} is used, with the cosine
+and the weight of each.  One of the angles is always the angle of incidence.  The last line is a sum that must be 1.  The list is repeated for
+each calculation, so only the first one is needed.
+
 \clearpage
 \section{Trouble-shooting}
 \label{trouble}
@@ -3683,7 +3892,8 @@ are a wrong port diameter, thickness, or number of spheres.
 \item Run the file with \texttt{-M 0}, which ignores lost light.  If rows still fail, then the measurements do not
 suit the sample or the spheres.  If they only fail with lost light, then read section~\ref{tooBright}.
 Do not use \texttt{-M 0} for the final results unless the lost light is negligible.
-\item Use \texttt{-x 1} to see how large the corrections for spheres and lost light are.
+\item Use \texttt{-x 1} to see how large the corrections for spheres and lost light are, and \texttt{-x 8} to
+see why the lost-light correction failed.
 \item Guess the optical properties and use \texttt{-z} to calculate what you should have measured.  This is the
 quickest way to find a measurement that cannot be right.
 \end{enumerate}

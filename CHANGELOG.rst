@@ -231,6 +231,7 @@ Documentation
 *   document every command-line option in the manual
 *   add a trouble-shooting section to the manual
 *   the manual explains baffles and ports, and has the formulas for one sphere
+*   the manual explains the debugging output and has a new figure for ``-G``
 *   describe the current inversion algorithm in the manual
 *   ``cweave`` now produces warning-free docs; fix ``iad_src.pdf`` generation
 
