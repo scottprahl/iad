@@ -3236,8 +3236,16 @@ describes both of them.
 
 The 100\% measurement for $M_T$ is made with nothing in the sample port.  If something was there,
 like a cuvette filled with water, then $M_T$ is too large and \texttt{-T} cannot correct it.
-Multiply $M_T$ by the transmittance of whatever was in the port (about 0.92 for a glass cuvette
-filled with water).
+It is best to repeat the 100\% measurement with an empty port.  Otherwise, calculate what the
+cuvette would have read and multiply $M_T$ by that.  For example, for 1\,mm of water between 1.25\,mm glass slides and
+two 152.4\,mm spheres with 25.4\,mm sample ports
+\begin{verbatim}
+  iad -z -a 0 -b 0 -n 1.33 -N 1.52 -d 1 -D 1.25 -B 6 -S 2 \
+      -1 '152.4 25.4 25.4 0.6 0.98' -2 '152.4 25.4 0 0.6 0.98'
+\end{verbatim}
+gives \texttt{M\_T (sphere)} as 0.942.  This is more than the 0.911 that the cuvette transmits,
+because the cuvette also reflects diffuse light that would escape through an empty port.  The
+value depends on the spheres, and is 0.922 for 12.7\,mm sample ports.
 
 \subsubsection{Unscattered Collection Fractions}
 The \texttt{-c \#} and \texttt{-C \#} options specify how much of the
