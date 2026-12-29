@@ -103,7 +103,8 @@ Impossible measurements
 *   a measurement that is ``nan`` is refused on the command line and marked ``?`` in a data file
 *   mark ``M_U`` ``U`` when it is more than a clear sample transmits, or when ``M_T`` is zero
 *   mark ``M_T`` above 1, and ``M_R`` less than the surfaces reflect, for two spheres too.
-    ``M_R`` above 1 is always refused, whatever the reflectance of the standard
+*   with spheres, ``M_R`` can be as large as the reading for a perfectly white sample.  This is about
+    1.05 for an 80% standard.  The limit was 1 for one sphere
 *   mark a row ``!`` when ``M_R + M_U > 1`` and ``M_T`` was not measured
 *   a clear or white sample is no longer refused because its measurements were rounded
 *   remove ``MinMax_MR_MT`` and the last argument of ``measure_OK`` from ``libiad``

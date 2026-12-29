@@ -292,6 +292,7 @@ or transmission alone.
 @<Prototype for |measure_OK|@>
 {
     double ru, tu, mr_limit, mt_limit, mt_scattered, distance;
+    double ru_white, tu_white, unused;
     struct measure_type old_mm;
     struct invert_type old_rr;
     int given = Measurements_Given(m);
@@ -390,11 +391,29 @@ are not the limiting cases and only the simple tests are used.
             return IAD_MT_TOO_BIG;
     }
 
-@ @<Check \.{MR}@>=
+@ The brightest sample reflects all of the light and transmits none.  Without spheres its |M_R|
+is one.  A sphere is brighter with this sample than with a standard that is not perfectly white,
+and then |M_R| is larger than one.  For example, it is about 1.05 when the standard reflects 80\%.
+The limit is never less than one, so all other values are left to the search.
+
+@<Check \.{MR}@>=
     if (m.m_r < 0)
         return IAD_MR_TOO_SMALL;
 
-    if (exceeds(m.m_r, 1, r.tolerance))
+    mr_limit = 1;
+    if (m.num_spheres > 0 && m.m_r > 1) {
+        Sp_mu_RT_Flip(m.flip_sample, r.slab.n_top_slide, r.slab.n_slab, r.slab.n_bottom_slide,
+                 r.slab.b_top_slide, HUGE_VAL, r.slab.b_bottom_slide, r.slab.cos_angle, &ru_white, &tu_white);
+        Get_Calc_State(&old_mm, &old_rr);
+        Set_Calc_State(m, r);
+        Calculate_Distance_With_Corrections(1, 0, ru_white, 0, 1, 0,
+                 &mr_limit, &unused, &distance);
+        Set_Calc_State(old_mm, old_rr);
+        if (mr_limit < 1)
+            mr_limit = 1;
+    }
+
+    if (exceeds(m.m_r, mr_limit, r.tolerance))
         return IAD_MR_TOO_BIG;
 
 @ The unscattered transmission cannot exceed what gets through a clear sample.

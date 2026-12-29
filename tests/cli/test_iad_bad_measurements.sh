@@ -116,7 +116,27 @@ T 1.1    1.1     0.1
 EOF
 done
 
+# a white sample reads more than the standard if that is not white
+for spheres in 1 2; do
+    rows $spheres "r t R" <<EOF
+R 1.05   0       0.99
+* 1.05   0       0.8
+R 1.07   0       0.8
+* 1.2    0       0.2
+R 1.3    0       0.2
+EOF
+done
+
 [ "$failures" -eq 0 ] || fail "$failures rows have the wrong mark"
+
+# the same is true on the command line
+for value in 1.05 1.07; do
+    "$IAD_EXECUTABLE" -M 0 -V 0 -S 1 -1 "100 20 12 5 0.97" -2 "100 20 0 5 0.97" -R 0.8 -n 1.4 -t 0 -r $value \
+        > "$TEST_TMP/white.txt" 2>/dev/null
+    expected="*"
+    [ $value = 1.07 ] && expected=R
+    [ "$(tail -1 "$TEST_TMP/white.txt" | awk '{ print $NF }')" = "$expected" ] || fail "-r $value should be $expected"
+done
 
 # impossible values are refused on the command line
 for option in "-r -0.1" "-r 1.1" "-r nan" "-t -0.1" "-t 1.1" "-t nan" "-u -0.1" "-u 1.1" "-u nan"; do

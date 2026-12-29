@@ -1041,10 +1041,10 @@ int main(int argc, char **argv)
         case 'r':
             cl_UR1 = my_strtod(optarg);
             process_command_line = 1;
-            if (cl_UR1 < 0 || cl_UR1 > 1) {
+            if (cl_UR1 < 0) {
                 fprintf(stderr, "Error in the command line\n");
                 fprintf(stderr, "    UR1 value '-r %s'\n", optarg);
-                fprintf(stderr, "    must be between 0 and 1\n");
+                fprintf(stderr, "    must not be negative\n");
                 exit(EXIT_FAILURE);
             }
             break;
@@ -1324,6 +1324,12 @@ int main(int argc, char **argv)
         m.fraction_of_tu_in_mt = cl_tu_fraction;
 
     if (cl_UR1 != UNINITIALIZED) {
+        if (cl_UR1 > 1 && m.num_spheres == 0) {
+            fprintf(stderr, "Error in the command line\n");
+            fprintf(stderr, "    UR1 value '-r %g'\n", cl_UR1);
+            fprintf(stderr, "    must be between 0 and 1 without spheres\n");
+            exit(EXIT_FAILURE);
+        }
         m.m_r = cl_UR1;
         m.given |= GIVEN_M_R;
     }
@@ -2404,6 +2410,12 @@ int main(int argc, char **argv)
         m.fraction_of_tu_in_mt = cl_tu_fraction;
 
     if (cl_UR1 != UNINITIALIZED) {
+        if (cl_UR1 > 1 && m.num_spheres == 0) {
+            fprintf(stderr, "Error in the command line\n");
+            fprintf(stderr, "    UR1 value '-r %g'\n", cl_UR1);
+            fprintf(stderr, "    must be between 0 and 1 without spheres\n");
+            exit(EXIT_FAILURE);
+        }
         m.m_r = cl_UR1;
         m.given |= GIVEN_M_R;
     }
@@ -2611,6 +2623,12 @@ int main(int argc, char **argv)
             m.fraction_of_tu_in_mt = cl_tu_fraction;
 
         if (cl_UR1 != UNINITIALIZED) {
+            if (cl_UR1 > 1 && m.num_spheres == 0) {
+                fprintf(stderr, "Error in the command line\n");
+                fprintf(stderr, "    UR1 value '-r %g'\n", cl_UR1);
+                fprintf(stderr, "    must be between 0 and 1 without spheres\n");
+                exit(EXIT_FAILURE);
+            }
             m.m_r = cl_UR1;
             m.given |= GIVEN_M_R;
         }

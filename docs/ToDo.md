@@ -7,6 +7,10 @@ List of things that might or might not ever be done
 
 * use or remove `-x 256` and `-x 512`, which print nothing
 
+* light at an angle is inaccurate for extremely thick samples that absorb almost nothing.
+  `ad -a 1 -b 10000 -g 0.9 -n 1.4 -i 40 -q 12` gives a total transmission of -0.016.  It is fine for
+  `-b 100` and without `-i`.  `iadp` does the same.  Rounding errors may build up as layers are doubled
+
 Done in version 4.0.0
 ---------------------
 

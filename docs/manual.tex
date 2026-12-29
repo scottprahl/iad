@@ -715,7 +715,8 @@ Mark & Meaning & What to check\\
    Compare the measured and fitted columns.  Known values may not suit the sample, or
    \texttt{-e} may be too small for noisy data.\\[1mm]
 \texttt{+} & the search stopped after 200 iterations & As for \texttt{x}.\\[1mm]
-\texttt{R} & $M_R$ is too large & It must not exceed 1.\\[1mm]
+\texttt{R} & $M_R$ is too large & It must not exceed 1 or, with spheres, what a perfectly white sample would read.  This is
+   more than 1 when the standard is not white, for example about 1.05 for an 80\% standard.\\[1mm]
 \texttt{r} & $M_R$ is too small & It is negative, or less than the surfaces of the sample reflect.  Check the
    indices of refraction, the dark measurement, and \texttt{-c}, which is 0 when the specular reflection
    leaves the sphere.\\[1mm]

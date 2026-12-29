@@ -482,6 +482,7 @@ static int exceeds(double x, double limit, double tolerance)
 int measure_OK(struct measure_type m, struct invert_type r)
 {
     double ru, tu, mr_limit, mt_limit, mt_scattered, distance;
+    double ru_white, tu_white, unused;
     struct measure_type old_mm;
     struct invert_type old_rr;
     int given = Measurements_Given(m);
@@ -521,7 +522,19 @@ int measure_OK(struct measure_type m, struct invert_type r)
     if (m.m_r < 0)
         return IAD_MR_TOO_SMALL;
 
-    if (exceeds(m.m_r, 1, r.tolerance))
+    mr_limit = 1;
+    if (m.num_spheres > 0 && m.m_r > 1) {
+        Sp_mu_RT_Flip(m.flip_sample, r.slab.n_top_slide, r.slab.n_slab, r.slab.n_bottom_slide,
+            r.slab.b_top_slide, HUGE_VAL, r.slab.b_bottom_slide, r.slab.cos_angle, &ru_white, &tu_white);
+        Get_Calc_State(&old_mm, &old_rr);
+        Set_Calc_State(m, r);
+        Calculate_Distance_With_Corrections(1, 0, ru_white, 0, 1, 0, &mr_limit, &unused, &distance);
+        Set_Calc_State(old_mm, old_rr);
+        if (mr_limit < 1)
+            mr_limit = 1;
+    }
+
+    if (exceeds(m.m_r, mr_limit, r.tolerance))
         return IAD_MR_TOO_BIG;
 
     if (m.m_u < 0)
