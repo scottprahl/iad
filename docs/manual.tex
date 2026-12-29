@@ -724,7 +724,8 @@ Mark & Meaning & What to check\\
 \texttt{!} & $M_R+M_T>1$ & This is only tested without spheres.\\[1mm]
 \texttt{P} & the beam or port sizes are not possible & The beam must be wider than zero, narrower than both sample
    ports, and no wider than the entrance port.  With \texttt{-C 0} it must fit through an open
-   exit port.  When two spheres are used together, both must have the same sample port diameter.\\[1mm]
+   exit port.  When two spheres are used together, both must have the same sample port diameter.
+   A tilted beam must not hit the wall of a sample port.\\[1mm]
 \texttt{?} & the description of a sphere is not possible & Each port must be less than 20\% of the area of its
    sphere.  The reflectances of the walls, detectors, and standards must be between 0 and 1.\\[1mm]
 \texttt{C} & the known values contradict each other & Remember that $b=(\mu_a+\mu_s)d$ and
@@ -1837,6 +1838,8 @@ port that is open for $M_R$, but closed with a white plug for $M_T$, has its rea
 zero in the transmission block.  If there is another open port, then add its
 area to that of the entrance port, or to that of the detector port in the transmission sphere.
 
+The hole for the sample goes through the wall of the sphere.  Unless this wall is very thin, read section~\ref{portwall}.
+
 \subsection{Single Sphere $M_R$ and $M_T$}
 
 Standard usage is that \textit{reflection} is the light being reflected by the sample,
@@ -1975,6 +1978,113 @@ simultaneously.}
 \label{doublesphere}
 \end{center}
 \end{figure}
+
+\subsection{The wall of the sample port}
+\label{portwall}
+
+The hole for the sample goes through the wall of the sphere, so it is really a short cylinder (Figure~\ref{portwallfig}).  Light must cross
+it to get from the sample to the sphere, and some of this light hits the cylinder on the way.  Unless you say otherwise, \iadprog{} assumes that this
+\textit{port wall} has no length.
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=latex,
+   ray/.style={->,line width=0.7pt},
+   coat/.style={draw,line width=0.6pt,fill=black!10}]
+% wall of the sphere on both sides of the port
+\draw[coat] (-4.6,0) rectangle (-1.6,1.1);
+\draw[coat] (1.6,0) rectangle (4.6,1.1);
+\draw[line width=2pt] (-1.6,0) -- (-1.6,1.1);
+\draw[line width=2pt] (1.6,0) -- (1.6,1.1);
+% slide and sample
+\draw[line width=0.6pt,fill=cyan!25] (-4.6,0) rectangle (4.6,-0.25);
+\draw[line width=0.6pt,fill=black!40] (-4.6,-0.25) rectangle (4.6,-0.85);
+\node at (3.7,-0.55) {\small sample};
+\node at (3.1,0.55) {\small sphere wall};
+\node at (0,2.35) {\small inside of the sphere};
+% beam and rays
+\draw[->,line width=1.6pt] (-0.35,2.0) -- (-0.35,0.03);
+\draw[ray] (-0.2,0) -- (0.75,2.0);
+\draw[ray] (0.1,0) -- (1.57,0.62);
+\draw[ray] (1.57,0.62) -- (1.15,2.0);
+\draw[ray] (-1.0,2.0) -- (-1.57,0.75);
+\draw[ray] (-1.57,0.75) -- (-0.75,0.03);
+% dimensions
+\draw[<->] (-4.9,0) -- (-4.9,1.1) node[midway,left] {\small $L$};
+\draw[<->] (-1.6,-1.15) -- (1.6,-1.15) node[midway,below] {\small sample port diameter};
+\draw[dashed,black!50] (-1.6,0) -- (-1.6,-1.25);
+\draw[dashed,black!50] (1.6,0) -- (1.6,-1.25);
+\end{tikzpicture}
+\caption{The sample port of the reflection sphere.  The port wall (thick lines) has a length $L$ from the inside of the sphere to the sample or its slide.  The beam (thick arrow)
+does not touch it.  Some of the light leaving the sample does, and so does some of the light from the sphere.}
+\label{portwallfig}
+\end{figure}
+
+Use \texttt{-y} for the length of the port wall of the reflection sphere and \texttt{-Y} for that of the transmission sphere, both in millimeters.
+If the same sphere was used for both measurements, then give both.
+The reflectance of the port wall is the same as that of the inside of the sphere unless \texttt{-K} is used.  Use \texttt{-K 0} for black paint.
+For example, for a sphere with a coated wall that is 2\,mm thick
+\begin{verbatim}
+  iad -y 2 -Y 2 file.rxt
+\end{verbatim}
+Measure from the inside of the sphere to the first surface that light hits, which is the slide if there is one.  If a holder keeps the sample
+away from the sphere, then the gap is part of the length.
+
+\subsubsection{How much does it matter?}
+
+Even a white wall sends some light back to the sample, where it has another chance to spread beyond the edge of the port and be lost.
+Lost light looks like absorption.  The table shows what \iadprog{} finds when the wall is ignored, for a sample with
+$\mu_a=0.020$ and $\mu_s'=1.00$ per mm.
+\begin{center}
+\begin{tabular}{rrcccc}
+ & & \multicolumn{2}{c}{white wall} & \multicolumn{2}{c}{black wall}\\
+Port & Length & $\mu_a$ & $\mu_s'$ & $\mu_a$ & $\mu_s'$\\
+{[mm]} & [mm] & [1/mm] & [1/mm] & [1/mm] & [1/mm]\\
+\hline
+\rule{0pt}{2.6ex}12.7 & 1 & 0.025 & 1.01 & 0.031 & 1.05\\
+12.7 & 2 & 0.031 & 1.01 & 0.046 & 1.14\\
+12.7 & 5 & 0.056 & 1.03 & 0.086 & 1.66\\[1mm]
+25.4 & 1 & 0.021 & 1.02 & 0.021 & 1.07\\
+25.4 & 2 & 0.022 & 1.03 & 0.023 & 1.14\\
+25.4 & 5 & 0.028 & 1.06 & 0.034 & 1.41\\
+\end{tabular}
+\end{center}
+The sample is 2\,mm thick with $g=0.8$ and $n=1.4$, between slides that are 1\,mm thick.  The beam is 3\,mm wide and one 150\,mm sphere is used with
+$r_w=0.98$.  Every row was marked \texttt{*}, so nothing warns you that the wall is missing.  With \texttt{-y} and \texttt{-Y}, $\mu_a$ was between 0.020 and 0.021
+and $\mu_s'$ was between 1.00 and 1.04 per mm.
+
+The wall matters most when it is long compared to the diameter of the port, and when the sample absorbs little.
+Ignoring it adds nearly the same amount to $\mu_a$ whether the sample absorbs a little or a lot.  In this example a 2\,mm white wall adds
+about 0.010 per mm for the small port and 0.002 for the large one, so a sample with $\mu_a=0.001$ per mm seems to have 0.011.
+
+\subsubsection{What changes in the formulas}
+
+From inside the sphere, the port and everything behind it look like one flat surface that covers the port.  Therefore the formulas for one and two spheres
+stay the same, and only the reflectances change.  For the sample, the change is part of the lost light.  This is why the wall is ignored when lost light is
+(\texttt{-M 0}), and why the lost light shown by \texttt{-x 8} may be negative: the wall can return more light than is lost.
+
+The standard and the empty port are behind the same wall, and so they change too.
+\begin{center}
+\small
+\begin{tabular}{p{4.5cm}p{2.9cm}p{3.5cm}}
+What is in the sample port & Without a wall & With a wall\\
+\hline
+\rule{0pt}{2.6ex}Standard, light from the beam & $r_\mathit{std}$ & less, because the wall absorbs some light\\
+Standard, light from the sphere & $r_\mathit{std}$ & the same, but usually even less\\
+Nothing & 0 & the light that the wall sends back\\
+Two empty ports facing each other & reflect 0, transmit 1 & some light is sent back\\
+\end{tabular}
+\end{center}
+\iadprog{} finds these with a million photons, once for each different wall.  
+
+These assumptions are made
+\begin{itemize}
+\item The port is a cylinder.  A beveled edge is shorter on the outside, so use a length somewhere between the two.
+\item When two spheres are used, they are pushed together for the 100\% transmission measurement.
+\item For a dual-beam spectrometer (\texttt{-X}), the sample and the reference have the same port wall.
+\item Light leaving the port spreads evenly in all directions, although a wall makes it point slightly more toward the opposite side.
+\end{itemize}
+A tilted beam (\texttt{-i}) must not hit the port wall, on the way in or on the way out.  Otherwise the row is marked \texttt{P}.
 
 \subsection{Measured Unscattered Transmittance}
 
@@ -2352,6 +2462,9 @@ all the examples in this manual have one that names each column.
 \texttt{f} & wall first & fraction of light hitting the wall first & \texttt{-f}\\
 \texttt{S} & spheres & number of spheres used at a time & \texttt{-S}\\
 \texttt{H} & baffles & which spheres have a baffle (0, 1, 2, or 3) & \texttt{-H}\\
+\texttt{y} & port wall & length of the reflection sphere port wall [mm] & \texttt{-y}\\
+\texttt{Y} & port wall & length of the transmission sphere port wall [mm] & \texttt{-Y}\\
+\texttt{K} & port refl & reflectance of both port walls & \texttt{-K}\\
 \texttt{M} & MC limit & largest number of lost-light iterations & \texttt{-M}\\[2mm]
 \texttt{a} & albedo & fixed albedo $a$ & \texttt{-a}\\
 \texttt{b} & opt depth & fixed optical thickness $b$ & \texttt{-b}\\
@@ -3014,6 +3127,9 @@ The Python program \texttt{iadp} has the same options.
                  This is a developer/debugging option that writes a grid of
                  calculated values after the inversion, which is useful when
                  inspecting the search surface or preparing plots.
+    \item[-K \#] Reflectance of the walls of the sample ports.\\[1mm]
+                 The value must be between \texttt{0} and \texttt{1}, and is used for both spheres.  The default is the
+                 reflectance of the wall of each sphere.  It only matters with \texttt{-y} or \texttt{-Y} (section~\ref{portwall}).
     \item[-l '\# \#'] Restrict processing to a wavelength interval.\\[1mm]
                  The argument contains the lower and upper wavelength limits.
                  For example, \texttt{-l '400 700'} processes only wavelengths
@@ -3088,6 +3204,11 @@ The Python program \texttt{iadp} has the same options.
     \item[-X] Use the dual-beam comparison configuration.\\[1mm]
                  This is allowed only with zero or one sphere and cannot be combined with a nonzero
                  \texttt{-f} wall-first fraction.
+    \item[-y \#] Length of the wall of the sample port in the reflection sphere, in mm.\\[1mm]
+                 The default is \texttt{0}.  It is ignored, with a warning, when no spheres are used or when
+                 lost light is not calculated (section~\ref{portwall}).
+    \item[-Y \#] Length of the wall of the sample port in the transmission sphere, in mm.\\[1mm]
+                 This is not set by \texttt{-y}, so give both when one sphere is used for both measurements.
     \item[-z] Do a forward calculation.\\[1mm]
                  In this mode \texttt{iad} reports the reflection and transmission predicted by the
                  specified optical properties instead of inverting measurements.
@@ -3457,6 +3578,9 @@ $\mu_s(\lambda)=\mu_s(\lambda_0)(\lambda/\lambda_0)^\gamma$.
 \texttt{ -H \#               }& specify baffle configuration               \\
 \texttt{ -w \#               }& reflection sphere wall reflectivity        \\
 \texttt{ -W \#               }& transmission sphere wall reflectivity      \\
+\texttt{ -y \#               }& length of reflection sphere port wall      \\
+\texttt{ -Y \#               }& length of transmission sphere port wall    \\
+\texttt{ -K \#               }& reflectance of the port walls              \\
 \texttt{ -1 '\# \# \# \# \#' }& reflection sphere parameters               \\
 \texttt{ -2 '\# \# \# \# \#' }& transmission sphere parameters             \\
 \end{tabular}
@@ -4043,6 +4167,7 @@ Everything that takes light away looks like absorption.  A row can be marked \te
 much too large.
 \begin{itemize}
 \item \textit{Lost light was ignored.}  At 400\,nm in the file above, \texttt{-M 0} gives $\mu_a=0.041$ per mm and not 0.019.
+\item \textit{The wall of the sample port was ignored.}  A 2\,mm wall can make $\mu_a$ half again too large (section~\ref{portwall}).
 \item \textit{Light escaped before it was measured}, through a gap between the sample and the port, for example.
 \item \textit{Part of the beam missed the sample}, or the beam was wider when the sample was measured.
 \item \textit{The surface reflection was not collected.}  When the beam enters straight on, it leaves
@@ -4188,7 +4313,8 @@ Number & Mark & Meaning\\
 43 & \texttt{P} & the beam is wider than the entrance port\\
 44 & \texttt{P} & the sample ports of the two spheres differ\\
 45 & \texttt{P} & the beam is wider than the open exit port\\
-46 & \texttt{P} & the beam has no width\\[2mm]
+46 & \texttt{P} & the beam has no width\\
+50 & \texttt{P} & the tilted beam hits the wall of a sample port\\[2mm]
 48 & \texttt{C} & the known values contradict each other\\
 49 & \texttt{N} & not enough is known\\
 \end{tabular}
@@ -4234,6 +4360,7 @@ These do not stop the calculation.  They are not printed with \texttt{-V 0}.
       narrower than the beam.  Use \texttt{-C 1} if the port was closed.
 \item \texttt{the beam is wider than the exit port}, and the port holds the standard.  All of the unscattered light is assumed to hit
       the standard, although some of it hits the wall.
+\item \texttt{the port walls (-y and -Y) are ignored}.  No spheres are used, or \texttt{-M 0} turned off the lost light.
 \item \texttt{More is known than needed to find a, b, and g}.  The errors in $M_R$ and $M_T$ are made as small as possible
       together.
 \item \texttt{lost light was still changing}.  The limit on lost-light calculations (\texttt{-M}) was reached before the
