@@ -47,7 +47,8 @@ These change the optical properties found from sphere measurements.
     direct ones.  Stopping too soon made ``mu_a`` as much as 4% too large for the samples tested
 *   check lost light and the sphere equations with a separate ray tracer
     (``tests/ray_trace``)
-*   ``Spheres_Inverse_RT`` stops as soon as lost light has settled
+*   add ``Correct_For_Lost_Light`` to ``libiad``, so programs that use the library get the same
+    results as ``iad``.  ``Spheres_Inverse_RT`` uses it too, and stops when lost light has settled
 *   ``mc_lost -L`` prints the lost light that ``iad`` uses.  The new ``-Q``, ``-E``, ``-F``,
     ``-f`` and ``-X`` options describe the second port, slide absorption, and the measurement
 *   fix the optical thickness found from unscattered transmission at an angle (``-i`` with

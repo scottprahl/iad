@@ -473,6 +473,343 @@ void Inverse_RT(struct measure_type m, struct invert_type *r)
         r->found = FALSE;
 }
 
+static void bright_mr_mt(struct measure_type m, struct invert_type r, double b, double *m_r, double *m_t)
+{
+    r.slab.a = 1.0;
+    r.slab.b = b;
+    r.a = 1.0;
+    r.b = b;
+    Calculate_MR_MT(m, r, MC_USE_EXISTING, TRUE, m_r, m_t);
+}
+
+static double solve_for_b_from_mt(struct measure_type m, struct invert_type r, double target)
+{
+    double lo = 1e-6, hi = 1e4, mid, m_r, m_t;
+    int i;
+
+    for (i = 0; i < 40; i++) {
+        mid = sqrt(lo * hi);
+        bright_mr_mt(m, r, mid, &m_r, &m_t);
+        if (m_t > target)
+            lo = mid;
+        else
+            hi = mid;
+    }
+    return sqrt(lo * hi);
+}
+
+static void current_coefficients(struct measure_type m, struct invert_type r, double *mu_a, double *mu_sp)
+{
+    double mu_s;
+
+    *mu_a = 0;
+    *mu_sp = 0;
+    if (r.error == IAD_NO_ERROR || r.error == IAD_TOO_MANY_ITERATIONS ||
+        r.error == IAD_SEARCH_STALLED || r.error == IAD_MC_DID_NOT_CONVERGE ||
+        r.error == IAD_UNREACHABLE_WITH_LOST_LIGHT)
+        Calculate_Mua_Musp(m, r, &mu_s, mu_sp, mu_a);
+}
+
+int Correct_For_Lost_Light(struct measure_type *measure, struct invert_type *result, long n_photons,
+    int max_iterations, void (*progress)(struct measure_type, struct invert_type))
+{
+    struct measure_type m = *measure;
+    struct invert_type r = *result;
+    double mu_a, mu_sp;
+    int mc_failed = 0;
+    int mc_unreachable = 0;
+    int settled = 0;
+    int pinned = 0;
+    int unsettled = FALSE;
+    struct measure_type good_m = m;
+    struct invert_type good_r = r;
+    double mc_prev_a = r.slab.a;
+    double mc_prev_b = r.slab.b;
+    double mc_prev_g = r.slab.g;
+    struct lost_history_type history;
+    double lost_change = 1.0;
+    long n_photons_this = 0;
+
+    if (m.num_spheres <= 0 || r.error != IAD_NO_ERROR || !(r.found || r.extra > 0))
+        return FALSE;
+
+    if (progress != NULL)
+        progress(m, r);
+
+    {
+        double b0 = (r.slab.b < 1e8) ? r.slab.b : 1.0;
+        r.mc_simplex_a_step = 1e-3;
+        r.mc_simplex_b_step = 1e-2 * (b0 > 1.0 ? b0 : 1.0);
+        r.mc_simplex_g_step = 1e-3;
+    }
+
+    memset(&history, 0, sizeof(history));
+
+    while (r.MC_iterations < max_iterations) {
+        double last_mu_sp, last_mu_a;
+        double lost_tol = (n_photons < 0) ? 10 * MC_LOST_TOLERANCE : MC_LOST_TOLERANCE;
+        int too_much_lost;
+        double tol = r.MC_tolerance;
+
+        current_coefficients(m, r, &mu_a, &mu_sp);
+        last_mu_sp = mu_sp;
+        last_mu_a = mu_a;
+
+        if (Debug(DEBUG_ITERATIONS) || Debug(DEBUG_A_LITTLE)) {
+            fprintf(stderr, "\n------------- Monte Carlo Iteration %d -----------------\n", r.MC_iterations + 1);
+        }
+        if (n_photons < 0)
+            n_photons_this = n_photons;
+        else {
+            long wanted;
+            if (lost_change > 0.01)
+                wanted = (n_photons / 10 > 10000) ? n_photons / 10 : 10000;
+            else if (lost_change > 0.001)
+                wanted = n_photons;
+            else
+                wanted = (n_photons * 5 < 10000000) ? n_photons * 5 : 10000000;
+            if (wanted > n_photons_this)
+                n_photons_this = wanted;
+        }
+
+        lost_change = MC_Update_Lost(&m, r, n_photons_this, &history);
+        too_much_lost = (lost_change > lost_tol);
+
+        r.MC_iterations++;
+
+        Inverse_RT(m, &r);
+
+        {
+            double new_a = r.slab.a, new_b = r.slab.b, new_g = r.slab.g;
+            double da = fabs(new_a - mc_prev_a);
+            double db = fabs(new_b - mc_prev_b);
+            double dg = fabs(new_g - mc_prev_g);
+            double b_safe = (new_b < 1e8) ? new_b : 1.0;
+            double a_fixed = 1e-3;
+            double b_fixed = 1e-2 * (b_safe > 1.0 ? b_safe : 1.0);
+            double g_fixed = 1e-3;
+            r.mc_simplex_a_step = (da < 1e-5) ? 1e-5 : (da > a_fixed ? a_fixed : da);
+            r.mc_simplex_b_step = (db < 1e-4) ? 1e-4 : (db > b_fixed ? b_fixed : db);
+            r.mc_simplex_g_step = (dg < 1e-5) ? 1e-5 : (dg > g_fixed ? g_fixed : dg);
+            mc_prev_a = new_a;
+            mc_prev_b = new_b;
+            mc_prev_g = new_g;
+        }
+
+        current_coefficients(m, r, &mu_a, &mu_sp);
+
+        if ((r.found || r.extra > 0) && r.error == IAD_NO_ERROR) {
+            good_m = m;
+            good_r = r;
+        }
+
+        if (progress != NULL)
+            progress(m, r);
+
+        if (mu_a <= 0.0 && too_much_lost && (r.found || r.extra == 0))
+            pinned++;
+        else
+            pinned = 0;
+
+        if (pinned >= 2) {
+
+            {
+                double b_thin = 1e-6;
+                double b_t, mr_at, mt_at, mr_thin, mt_thin, mr_dn, mt_dn, mr_up, mt_up;
+                int unreachable = 0;
+
+                bright_mr_mt(m, r, b_thin, &mr_thin, &mt_thin);
+
+                if (m.m_t > mt_thin) {
+
+                    {
+                        unreachable = 1;
+                        b_t = b_thin;
+                        mr_at = mr_thin;
+                        mt_at = mt_thin;
+                    }
+
+                }
+                else {
+                    b_t = solve_for_b_from_mt(m, r, m.m_t);
+                    bright_mr_mt(m, r, b_t, &mr_at, &mt_at);
+                    bright_mr_mt(m, r, b_t * 0.9, &mr_dn, &mt_dn);
+                    bright_mr_mt(m, r, b_t * 1.1, &mr_up, &mt_up);
+
+                    if (m.m_r > mr_at && mr_up > mr_at && mr_at > mr_dn)
+                        unreachable = 1;
+                }
+
+                if (unreachable) {
+                    r.error = IAD_UNREACHABLE_WITH_LOST_LIGHT;
+                    if (Debug(DEBUG_LOST_LIGHT) || Debug(DEBUG_A_LITTLE) || Debug(DEBUG_ITERATIONS)) {
+                        fprintf(stderr, "The lost light puts the measurements out of reach.\n");
+                        fprintf(stderr, "    with no absorption at b = %.4f the model gives\n", b_t);
+                        fprintf(stderr, "    M_R %8.5f  measured %8.5f  short by %8.5f\n", mr_at, m.m_r, m.m_r - mr_at);
+                        fprintf(stderr, "    M_T %8.5f  measured %8.5f\n", mt_at, m.m_t);
+                    }
+                }
+            }
+
+            if (r.error == IAD_UNREACHABLE_WITH_LOST_LIGHT) {
+
+                if (!history.cautious) {
+                    int passes = r.MC_iterations;
+                    if (Debug(DEBUG_ITERATIONS))
+                        fprintf(stderr, "going back to take smaller steps\n");
+                    m = good_m;
+                    r = good_r;
+                    r.MC_iterations = passes;
+                    history.cautious = 1;
+                    pinned = 0;
+                    continue;
+                }
+
+                mc_unreachable = 1;
+                if (Debug(DEBUG_ITERATIONS))
+                    fprintf(stderr, "absorption is spent and the data is out of reach — stopping\n");
+                break;
+            }
+        }
+
+        if (r.found || (r.extra > 0 && r.error == IAD_NO_ERROR)) {
+            if (fabs(last_mu_a - mu_a) > tol) {
+                if (Debug(DEBUG_ITERATIONS))
+                    fprintf(stderr, "Repeat MC because mua is still changing\n");
+                continue;
+            }
+
+            if (fabs(last_mu_sp - mu_sp) > tol) {
+                if (Debug(DEBUG_ITERATIONS))
+                    fprintf(stderr, "Repeat MC because musp is still changing\n");
+                continue;
+            }
+
+            if (too_much_lost) {
+                if (Debug(DEBUG_ITERATIONS))
+                    fprintf(stderr, "Repeat MC because the lost light is still changing\n");
+                continue;
+            }
+
+            if (Debug(DEBUG_ITERATIONS))
+                fprintf(stderr, "found!\n");
+            settled = 1;
+            break;
+
+        }
+        else {
+
+            if (!history.cautious) {
+                int passes = r.MC_iterations;
+                if (Debug(DEBUG_ITERATIONS))
+                    fprintf(stderr, "going back to take smaller steps\n");
+                m = good_m;
+                r = good_r;
+                r.MC_iterations = passes;
+                history.cautious = 1;
+                pinned = 0;
+                continue;
+            }
+
+            if (Debug(DEBUG_ITERATIONS))
+                fprintf(stderr, "AD did not converge, stopping MC loop\n");
+            mc_failed = 1;
+            break;
+        }
+    }
+
+    if (mc_unreachable) {
+        r.found = 0;
+        r.error = IAD_UNREACHABLE_WITH_LOST_LIGHT;
+
+        {
+            int why = r.error;
+            struct lost_type lost_r = m.lost_r;
+            struct lost_type lost_t = m.lost_t;
+            double utu_lost = m.utu_lost;
+            struct wall_effect_type effect = m.effect;
+
+            m = good_m;
+            m.effect = effect;
+            m.lost_r = lost_r;
+            m.lost_t = lost_t;
+            m.utu_lost = utu_lost;
+            r = good_r;
+            r.error = why;
+            r.found = 0;
+        }
+
+    }
+    else if (mc_failed) {
+        r.found = 0;
+
+        {
+            double b_thin = 1e-6;
+            double b_t, mr_at, mt_at, mr_thin, mt_thin, mr_dn, mt_dn, mr_up, mt_up;
+            int unreachable = 0;
+
+            bright_mr_mt(m, r, b_thin, &mr_thin, &mt_thin);
+
+            if (m.m_t > mt_thin) {
+
+                {
+                    unreachable = 1;
+                    b_t = b_thin;
+                    mr_at = mr_thin;
+                    mt_at = mt_thin;
+                }
+
+            }
+            else {
+                b_t = solve_for_b_from_mt(m, r, m.m_t);
+                bright_mr_mt(m, r, b_t, &mr_at, &mt_at);
+                bright_mr_mt(m, r, b_t * 0.9, &mr_dn, &mt_dn);
+                bright_mr_mt(m, r, b_t * 1.1, &mr_up, &mt_up);
+
+                if (m.m_r > mr_at && mr_up > mr_at && mr_at > mr_dn)
+                    unreachable = 1;
+            }
+
+            if (unreachable) {
+                r.error = IAD_UNREACHABLE_WITH_LOST_LIGHT;
+                if (Debug(DEBUG_LOST_LIGHT) || Debug(DEBUG_A_LITTLE) || Debug(DEBUG_ITERATIONS)) {
+                    fprintf(stderr, "The lost light puts the measurements out of reach.\n");
+                    fprintf(stderr, "    with no absorption at b = %.4f the model gives\n", b_t);
+                    fprintf(stderr, "    M_R %8.5f  measured %8.5f  short by %8.5f\n", mr_at, m.m_r, m.m_r - mr_at);
+                    fprintf(stderr, "    M_T %8.5f  measured %8.5f\n", mt_at, m.m_t);
+                }
+            }
+        }
+
+        if (r.error == IAD_NO_ERROR)
+            r.error = IAD_MC_DID_NOT_CONVERGE;
+
+        {
+            int why = r.error;
+            struct lost_type lost_r = m.lost_r;
+            struct lost_type lost_t = m.lost_t;
+            double utu_lost = m.utu_lost;
+            struct wall_effect_type effect = m.effect;
+
+            m = good_m;
+            m.effect = effect;
+            m.lost_r = lost_r;
+            m.lost_t = lost_t;
+            m.utu_lost = utu_lost;
+            r = good_r;
+            r.error = why;
+            r.found = 0;
+        }
+
+    }
+    else if (!settled && r.MC_iterations > 0)
+        unsettled = TRUE;
+
+    *measure = m;
+    *result = r;
+    return unsettled;
+}
+
 static int exceeds(double x, double limit, double tolerance)
 {
     double scale = (limit < 0.01) ? 0.01 : limit;
@@ -815,10 +1152,8 @@ void Spheres_Inverse_RT(double *setup,
     struct measure_type m;
     struct invert_type r;
     long num_photons;
-    struct lost_history_type history;
-    int i, mc_runs = 1;
+    int mc_runs = 1;
 
-    memset(&history, 0, sizeof(history));
     Initialize_Measure(&m);
 
     {
@@ -902,12 +1237,7 @@ void Spheres_Inverse_RT(double *setup,
         mc_runs = 0;
 
     Inverse_RT(m, &r);
-    for (i = 0; i < mc_runs; i++) {
-        double change = MC_Update_Lost(&m, r, num_photons, &history);
-        Inverse_RT(m, &r);
-        if (r.error != IAD_NO_ERROR || change < MC_LOST_TOLERANCE)
-            break;
-    }
+    Correct_For_Lost_Light(&m, &r, num_photons, mc_runs, NULL);
 
     if (r.error == IAD_NO_ERROR) {
         results[0] = (1 - r.a) * r.b / m.slab_thickness;

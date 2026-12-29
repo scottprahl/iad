@@ -419,6 +419,58 @@ static void radau_works_for_every_size(void)
     printf("  Radau 2 to %d points: worst error %.1e\n", MAX_QUAD_PTS, worst);
 }
 
+static int progress_calls = 0;
+
+static void count_progress(struct measure_type m, struct invert_type r)
+{
+    (void) m;
+    if (r.MC_iterations != progress_calls)
+        complain("lost light: progress was not reported once for each pass");
+    progress_calls++;
+}
+
+/* The program and the library share one correction for lost light.  It must do
+   nothing without a sphere, say when the limit stopped it, and otherwise find
+   a sample that matches and absorbs less than the one found without it. */
+
+static void library_corrects_for_lost_light(void)
+{
+    struct measure_type m;
+    struct invert_type r, before;
+
+    build_sample(&m, &r);
+    m.rw_r = m.rw_t = m.rstd_r = m.rstd_t = 0.98;
+    m.aw_r = 1 - m.as_r - m.at_r - m.ad_r;
+    m.aw_t = 1 - m.as_t - m.at_t - m.ad_t;
+    m.m_r = 0.3;
+    m.m_t = 0.1;
+    m.num_measures = 2;
+    m.num_spheres = 0;
+    r.method.quad_pts = 8;
+    Inverse_RT(m, &r);
+    if (Correct_For_Lost_Light(&m, &r, TEST_PHOTONS, 19, count_progress) || r.MC_iterations != 0 || progress_calls != 0)
+        complain("lost light: something was done without a sphere");
+
+    m.num_spheres = 1;
+    Initialize_Result(m, &r, TRUE);
+    r.method.quad_pts = 8;
+    Inverse_RT(m, &r);
+    before = r;
+    if (!Correct_For_Lost_Light(&m, &r, TEST_PHOTONS, 1, NULL) || r.MC_iterations != 1)
+        complain("lost light: the limit was not reported");
+
+    m.lost_r.direct = m.lost_r.diffuse = m.lost_t.direct = m.lost_t.diffuse = m.utu_lost = 0;
+    r = before;
+    if (Correct_For_Lost_Light(&m, &r, TEST_PHOTONS, 19, count_progress) || !r.found || r.error != IAD_NO_ERROR)
+        complain("lost light: the correction did not settle");
+    if (progress_calls != r.MC_iterations + 1)
+        complain("lost light: progress was not reported for every pass");
+    if (m.lost_r.direct <= 0 || r.a <= before.a)
+        complain("lost light: the sample should absorb less after the correction");
+
+    printf("  lost light          : a=%.4f before and %.4f after %d passes\n", before.a, r.a, r.MC_iterations);
+}
+
 int main(void)
 {
     printf("== library entry points, quadrature, and lost-light ports\n");
@@ -431,6 +483,7 @@ int main(void)
     each_sphere_loses_through_its_own_port();
     transmission_sphere_sees_the_bottom_face();
     library_ignores_runs_without_a_sphere();
+    library_corrects_for_lost_light();
 
     if (failures) {
         printf("%d check(s) failed\n", failures);

@@ -11,6 +11,8 @@ instead of creating separate functions.  Oh well.
 
 @<Include files for |main|@>@;
 
+@<Variables shared with functions@>@;
+
 @<print version function@>@;
 @<print usage function@>@;
 @<stringdup together function@>@;
@@ -25,11 +27,13 @@ instead of creating separate functions.  Oh well.
 @<rxt filename test function@>@;
 @<print results header function@>@;
 @<Print results function@>@;
+@<report lost light function@>@;
 
 int main (int argc, char **argv)
 {
     @<Declare variables for |main|@>@;
 
+    start_time = clock();
     @<Save the command line for use later@>@;
     @<Handle options@>@;
 
@@ -145,18 +149,15 @@ irrelevant.  |last_error| is therefore the only error there was.
     int last_error = IAD_NO_ERROR;
     int process_command_line = 0;
     int params = 0;
-    int rt_total = 0;
     int warned_exit_port = 0;
     int read_status = 0;
     int warned_extra = 0;
     int warned_wall = 0;
     int mc_unsettled = 0;
-    int mc_total = 0;
     int file_index = 0;
     int file_count = 1;
 
     int cl_quadrature_points = UNINITIALIZED;
-    int cl_verbosity = 2;
 
     double cl_forward_calc= UNINITIALIZED;
     double cl_grid_calc   = UNINITIALIZED;
@@ -207,7 +208,6 @@ irrelevant.  |last_error| is therefore the only error there was.
                              UNINITIALIZED, UNINITIALIZED };
     double cl_wave_limit[2] = {UNINITIALIZED, UNINITIALIZED};
 
-    clock_t start_time=clock();
     char command_line_options[] =
              "1:2:a:A:b:B:c:C:d:D:e:E:f:F:g:G:hH:i:j:JK:l:L:M:n:N:o:p:q:r:R:s:S:t:T:u:vV:w:W:x:Xy:Y:z";
     char *command_line = NULL;
@@ -1258,8 +1258,7 @@ measurements.
         @<Stop if the options contradict each other@>@;
         @<Say when more is known than needed@>@;
 
-        calculate_coefficients(m,r,&LR,&LT,&mu_sp,&mu_a);
-        @<Improve result using Monte Carlo@>@;
+        unsettled = Correct_For_Lost_Light(&m, &r, n_photons, MAX_MC_iterations, report_lost_light);
 
         if (!r.found && r.error == IAD_NO_ERROR)
             r.error = IAD_SEARCH_STALLED;
@@ -1401,381 +1400,33 @@ if (rt_total==1 && cl_verbosity>0) {
     print_results_header(stdout);
 }
 
-@*1 Monte Carlo light loss.
-Use Monte Carlo to figure out how much light leaks out.  We use
-the sphere corrected values as the starting values and only do try
-Monte Carlo when spheres are used and the first inverse calculation
-converged without error.  The sphere parameters must be known because
-otherwise the beam size and the port size are unknown.
+@ The library corrects for lost light.  Here is what happens before the first pass, when |r.MC_iterations| is zero, and
+after each one.
 
-The first Monte Carlo re-inversion uses small fixed hot-start simplex steps:
-|a| changes by $10^{-3}$, |b| changes by one percent of the current value
-(but at least $10^{-2}$), and |g| changes by $10^{-3}$.  Later iterations
-adapt those steps from the last physical change, clamped between a small
-floor and the same fixed defaults.
+@<report lost light function@>=
+static void report_lost_light(struct measure_type m, struct invert_type r)
+{
+    double LR, LT, mu_a, mu_sp;
 
-If a Monte Carlo re-inversion fails, preserve its specific error code when
-one exists.  Fall back to |IAD_MC_DID_NOT_CONVERGE| only when the inverse
-routine did not leave a more informative reason.
-
-|MC_Update_Lost| moves the losses and returns how far they were from what the
-simulation gives.  The loop ends when that is less than |MC_LOST_TOLERANCE| and the
-coefficients no longer change.  Few photons are used while the losses are far
-off and more as they settle, but never fewer than in the pass before.
-
-A large step may overshoot so that nothing fits the measurements.  When that
-happens go back to the last fit that worked, and continue with small steps.  Only a
-failure with small steps counts.
-
-When more is known than needed the values often disagree until the lost light
-is included.  In that case the first fit does not have to work, and neither do the later ones.  Only the
-last one matters.
-
-@<Improve result using Monte Carlo@>=
-
-if (m.num_spheres > 0 && (r.found || r.extra > 0) && r.error == IAD_NO_ERROR) {
+    if (r.MC_iterations > 0)
+        mc_total++;
 
     if (Debug(DEBUG_LOST_LIGHT)) {
-        print_results_header(stderr);
-        print_optical_property_result(stderr,m,r,LR,LT,mu_a,mu_sp,rt_total);
-    }
-
-    {
-    int mc_failed = 0;
-    int mc_unreachable = 0;
-    int settled = 0;
-    int pinned = 0;
-    struct measure_type good_m = m;
-    struct invert_type good_r = r;
-    double mc_prev_a = r.slab.a;
-    double mc_prev_b = r.slab.b;
-    double mc_prev_g = r.slab.g;
-
-    {
-        double b0 = (r.slab.b < 1e8) ? r.slab.b : 1.0;
-        r.mc_simplex_a_step = 1e-3;
-        r.mc_simplex_b_step = 1e-2 * (b0 > 1.0 ? b0 : 1.0);
-        r.mc_simplex_g_step = 1e-3;
-    }
-
-    struct lost_history_type history;
-    double lost_change = 1.0;
-    long n_photons_this = 0;
-
-    memset(&history, 0, sizeof(history));
-
-    while (r.MC_iterations < MAX_MC_iterations) {
-        double last_mu_sp, last_mu_a;
-        double lost_tol = (n_photons < 0) ? 10 * MC_LOST_TOLERANCE : MC_LOST_TOLERANCE;
-        int too_much_lost;
-        double tol = r.MC_tolerance;
-
-        calculate_coefficients(m,r,&LR,&LT,&mu_sp,&mu_a);
-        last_mu_sp = mu_sp;
-        last_mu_a  = mu_a;
-
-        if (Debug(DEBUG_ITERATIONS) || Debug(DEBUG_A_LITTLE)) {
-            fprintf(stderr, "\n------------- Monte Carlo Iteration %d -----------------\n", r.MC_iterations+1);
-        }
-        if (n_photons < 0)
-            n_photons_this = n_photons;
-        else {
-            long wanted;
-            if (lost_change > 0.01)
-                wanted = (n_photons / 10 > 10000) ? n_photons / 10 : 10000;
-            else if (lost_change > 0.001)
-                wanted = n_photons;
-            else
-                wanted = (n_photons * 5 < 10000000) ? n_photons * 5 : 10000000;
-            if (wanted > n_photons_this)
-                n_photons_this = wanted;
-        }
-
-        lost_change = MC_Update_Lost(&m, r, n_photons_this, &history);
-        too_much_lost = (lost_change > lost_tol);
-
-        mc_total++;
-        r.MC_iterations++;
-
-        Inverse_RT (m, &r);
-
-        {
-            double new_a = r.slab.a, new_b = r.slab.b, new_g = r.slab.g;
-            double da = fabs(new_a - mc_prev_a);
-            double db = fabs(new_b - mc_prev_b);
-            double dg = fabs(new_g - mc_prev_g);
-            double b_safe = (new_b < 1e8) ? new_b : 1.0;
-            double a_fixed = 1e-3;
-            double b_fixed = 1e-2 * (b_safe > 1.0 ? b_safe : 1.0);
-            double g_fixed = 1e-3;
-            r.mc_simplex_a_step = (da < 1e-5) ? 1e-5 : (da > a_fixed ? a_fixed : da);
-            r.mc_simplex_b_step = (db < 1e-4) ? 1e-4 : (db > b_fixed ? b_fixed : db);
-            r.mc_simplex_g_step = (dg < 1e-5) ? 1e-5 : (dg > g_fixed ? g_fixed : dg);
-            mc_prev_a = new_a;
-            mc_prev_b = new_b;
-            mc_prev_g = new_g;
-        }
-
-        calculate_coefficients(m,r,&LR,&LT,&mu_sp,&mu_a);
-
-        if ((r.found || r.extra > 0) && r.error == IAD_NO_ERROR) {
-            good_m = m;
-            good_r = r;
-        }
-
-        if (Debug(DEBUG_LOST_LIGHT))
-            print_optical_property_result(stderr,m,r,LR,LT,mu_a,mu_sp,rt_total);
-        else
-            print_dot(start_time, r.error, mc_total, FALSE, cl_verbosity);
-
-        @<Give up early once the absorption is spent@>@;
-
-        if (r.found || (r.extra > 0 && r.error == IAD_NO_ERROR)) {
-            if (fabs(last_mu_a-mu_a)>tol) {
-                if (Debug(DEBUG_ITERATIONS))
-                    fprintf(stderr, "Repeat MC because mua is still changing\n");
-                continue;
-            }
-
-            if (fabs(last_mu_sp-mu_sp)>tol) {
-                if (Debug(DEBUG_ITERATIONS))
-                    fprintf(stderr, "Repeat MC because musp is still changing\n");
-                continue;
-            }
-
-            if (too_much_lost){
-                if (Debug(DEBUG_ITERATIONS))
-                    fprintf(stderr, "Repeat MC because the lost light is still changing\n");
-                continue;
-            }
-
-            if (Debug(DEBUG_ITERATIONS))
-                fprintf(stderr, "found!\n");
-            settled = 1;
-            break;
-
-        } else {
-            @<Go back and take smaller steps if that has not been tried@>@;
-            if (Debug(DEBUG_ITERATIONS))
-                fprintf(stderr, "AD did not converge, stopping MC loop\n");
-            mc_failed = 1;
-            break;
-        }
-    }
-
-    if (mc_unreachable) {
-        r.found = 0;
-        r.error = IAD_UNREACHABLE_WITH_LOST_LIGHT;
-        @<Fall back on the last fit that worked@>@;
-    } else if (mc_failed) {
-        r.found = 0;
-        @<Report when the data lies beyond the corrected model@>@;
-        if (r.error == IAD_NO_ERROR)
-            r.error = IAD_MC_DID_NOT_CONVERGE;
-        @<Fall back on the last fit that worked@>@;
-    } else if (!settled && r.MC_iterations > 0)
-        unsettled = TRUE;
-    }
+        if (r.MC_iterations == 0)
+            print_results_header(stderr);
+        calculate_coefficients(m, r, &LR, &LT, &mu_sp, &mu_a);
+        print_optical_property_result(stderr, m, r, LR, LT, mu_a, mu_sp, rt_total);
+    } else if (r.MC_iterations > 0)
+        print_dot(start_time, r.error, mc_total, FALSE, cl_verbosity);
 }
 
-@ A row that fails still has something worth printing.  The lost-light loop
-walks somewhere over several passes, and until it wandered out of reach it was
-producing fits that matched the measurements exactly.  Reporting the state it
-died in --- or worse, reporting zeros --- throws that away and tells the reader
-nothing except that something went wrong.
+@ These are needed to show progress while the library is working.
 
-So the last state in which the inverse actually converged is kept as the loop
-runs, starting from the fit made before any lost light was applied, and its
-optical properties are what get reported when the loop gives up.
-
-The lost light is {\it not\/} taken back with them.  Each of those earlier fits
-matched the measurements exactly, but only against the lost light of its own
-pass, which was still growing.  Printing them with that estimate shows a
-measured and fitted |M_R| and |M_T| that agree to every digit beside a status
-letter saying the row failed.  The newest estimate is the one to keep: it is
-the one the failed inversion and the reachability test were given, and it came
-from a Monte Carlo run on (nearly) these very properties.  Paired with it, the
-fitted columns show what these properties predict once the light they lose is
-accounted for --- and the gap between that and the measurements is the
-failure, in numbers.
-
-The error code is not restored either.  The row still says why the loop
-failed --- the status letter is unchanged --- so the numbers are labelled as
-the last good estimate rather than passed off as a converged answer.
-
-@<Fall back on the last fit that worked@>=
-{
-    int why = r.error;
-    struct lost_type lost_r = m.lost_r;
-    struct lost_type lost_t = m.lost_t;
-    double utu_lost = m.utu_lost;
-    struct wall_effect_type effect = m.effect;
-
-    m = good_m;
-    m.effect = effect;
-    m.lost_r = lost_r;
-    m.lost_t = lost_t;
-    m.utu_lost = utu_lost;
-    r = good_r;
-    r.error = why;
-    r.found = 0;
-}
-
-@ Absorption is the only thing the search can spend to absorb a growing
-lost-light estimate.  Once |mu_a| has been driven to zero it has nothing left,
-and if the estimate is still moving then every further pass asks for light the
-sample cannot supply.  Iterating on is pointless: the answer will not improve
-and the loop merely runs out its budget before reporting that it did not
-settle.
-
-One pinned iteration is not enough to act on, since the estimate may still be
-finding its level and may yet come back.  Two in a row with the losses still
-moving is the signal.  At that point the reachability test is run --- the only
-place it costs anything, and it costs nothing at all on a measurement that
-converges --- and the loop stops if the data really is out of reach.  If it is
-not, the pin was incidental and the loop carries on as before.
-
-@<Give up early once the absorption is spent@>=
-
-    if (mu_a <= 0.0 && too_much_lost && (r.found || r.extra == 0))
-        pinned++;
-    else
-        pinned = 0;
-
-    if (pinned >= 2) {
-        @<Report when the data lies beyond the corrected model@>@;
-        if (r.error == IAD_UNREACHABLE_WITH_LOST_LIGHT) {
-            @<Go back and take smaller steps if that has not been tried@>@;
-            mc_unreachable = 1;
-            if (Debug(DEBUG_ITERATIONS))
-                fprintf(stderr, "absorption is spent and the data is out of reach — stopping\n");
-            break;
-        }
-    }
-
-@ The passes already used still count.  The state is the one that last
-worked, so the search starts from a good place.
-
-@<Go back and take smaller steps if that has not been tried@>=
-    if (!history.cautious) {
-        int passes = r.MC_iterations;
-        if (Debug(DEBUG_ITERATIONS))
-            fprintf(stderr, "going back to take smaller steps\n");
-        m = good_m;
-        r = good_r;
-        r.MC_iterations = passes;
-        history.cautious = 1;
-        pinned = 0;
-        continue;
-    }
-
-@ When the loop gives up it is worth asking whether it was ever possible to
-succeed.  Set the albedo to one, so the sample absorbs nothing and is as bright
-as a sample can be, and ask what optical thickness would then reproduce the
-measured |M_T|.  At that thickness, does the sample also give at least the
-measured |M_R|?  If it falls short, more reflectance would have to come from a
-thicker sample, and a thicker sample transmits less than was measured.  Nothing
-is left to give: the albedo is already at its limit.
-
-Only |M_T| is inverted, and that is deliberate.  |M_T| falls with thickness
-without exception, so one bisection finds the thickness and there is no
-ambiguity.  |M_R| does {\it not\/} climb without exception --- for a thin
-sample it dips first, running 0.0426, 0.0426, 0.0423, 0.0411 before turning
-and climbing to 0.19 --- because the specular reflection that dominates a
-nearly clear sample fades faster than scattering replaces it.  Bisecting on
-|M_R| would land anywhere in that dip.  So the thickness comes from |M_T|
-alone and |M_R| is merely evaluated there, with neighbours either side checked
-to confirm |M_R| really is climbing at that thickness before any conclusion is
-drawn from it.
-
-The lost light is held at the estimate the loop finished with rather than
-recomputed at each trial thickness.  That is the point: the question is whether
-the data can be reconciled with {\it that\/} correction, not whether some other
-correction would fit.
-
-The test only ever runs on a measurement that has already failed, so it can
-relabel a failure but never create one.  Failing it does not say which side is
-at fault --- it says the two are inconsistent and prints by how much, which is
-the number worth collecting across many files.
-
-@<Report when the data lies beyond the corrected model@>=
-{
-    double b_thin = 1e-6;
-    double b_t, mr_at, mt_at, mr_thin, mt_thin, mr_dn, mt_dn, mr_up, mt_up;
-    int unreachable = 0;
-
-    bright_mr_mt(m, r, b_thin, &mr_thin, &mt_thin);
-
-    if (m.m_t > mt_thin) {
-        @<Even a vanishing sample transmits too little@>@;
-    } else {
-        b_t = solve_for_b_from_mt(m, r, m.m_t);
-        bright_mr_mt(m, r, b_t, &mr_at, &mt_at);
-        bright_mr_mt(m, r, b_t * 0.9, &mr_dn, &mt_dn);
-        bright_mr_mt(m, r, b_t * 1.1, &mr_up, &mt_up);
-
-        if (m.m_r > mr_at && mr_up > mr_at && mr_at > mr_dn)
-            unreachable = 1;
-    }
-
-    if (unreachable) {
-        r.error = IAD_UNREACHABLE_WITH_LOST_LIGHT;
-        if (Debug(DEBUG_LOST_LIGHT) || Debug(DEBUG_A_LITTLE) || Debug(DEBUG_ITERATIONS)) {
-            fprintf(stderr, "The lost light puts the measurements out of reach.\n");
-            fprintf(stderr, "    with no absorption at b = %.4f the model gives\n", b_t);
-            fprintf(stderr, "    M_R %8.5f  measured %8.5f  short by %8.5f\n",
-                mr_at, m.m_r, m.m_r - mr_at);
-            fprintf(stderr, "    M_T %8.5f  measured %8.5f\n", mt_at, m.m_t);
-        }
-    }
-}
-
-@ A sample of no thickness at all is the most transmitting one there is, so a
-measurement above that is beyond reach whatever else is true.  The reported
-thickness is the vanishing one, which is where the shortfall was found.
-
-@<Even a vanishing sample transmits too little@>=
-{
-    unreachable = 1;
-    b_t = b_thin;
-    mr_at = mr_thin;
-    mt_at = mt_thin;
-}
-
-@ |bright_mr_mt| evaluates the corrected measurements for a sample of the given
-optical thickness that absorbs nothing, keeping the lost light already
-estimated.  |solve_for_b_from_mt| inverts it by bisection on the geometric
-mean, which suits a bracket spanning decades; forty halvings leave an interval
-far narrower than anything that matters here.
-
-@<calculate coefficients function@>=
-
-static void bright_mr_mt(struct measure_type m, struct invert_type r,
-                         double b, double *m_r, double *m_t)
-{
-    r.slab.a = 1.0;
-    r.slab.b = b;
-    r.a = 1.0;
-    r.b = b;
-    Calculate_MR_MT(m, r, MC_USE_EXISTING, TRUE, m_r, m_t);
-}
-
-static double solve_for_b_from_mt(struct measure_type m, struct invert_type r,
-                                  double target)
-{
-    double lo = 1e-6, hi = 1e4, mid, m_r, m_t;
-    int i;
-
-    for (i = 0; i < 40; i++) {
-        mid = sqrt(lo * hi);
-        bright_mr_mt(m, r, mid, &m_r, &m_t);
-        if (m_t > target)
-            lo = mid;
-        else
-            hi = mid;
-    }
-    return sqrt(lo * hi);
-}
+@<Variables shared with functions@>=
+static int rt_total = 0;
+static int mc_total = 0;
+static int cl_verbosity = 2;
+static clock_t start_time;
 
 @ Stuff the command-line arguments that should be constant over the entire
 inversion process into the measurement record  and
