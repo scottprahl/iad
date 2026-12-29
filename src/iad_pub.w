@@ -343,10 +343,14 @@ no need to check \.{MR} because it is ignored.
 
 A reflectance that was not measured cannot be too small.
 
+A sample that does not scatter has the smallest reflectance.  Do not reject its measurement just because it was rounded; it is
+close enough when the search would call it a match.
+
 @<Check \.{MR} for zero or one spheres@>=
     if (Measurements_Given(m) & GIVEN_M_R) {
         double mr,mt;
         Calculate_Minimum_MR(m,r,&mr,&mt);
+        mr *= 1 - sqrt(r.tolerance);
 
         if (m.m_r < 0)
             return IAD_MR_TOO_SMALL;

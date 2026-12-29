@@ -492,6 +492,10 @@ If more is known than needed, then no known value is changed.  Instead, the erro
 $M_T$ are made as small as possible together.  The program says that this is happening, and the
 row is marked \texttt{*} only if everything matches.
 
+A \texttt{*} does not mean that no other sample matches.  When only $M_R$ is measured, more than one value of $b$ or
+$g$ can match it exactly, and in a thick sample $M_R$ hardly depends on $b$ at all.  The program reports one of the
+matches.  Measure $M_T$ as well to find out whether it is the right one.
+
 \subsection{Forward prediction}
 
 Every optimizer callback updates the trial optical properties and asks for the

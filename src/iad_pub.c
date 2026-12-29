@@ -508,6 +508,7 @@ int measure_OK(struct measure_type m, struct invert_type r, int flag_bad)
         if (Measurements_Given(m) & GIVEN_M_R) {
             double mr, mt;
             Calculate_Minimum_MR(m, r, &mr, &mt);
+            mr *= 1 - sqrt(r.tolerance);
 
             if (m.m_r < 0)
                 return IAD_MR_TOO_SMALL;

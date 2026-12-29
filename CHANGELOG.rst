@@ -115,6 +115,10 @@ Inversion
 *   fix searches for a single optical depth in thick samples.  With one measurement and a
     known ``a``, ``mu_a``, or ``mu_s``, they could jump over the answer and mark the row ``x``.
     For example, ``iad -t 0.16 -a 0.995 -g 0.8`` failed
+*   fix searches for ``a`` alone in thick samples that hardly absorb, and searches for ``g`` alone
+    when the best value was between the ones that were tried.  Every search for one unknown value now
+    looks over the whole range first, and is tested with many samples
+*   fix rows marked ``r`` when the sample does not scatter and ``M_R`` was rounded down
 *   replace the precomputed grid with an adaptive grid (``iad_agrid``) for initial guesses
 *   refine adaptive-grid cells that bracket the measurements, not just cells
     where the model bends.  A smooth cell containing the answer used to stay

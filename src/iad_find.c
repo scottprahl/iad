@@ -5,7 +5,6 @@
 #include <stdlib.h>
 #include "ad_globl.h"
 #include "util_alloc.h"
-#include "util_mnbrk.h"
 #include "util_brent.h"
 #include "util_amoeb.h"
 #include "iad_type.h"
@@ -118,25 +117,75 @@ static void search_with_restarts(double **p, double *y, double tolerance,
     }
 }
 
-static double best_optical_depth(double (*f)(double), struct invert_type *r)
-{
-    double x, fx, best, fbest, result;
-    int i;
+#define MAX_TRIES 100
 
-    best = b2bcalc(pow(2.0, -20));
-    fbest = (*f) (best);
-    for (i = -19; i <= 20; i++) {
-        x = b2bcalc(pow(2.0, i));
-        fx = (*f) (x);
-        if (fx < fbest) {
-            fbest = fx;
-            best = x;
-        }
+static double search_everywhere(double (*f)(double), double x_first[], int n, int from_end, struct invert_type *r)
+{
+    double x_try[MAX_TRIES], tried[MAX_TRIES], x, distance, best_x;
+    int done[MAX_TRIES];
+    int i, round, evals, most = 0;
+
+    for (i = 0; i < n; i++) {
+        x_try[i] = x_first[i];
+        tried[i] = (*f) (x_try[i]);
     }
 
-    r->final_distance = brent(best - log(2.0), best, best + log(2.0), f, r->tolerance, &result, &r->AD_iterations);
-    r->AD_iterations += 41;
-    return result;
+    best_x = x_try[0];
+    r->final_distance = HUGE_VAL;
+    for (round = 0; round < 2 && r->final_distance > r->tolerance; round++) {
+        if (round > 0) {
+            for (i = n - 1; i > 0; i--) {
+                x_try[2 * i] = x_try[i];
+                tried[2 * i] = tried[i];
+            }
+            n = 2 * n - 1;
+            for (i = 1; i < n; i += 2) {
+                x_try[i] = 0.5 * (x_try[i - 1] + x_try[i + 1]);
+                tried[i] = (*f) (x_try[i]);
+            }
+        }
+
+        for (i = 0; i < n; i++)
+            done[i] = FALSE;
+
+        while (r->final_distance > r->tolerance) {
+            int k = -1;
+
+            for (i = 0; i < n; i++) {
+                if (done[i] || (i > 0 && tried[i] >= tried[i - 1]) || (i < n - 1 && tried[i] > tried[i + 1]))
+                    continue;
+                if (k < 0 || from_end || tried[i] < tried[k])
+                    k = i;
+            }
+            if (k < 0)
+                break;
+            done[k] = TRUE;
+
+            distance = brent(x_try[(k > 0) ? k - 1 : k], x_try[k], x_try[(k < n - 1) ? k + 1 : k], f,
+                r->tolerance, &x, &evals);
+            if (evals > most)
+                most = evals;
+            if (distance < r->final_distance) {
+                r->final_distance = distance;
+                best_x = x;
+            }
+        }
+
+    }
+
+    r->AD_iterations = n + most;
+    return best_x;
+}
+
+static double best_optical_depth(double (*f)(double), struct invert_type *r)
+{
+    double x_try[41];
+    int i;
+
+    for (i = 0; i <= 40; i++)
+        x_try[i] = b2bcalc(pow(2.0, i - 20));
+
+    return search_everywhere(f, x_try, 41, FALSE, r);
 }
 
 void U_Find_Ba(struct measure_type m, struct invert_type *r)
@@ -219,7 +268,8 @@ void U_Find_Bs(struct measure_type m, struct invert_type *r)
 
 void U_Find_A(struct measure_type m, struct invert_type *r)
 {
-    double Rt, Tt, Rd, Ru, Td, Tu;
+    double x_try[] = { -30, -10, -5, -3, -1.5, 0, 1.5, 3, 5, 7, 9, 12, 15, 20, 30 };
+    double Rt, Tt, Rd, Ru, Td, Tu, x;
 
     if (Debug(DEBUG_SEARCH)) {
         fprintf(stderr, "SEARCH: Using U_Find_A()");
@@ -239,20 +289,13 @@ void U_Find_A(struct measure_type m, struct invert_type *r)
     r->final_distance = 0.0;
     Set_Calc_State(m, *r);
 
-    if (Rt > 0.99999) {
-        r->final_distance = Find_A_fn(a2acalc(1.0));
-        r->slab.a = 1.0;
-    }
-    else {
-        double x, ax, bx, cx, fa, fb, fc;
-
-        ax = a2acalc(0.3);
-        bx = a2acalc(0.5);
-
-        mnbrak(&ax, &bx, &cx, &fa, &fb, &fc, Find_A_fn, &r->AD_iterations);
-        r->final_distance = brent(ax, bx, cx, Find_A_fn, r->tolerance, &x, &r->AD_iterations);
+    x = search_everywhere(Find_A_fn, x_try, sizeof(x_try) / sizeof(x_try[0]), FALSE, r);
+    if (x < -25)
+        r->slab.a = 0;
+    else if (x > 25)
+        r->slab.a = 1;
+    else
         r->slab.a = acalc2a(x);
-    }
 
     r->a = r->slab.a;
     r->b = r->slab.b;
@@ -300,9 +343,10 @@ void U_Find_B(struct measure_type m, struct invert_type *r)
 void U_Find_G(struct measure_type m, struct invert_type *r)
 {
     double Rt, Tt, Rd, Ru, Td, Tu;
-    double g_try[] = { -MAX_ABS_G, -0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.8, 0.9, 0.97, MAX_ABS_G };
-    int i, evals, holding, n = sizeof(g_try) / sizeof(g_try[0]);
-    double x, distance, best_x, tried[sizeof(g_try) / sizeof(g_try[0])];
+    double g_try[] = { -MAX_ABS_G, -0.99, -0.97, -0.93, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.2, -0.1,
+        0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.93, 0.97, 0.99, MAX_ABS_G
+    };
+    int i, holding, n = sizeof(g_try) / sizeof(g_try[0]);
 
     if (Debug(DEBUG_SEARCH)) {
         fprintf(stderr, "SEARCH: Using U_Find_G()");
@@ -343,28 +387,9 @@ void U_Find_G(struct measure_type m, struct invert_type *r)
     Set_Calc_State(m, *r);
 
     for (i = 0; i < n; i++)
-        tried[i] = Find_G_fn(g2gcalc(g_try[i]));
+        g_try[i] = g2gcalc(g_try[i]);
 
-    best_x = 0;
-    r->AD_iterations = 0;
-    r->final_distance = HUGE_VAL;
-    for (i = n - 1; i >= 0 && r->final_distance > r->tolerance; i--) {
-        int lo = (i > 0) ? i - 1 : 0;
-        int hi = (i < n - 1) ? i + 1 : n - 1;
-
-        if (tried[i] > tried[lo] || tried[i] > tried[hi])
-            continue;
-        distance = brent(g2gcalc(g_try[lo]), g2gcalc(g_try[i]), g2gcalc(g_try[hi]),
-            Find_G_fn, r->tolerance, &x, &evals);
-        if (evals > r->AD_iterations)
-            r->AD_iterations = evals;
-        if (distance < r->final_distance) {
-            r->final_distance = distance;
-            best_x = x;
-        }
-    }
-
-    r->slab.g = gcalc2g(best_x);
+    r->slab.g = gcalc2g(search_everywhere(Find_G_fn, g_try, n, TRUE, r));
     if (holding)
         Hold_Musp(r, r->slab.g);
     Set_Calc_State(m, *r);
