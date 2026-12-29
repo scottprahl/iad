@@ -2332,7 +2332,7 @@ static void print_error_legend(void)
     fprintf(stderr, "   m  ==> Lost-light correction failed\n");
     fprintf(stderr, "   P  ==> Port geometry is wrong ");
     fprintf(stderr, "   L  ==> Lost light puts data out of reach\n");
-    fprintf(stderr, "   ?  ==> Sphere description is wrong\n\n");
+    fprintf(stderr, "   ?  ==> Sphere is wrong or M_R, M_T, or M_U is nan\n\n");
 }
 
 
@@ -2399,9 +2399,15 @@ static double my_strtod(const char *str)
         exit(EXIT_FAILURE);
     }
 
+    if (isnan(val)) {
+        fprintf(stderr, "Error in the command line\n");
+        fprintf(stderr, "    '%s' is not a number\n", str);
+        exit(EXIT_FAILURE);
+    }
+
     if (errno == ERANGE) {
         fprintf(stderr, "Error in the command line\n");
-        printf("    The value '%s' is out of range of double.\n", str);
+        fprintf(stderr, "    The value '%s' is out of range of double.\n", str);
         exit(EXIT_FAILURE);
     }
 
@@ -2553,7 +2559,10 @@ static void print_long_error(int err)
     case IAD_MU_TOO_SMALL:
         fprintf(stderr, "Failed Search, M_U is too small\n"); break;
     case IAD_TOO_MUCH_LIGHT:
-        fprintf(stderr, "Failed Search, M_R + M_T exceeds 1\n"); break;
+        fprintf(stderr, "Failed Search, M_R + M_T exceeds 1\n");
+        fprintf(stderr, "    M_U is used if M_T was not measured\n"); break;
+    case IAD_NOT_A_NUMBER:
+        fprintf(stderr, "Failed Search, a measurement is not a number\n"); break;
     case IAD_RT_LT_MINIMUM:
         fprintf(stderr, "Failed Search, M_R + M_T is below the minimum possible\n"); break;
     case IAD_EXCESSIVE_LIGHT_LOSS:

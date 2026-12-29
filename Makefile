@@ -64,6 +64,7 @@ TESTCLI = tests/cli/compare_numeric.py       tests/cli/lib.sh                   
         tests/cli/test_iad_oblique_slides.sh    tests/cli/test_iad_search_cases.sh   \
         tests/cli/test_iad_damaged_files.sh                                          \
         tests/cli/test_iad_one_parameter.sh     tests/cli/test_iad_two_parameter.sh  \
+        tests/cli/test_iad_bad_measurements.sh  \
         tests/cli/search_samples.sh                                                  \
         tests/cli/check_search_cases.py
 

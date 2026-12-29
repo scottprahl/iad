@@ -325,7 +325,7 @@ static int everything_matches(struct measure_type m, struct invert_type r, struc
 static void find_properties(struct measure_type m, struct invert_type *r)
 {
 
-    r->error = measure_OK(m, *r, FALSE);
+    r->error = measure_OK(m, *r);
 
     if (r->method.quad_pts < 4)
         r->error = IAD_QUAD_PTS_NOT_VALID;
@@ -397,13 +397,8 @@ static void find_properties(struct measure_type m, struct invert_type *r)
         r->found = TRUE;
     }
 
-    {
-        int data_err = measure_OK(m, *r, TRUE);
-        if (data_err != IAD_NO_ERROR)
-            r->error = data_err;
-        else if (r->error != IAD_TOO_MANY_ITERATIONS)
-            r->error = IAD_NO_ERROR;
-    }
+    if (r->error != IAD_TOO_MANY_ITERATIONS)
+        r->error = IAD_NO_ERROR;
 
     if (Debug(DEBUG_A_LITTLE)) {
         double M_R, M_T, mua, mus, musp;
@@ -463,7 +458,7 @@ void Inverse_RT(struct measure_type m, struct invert_type *r)
         find_properties(m, r);
     else {
         r->found = FALSE;
-        r->error = measure_OK(m, *r, FALSE);
+        r->error = measure_OK(m, *r);
         if (r->error == IAD_NO_ERROR)
             r->error = request_error;
     }
@@ -478,22 +473,38 @@ void Inverse_RT(struct measure_type m, struct invert_type *r)
         r->found = FALSE;
 }
 
-int measure_OK(struct measure_type m, struct invert_type r, int flag_bad)
+static int exceeds(double x, double limit, double tolerance)
+{
+    double scale = (limit < 0.01) ? 0.01 : limit;
+    return x > limit + scale * sqrt(tolerance);
+}
+
+int measure_OK(struct measure_type m, struct invert_type r)
 {
     double ru, tu, mr_limit, mt_limit, mt_scattered, distance;
     struct measure_type old_mm;
     struct invert_type old_rr;
+    int given = Measurements_Given(m);
+
+    if (isnan(m.m_r) || isnan(m.m_t) || isnan(m.m_u))
+        return IAD_NOT_A_NUMBER;
+
+    m.lost_r.direct = 0;
+    m.lost_r.diffuse = 0;
+    m.lost_t.direct = 0;
+    m.lost_t.diffuse = 0;
+    m.utu_lost = 0;
+
+    Sp_mu_RT_Flip(m.flip_sample, r.slab.n_top_slide, r.slab.n_slab, r.slab.n_bottom_slide,
+        r.slab.b_top_slide, 0, r.slab.b_bottom_slide, r.slab.cos_angle, &ru, &tu);
+
+    if (m.m_t < 0)
+        return IAD_MT_TOO_SMALL;
+
+    if (exceeds(m.m_t, 1, r.tolerance))
+        return IAD_MT_TOO_BIG;
 
     if (m.num_spheres != 2) {
-
-        if (m.m_t < 0)
-            return IAD_MT_TOO_SMALL;
-
-        if (m.m_t > 1)
-            return IAD_MT_TOO_BIG;
-
-        Sp_mu_RT_Flip(m.flip_sample, r.slab.n_top_slide, r.slab.n_slab, r.slab.n_bottom_slide,
-            r.slab.b_top_slide, 0, r.slab.b_bottom_slide, r.slab.cos_angle, &ru, &tu);
         Get_Calc_State(&old_mm, &old_rr);
         Set_Calc_State(m, r);
         Calculate_Distance_With_Corrections(ru, tu, ru, tu, 1, 0, &mr_limit, &mt_limit, &distance);
@@ -503,53 +514,34 @@ int measure_OK(struct measure_type m, struct invert_type r, int flag_bad)
         if (mt_scattered > mt_limit)
             mt_limit = mt_scattered;
 
-        if (m.m_t > mt_limit)
+        if (exceeds(m.m_t, mt_limit, r.tolerance))
             return IAD_MT_TOO_BIG;
-
-        if (Measurements_Given(m) & GIVEN_M_R) {
-            double mr, mt;
-            Calculate_Minimum_MR(m, r, &mr, &mt);
-            mr *= 1 - sqrt(r.tolerance);
-
-            if (m.m_r < 0)
-                return IAD_MR_TOO_SMALL;
-
-            if (m.m_r > 1)
-                return IAD_MR_TOO_BIG;
-
-            if (flag_bad) {
-                if (m.m_r < mr)
-                    return IAD_MR_TOO_SMALL;
-            }
-            else if (r.search == FIND_A || r.search == FIND_G || r.search == FIND_B ||
-                r.search == FIND_Bs || r.search == FIND_Ba || r.search == FIND_NOTHING) {
-                if (m.m_r < mr && m.m_t <= 0)
-                    return IAD_MR_TOO_SMALL;
-            }
-            else {
-
-                if (r.default_a == UNINITIALIZED || r.default_a > 0) {
-                    if (m.m_r < mr)
-                        return IAD_MR_TOO_SMALL;
-                }
-            }
-        }
-
-        if (m.num_spheres == 0 && m.m_r + m.m_t > 1)
-            return IAD_TOO_MUCH_LIGHT;
-
     }
-    else {
-        int error = MinMax_MR_MT(m, r);
-        if (error != IAD_NO_ERROR)
-            return error;
-    }
+
+    if (m.m_r < 0)
+        return IAD_MR_TOO_SMALL;
+
+    if (exceeds(m.m_r, 1, r.tolerance))
+        return IAD_MR_TOO_BIG;
 
     if (m.m_u < 0)
         return IAD_MU_TOO_SMALL;
 
-    if (m.num_spheres == 0 && m.m_t > 0 && m.fraction_of_tu_in_mt * m.m_u * (1 - sqrt(r.tolerance)) > m.m_t)
+    if (exceeds(m.m_u, tu, r.tolerance))
         return IAD_MU_TOO_BIG;
+
+    if (m.num_spheres == 0 && (given & GIVEN_M_T) && exceeds(m.fraction_of_tu_in_mt * m.m_u, m.m_t, r.tolerance))
+        return IAD_MU_TOO_BIG;
+
+    if (given & GIVEN_M_R) {
+        double mr, mt;
+        Calculate_Minimum_MR(m, r, &mr, &mt);
+        if (exceeds(mr, m.m_r, r.tolerance))
+            return IAD_MR_TOO_SMALL;
+    }
+
+    if (m.num_spheres == 0 && exceeds(m.m_r + ((given & GIVEN_M_T) ? m.m_t : m.m_u), 1, r.tolerance))
+        return IAD_TOO_MUCH_LIGHT;
 
     if (m.num_spheres != 0) {
 
@@ -915,47 +907,6 @@ void Calculate_MR_MT(struct measure_type m,
     Set_Calc_State(m, r);
     Calculate_Distance(M_R, M_T, &distance);
     Set_Calc_State(old_mm, old_rr);
-}
-
-int MinMax_MR_MT(struct measure_type m, struct invert_type r)
-{
-    double distance, measured_m_r, min_possible_m_r, max_possible_m_r, temp_m_t;
-
-    if (m.m_r < 0)
-        return IAD_MR_TOO_SMALL;
-    if (m.m_r * m.rstd_r > 1)
-        return IAD_MR_TOO_BIG;
-    if (m.m_t < 0)
-        return IAD_MT_TOO_SMALL;
-    if (m.m_t == 0)
-        return IAD_NO_ERROR;
-
-    if (m.num_spheres == 2)
-        return IAD_NO_ERROR;
-
-    measured_m_r = m.m_r;
-
-    m.m_r = 0;
-    m.given = GIVEN_M_T;
-    r.search = FIND_B;
-
-    if (Debug(DEBUG_ITERATIONS))
-        fprintf(stderr, "Determining minimum possible M_R for given M_T\n");
-    r.default_a = 0;
-    U_Find_B(m, &r);
-    Calculate_Distance(&min_possible_m_r, &temp_m_t, &distance);
-    if (measured_m_r < min_possible_m_r)
-        return IAD_MR_TOO_SMALL;
-
-    if (Debug(DEBUG_ITERATIONS))
-        fprintf(stderr, "Determining maximum possible M_R for given M_T\n");
-    r.default_a = 1.0;
-    U_Find_B(m, &r);
-    Calculate_Distance(&max_possible_m_r, &temp_m_t, &distance);
-    if (measured_m_r > max_possible_m_r)
-        return IAD_MR_TOO_BIG;
-
-    return IAD_NO_ERROR;
 }
 
 void Calculate_Minimum_MR(struct measure_type m, struct invert_type r, double *mr, double *mt)

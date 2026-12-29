@@ -128,6 +128,10 @@ different samples would match equally well.
 @d IAD_CONSTRAINTS_DISAGREE            48
 @d IAD_NOT_ENOUGH_KNOWN                49
 
+@ A measurement in a data file can be \.{nan}.
+
+@d IAD_NOT_A_NUMBER                    50
+
 @ A measurement that is missing differs from one that is zero.  A total transmission of
 zero means that the sample is opaque, but a missing one says nothing.  The field |given|
 in |measure_type| is a sum of these values.

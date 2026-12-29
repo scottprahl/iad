@@ -81,6 +81,8 @@
 #define IAD_CONSTRAINTS_DISAGREE 48
 #define IAD_NOT_ENOUGH_KNOWN 49 \
 
+#define IAD_NOT_A_NUMBER 50 \
+
 #define GIVEN_M_R 1
 #define GIVEN_M_T 2
 #define GIVEN_M_U 4 \

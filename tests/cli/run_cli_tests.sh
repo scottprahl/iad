@@ -32,7 +32,8 @@ case "${1:-full}" in
         "$(dirname "$0")/test_iad_limit.sh"
         "$(dirname "$0")/test_iad_thick_search.sh"
         "$(dirname "$0")/test_iad_one_parameter.sh"
-        "$(dirname "$0")/test_iad_two_parameter.sh"
+        "$(dirname "$0")/test_iad_two_parameter.sh" \
+        "$(dirname "$0")/test_iad_bad_measurements.sh"
         ;;
     full)
         "$(dirname "$0")/run_cli_tests.sh" basic
