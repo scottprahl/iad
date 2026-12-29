@@ -168,6 +168,8 @@ Inversion
 *   ``iad`` is fully reproducible: the same input always gives the same answer,
     since the lost-light Monte Carlo starts from a fixed seed.  The standalone
     ``mc_lost`` takes ``-s`` to choose a seed, where zero draws one from the clock
+*   fix searches that vary ``g`` when the answer is exactly one of the anisotropies tried first.
+    Sometimes a sample that scatters backward was returned instead
 
 Library
 ~~~~~~~

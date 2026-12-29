@@ -305,6 +305,16 @@ static void match_along_g(struct measure_type m, struct invert_type *r)
         others[i] = Along_other;
         if (tried[i] < tried[lowest])
             lowest = i;
+        if (tried[i] < 1e-6 * r->tolerance) {
+
+            if (Along_distance < r->tolerance || Along_distance < best.final_distance) {
+                best.slab = Along_r.slab;
+                best.final_distance = Along_distance;
+                best.AD_iterations = i + 1;
+            }
+
+            break;
+        }
         if (i > 0 && error[i] != HUGE_VAL && error[i - 1] != HUGE_VAL && (error[i] > 0) != (error[i - 1] > 0)) {
             Along_ends[0] = g_try[i - 1];
             Along_ends[1] = g_try[i];

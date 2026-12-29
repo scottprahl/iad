@@ -418,7 +418,8 @@ to its first guess.
 There is a slower way that does not have these problems.  Choose an anisotropy and then find the other value from $M_T$ alone.
 This is easy because the transmission always increases with |a|, and always decreases with the others.  Now only one
 question is left: for which anisotropy does this sample also have the right $M_R$?  Start with strong forward scattering and work
-towards backward scattering until the error in $M_R$ changes sign.
+towards backward scattering until the error in $M_R$ changes sign.  When one of the anisotropies that is tried happens to
+be the answer, the sign of the error is only rounding.  So stop there without waiting for the sign to change.
 
 This is done only when the simplex did not find a match, or found one that scatters backward.  In the second case stop at the
 anisotropy that was found, and keep that answer if nothing else matches.
@@ -461,6 +462,10 @@ static void match_along_g(struct measure_type m, struct invert_type *r)
         others[i] = Along_other;
         if (tried[i] < tried[lowest])
             lowest = i;
+        if (tried[i] < 1e-6 * r->tolerance) {
+            @<Save this sample if it is better@>@;
+            break;
+        }
         if (i > 0 && error[i] != HUGE_VAL && error[i - 1] != HUGE_VAL
                   && (error[i] > 0) != (error[i - 1] > 0)) {
             Along_ends[0] = g_try[i - 1];
