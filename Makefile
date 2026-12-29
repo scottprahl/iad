@@ -63,14 +63,15 @@ TESTCLI = tests/cli/compare_numeric.py       tests/cli/lib.sh                   
         tests/cli/test_iad_terse.sh                                                  \
         tests/cli/test_iad_oblique_slides.sh    tests/cli/test_iad_search_cases.sh   \
         tests/cli/test_iad_damaged_files.sh                                          \
-        tests/cli/test_iad_one_parameter.sh                                          \
+        tests/cli/test_iad_one_parameter.sh     tests/cli/test_iad_two_parameter.sh  \
+        tests/cli/search_samples.sh                                                  \
         tests/cli/check_search_cases.py
 
 TESTEXP = tests/cli/expected/ad_basic.txt              tests/cli/expected/iad_basic.txt \
         tests/cli/expected/iad_basic_veryshort.txt     tests/cli/expected/iad_one_sphere_no_mc.txt \
         tests/cli/expected/iad_two_sphere_no_mc.txt    tests/cli/expected/iad_convergence.txt \
         tests/cli/expected/iad_unscattered.txt         tests/cli/expected/search_cases.txt \
-        tests/cli/expected/one_parameter.txt
+        tests/cli/expected/one_parameter.txt           tests/cli/expected/two_parameter.txt
 
 # These are copies of the base files in the private repository iad_rxt, made by "make sync-rxt".
 # Long tests use every file in iad_rxt when it is next to this directory.

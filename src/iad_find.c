@@ -7,6 +7,7 @@
 #include "util_alloc.h"
 #include "util_brent.h"
 #include "util_amoeb.h"
+#include "util_zbrent.h"
 #include "iad_type.h"
 #include "iad_util.h"
 #include "iad_calc.h"
@@ -186,6 +187,177 @@ static double best_optical_depth(double (*f)(double), struct invert_type *r)
         x_try[i] = b2bcalc(pow(2.0, i - 20));
 
     return search_everywhere(f, x_try, 41, FALSE, r);
+}
+
+static struct measure_type Along_m;
+static struct invert_type Along_r;
+static double Along_other, Along_mr, Along_mt, Along_distance;
+static double Along_ends[2], Along_errors[2];
+
+#define LARGEST_OTHER_A 30
+#define LARGEST_OTHER_B 13.86
+
+static double error_in_mt(double other)
+{
+    double optical_depth = bcalc2b(other);
+
+    switch (Along_r.search) {
+    case FIND_AG:
+        Along_r.slab.a = (other < -25) ? 0 : (other > 25) ? 1 : acalc2a(other);
+        break;
+    case FIND_BG:
+        Along_r.slab.b = optical_depth;
+        break;
+    case FIND_BaG:
+        Along_r.slab.b = Scattering_Depth(Along_r, Along_r.slab.g);
+        Along_r.slab.a = Along_r.slab.b / (optical_depth + Along_r.slab.b);
+        Along_r.slab.b += optical_depth;
+        break;
+    default:
+        Along_r.slab.b = optical_depth + Along_r.default_ba;
+        Along_r.slab.a = optical_depth / Along_r.slab.b;
+        break;
+    }
+    Along_other = other;
+    Set_Calc_State(Along_m, Along_r);
+    Calculate_Distance(&Along_mr, &Along_mt, &Along_distance);
+    return Along_mt - Along_m.m_t;
+}
+
+static double distance_along_g(double g)
+{
+    double limit = (Along_r.search == FIND_AG) ? LARGEST_OTHER_A : LARGEST_OTHER_B;
+    double width = 0.5;
+    double middle = Along_other, lo, hi, f_lo, f_hi;
+
+    Along_r.slab.g = g;
+    while (1) {
+        lo = (middle - width > -limit) ? middle - width : -limit;
+        hi = (middle + width < limit) ? middle + width : limit;
+        f_lo = error_in_mt(lo);
+        f_hi = error_in_mt(hi);
+        if ((f_lo > 0) != (f_hi > 0)) {
+            error_in_mt(zbrent(error_in_mt, lo, hi, 1e-9));
+            break;
+        }
+        if (lo == -limit && hi == limit) {
+            if (fabs(f_lo) < fabs(f_hi))
+                error_in_mt(lo);
+            break;
+        }
+        width *= 4;
+    }
+    return Along_distance;
+}
+
+static double distance_near_g(double x[])
+{
+    double limit = (Along_r.search == FIND_AG) ? LARGEST_OTHER_A : LARGEST_OTHER_B;
+
+    Along_r.slab.g = gcalc2g(x[2]);
+    error_in_mt((x[1] > limit) ? limit : (x[1] < -limit) ? -limit : x[1]);
+    return Along_distance;
+}
+
+static double error_in_mr(double g)
+{
+    distance_along_g(g);
+    if (fabs(Along_mt - Along_m.m_t) > sqrt(Along_r.tolerance) * Along_m.m_t)
+        return HUGE_VAL;
+    return Along_mr - Along_m.m_r;
+}
+
+static double known_error_in_mr(double g)
+{
+    if (g == Along_ends[0])
+        return Along_errors[0];
+    if (g == Along_ends[1])
+        return Along_errors[1];
+    return error_in_mr(g);
+}
+
+static void match_along_g(struct measure_type m, struct invert_type *r)
+{
+    static double g_try[] = { 0.99, 0.97, 0.93, 0.88, 0.8, 0.7, 0.6, 0.45, 0.3, 0.15, 0,
+        -0.15, -0.3, -0.45, -0.6, -0.75, -0.9, -0.97
+    };
+    double tried[18], error[18], others[18];
+    struct invert_type best;
+    int i, evals, matched, n = 18, lowest = 0;
+
+    if (!(Measurements_Given(m) & GIVEN_M_R) || !(Measurements_Given(m) & GIVEN_M_T))
+        return;
+    matched = r->final_distance < r->tolerance;
+    if (matched) {
+        if (r->slab.g >= 0)
+            return;
+        while (g_try[n - 1] <= r->slab.g)
+            n--;
+    }
+
+    best = *r;
+    Along_m = m;
+    Along_r = *r;
+    Along_other = 0;
+    for (i = 0; i < n; i++) {
+        error[i] = error_in_mr(g_try[i]);
+        tried[i] = Along_distance;
+        others[i] = Along_other;
+        if (tried[i] < tried[lowest])
+            lowest = i;
+        if (i > 0 && error[i] != HUGE_VAL && error[i - 1] != HUGE_VAL && (error[i] > 0) != (error[i - 1] > 0)) {
+            Along_ends[0] = g_try[i - 1];
+            Along_ends[1] = g_try[i];
+            Along_errors[0] = error[i - 1];
+            Along_errors[1] = error[i];
+            distance_along_g(zbrent(known_error_in_mr, g_try[i - 1], g_try[i], 1e-7));
+
+            if (Along_distance < r->tolerance || Along_distance < best.final_distance) {
+                best.slab = Along_r.slab;
+                best.final_distance = Along_distance;
+                best.AD_iterations = i + 1;
+            }
+
+            if (Along_distance < r->tolerance)
+                break;
+            distance_along_g(g_try[i]);
+        }
+    }
+
+    if (i == n && !matched) {
+
+        {
+            double *x = dvector(1, 2);
+            double *y = dvector(1, 3);
+            double **p = dmatrix(1, 3, 1, 2);
+
+            for (i = 1; i <= 3; i++) {
+                p[i][1] = others[lowest] + ((i == 2) ? 0.1 : 0);
+                p[i][2] = g2gcalc(g_try[lowest]) + ((i == 3) ? 0.1 : 0);
+                x[1] = p[i][1];
+                x[2] = p[i][2];
+                y[i] = distance_near_g(x);
+            }
+            amoeba(p, y, 2, r->tolerance, distance_near_g, &evals, NULL, NULL);
+            distance_near_g(p[best_node(y)]);
+            i = n;
+
+            if (Along_distance < r->tolerance || Along_distance < best.final_distance) {
+                best.slab = Along_r.slab;
+                best.final_distance = Along_distance;
+                best.AD_iterations = i + 1;
+            }
+
+            free_dvector(x, 1, 2);
+            free_dvector(y, 1, 3);
+            free_dmatrix(p, 1, 3, 1, 2);
+
+        }
+
+    }
+    r->slab = best.slab;
+    r->final_distance = best.final_distance;
+    r->AD_iterations = best.AD_iterations;
 }
 
 void U_Find_Ba(struct measure_type m, struct invert_type *r)
@@ -532,6 +704,8 @@ void U_Find_AG(struct measure_type m, struct invert_type *r)
         }
     }
 
+    match_along_g(m, r);
+
     free_dvector(x, 1, 2);
     free_dvector(y, 1, 3);
     free_dmatrix(p, 1, 3, 1, 2);
@@ -805,6 +979,8 @@ void U_Find_BG(struct measure_type m, struct invert_type *r)
         }
     }
 
+    match_along_g(m, r);
+
     free_dvector(x, 1, 2);
     free_dvector(y, 1, 3);
     free_dmatrix(p, 1, 3, 1, 2);
@@ -897,6 +1073,8 @@ void U_Find_BaG(struct measure_type m, struct invert_type *r)
             r->slab.g = best_g;
         }
 
+        match_along_g(m, r);
+
         free_dvector(x, 1, 2);
         free_dvector(y, 1, 3);
         free_dmatrix(p, 1, 3, 1, 2);
@@ -985,6 +1163,8 @@ void U_Find_BaG(struct measure_type m, struct invert_type *r)
             r->final_distance = y[i];
         }
     }
+
+    match_along_g(m, r);
 
     free_dvector(x, 1, 2);
     free_dvector(y, 1, 3);
@@ -1084,6 +1264,8 @@ void U_Find_BsG(struct measure_type m, struct invert_type *r)
             r->final_distance = y[i];
         }
     }
+
+    match_along_g(m, r);
 
     free_dvector(x, 1, 2);
     free_dvector(y, 1, 3);

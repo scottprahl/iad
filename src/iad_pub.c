@@ -152,7 +152,8 @@ int determine_search(struct measure_type m, struct invert_type *r)
         measurements++;
 
     if (has_r && rd == 0 && ((has_t && !thick) || has_u) && !known(r->default_a) &&
-        !known(r->default_ba) && !known(r->default_bs) && !known(r->default_bsp) && (!known(r->default_b) || has_u)) {
+        !known(r->default_ba) && !known(r->default_bs) && !known(r->default_bsp) &&
+        (!known(r->default_b) || has_u || measurements == 0)) {
         r->default_a = 0;
         no_scattering = TRUE;
         if (measurements == 0 && has_t && !known(r->default_b))
@@ -547,7 +548,7 @@ int measure_OK(struct measure_type m, struct invert_type r, int flag_bad)
     if (m.m_u < 0)
         return IAD_MU_TOO_SMALL;
 
-    if (m.m_t > 0 && m.fraction_of_tu_in_mt * m.m_u > m.m_t)
+    if (m.num_spheres == 0 && m.m_t > 0 && m.fraction_of_tu_in_mt * m.m_u * (1 - sqrt(r.tolerance)) > m.m_t)
         return IAD_MU_TOO_BIG;
 
     if (m.num_spheres != 0) {

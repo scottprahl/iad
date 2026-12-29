@@ -450,14 +450,15 @@ no-sphere case.  (The two-sphere case is handled by |MinMax_MR_MT|.)
 
 @  Only the fraction of unscattered transmission specified by \.{-C} is
 included in the total transmittance measurement.  Therefore the collected
-unscattered contribution must fall between zero and |M_T|.
+unscattered contribution must fall between zero and |M_T|.  They are equal for a sample that does not scatter, so
+allow for rounding.  With a sphere |M_T| is relative to a standard and can be smaller.
 
 @<Check MU @>=
 
     if (m.m_u < 0)
         return IAD_MU_TOO_SMALL;
 
-    if (m.m_t > 0 && m.fraction_of_tu_in_mt * m.m_u > m.m_t)
+    if (m.num_spheres == 0 && m.m_t > 0 && m.fraction_of_tu_in_mt * m.m_u * (1 - sqrt(r.tolerance)) > m.m_t)
         return IAD_MU_TOO_BIG;
 
 
@@ -780,7 +781,7 @@ specular, then the sample does not scatter at all.
 
     if (has_r && rd == 0 && ((has_t && !thick) || has_u) && !known(r->default_a) &&
         !known(r->default_ba) && !known(r->default_bs) && !known(r->default_bsp) &&
-        (!known(r->default_b) || has_u)) {
+        (!known(r->default_b) || has_u || measurements == 0)) {
         r->default_a = 0;
         no_scattering = TRUE;
         if (measurements == 0 && has_t && !known(r->default_b))

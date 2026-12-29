@@ -118,6 +118,13 @@ Inversion
 *   fix searches for ``a`` alone in thick samples that hardly absorb, and searches for ``g`` alone
     when the best value was between the ones that were tried.  Every search for one unknown value now
     looks over the whole range first, and is tested with many samples
+*   fix searches for ``g`` with ``a``, ``b``, ``mu_a``, or ``mu_s`` that stopped at ``g=1`` or ``g=-1``.
+    When nothing matches, every ``g`` is tried in turn, and the other value comes from ``M_T``
+*   when two samples match exactly, the one that scatters backward less is usually chosen.  For example,
+    ``iad -r 0.4 -t 0.1 -u 0.045884 -n 1.5`` finds ``g=-0.76`` and not -0.92, and ``mu_a`` changes from
+    0.70 to 0.44 per mm
+*   fix rows marked ``U`` when the sample does not scatter and ``M_U`` was rounded up, or when a sphere
+    is used
 *   fix rows marked ``r`` when the sample does not scatter and ``M_R`` was rounded down
 *   replace the precomputed grid with an adaptive grid (``iad_agrid``) for initial guesses
 *   refine adaptive-grid cells that bracket the measurements, not just cells
