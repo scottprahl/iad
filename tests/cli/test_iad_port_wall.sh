@@ -90,4 +90,12 @@ for off in "-M 0 -S 2" "-S 0"; do
         fail "no warning with $off"
 done
 
+# A perfectly white sample is brighter behind a white wall: 1.075 and not 1.057 for an 80% standard.
+# A black wall does not lower the limit.
+printf '%s\n\nr y K\n1.07 0 1\n1.07 5 1\n1.09 5 1\n1.055 5 0\n' \
+    'IAD1 1.4 1.5 1 1 2 0.8 1  100 20 12 5 0.97  100 20 0 5 0.97' > "$TEST_TMP/white.rxt"
+iad -M 1 -p 1000 "$TEST_TMP/white.rxt" >/dev/null 2>&1 || true
+marks=$(awk '!/^#/ && NF > 5 { printf "%s", ($NF == "R") ? "R" : "." }' "$TEST_TMP/white.txt")
+same "largest M_R" "$marks" "R.R."
+
 echo "iad port walls passed"

@@ -495,6 +495,7 @@ int measure_OK(struct measure_type m, struct invert_type r)
     m.lost_t.direct = 0;
     m.lost_t.diffuse = 0;
     m.utu_lost = 0;
+    m.effect.known = FALSE;
 
     Sp_mu_RT_Flip(m.flip_sample, r.slab.n_top_slide, r.slab.n_slab, r.slab.n_bottom_slide,
         r.slab.b_top_slide, 0, r.slab.b_bottom_slide, r.slab.cos_angle, &ru, &tu);
@@ -532,6 +533,25 @@ int measure_OK(struct measure_type m, struct invert_type r)
         Set_Calc_State(old_mm, old_rr);
         if (mr_limit < 1)
             mr_limit = 1;
+    }
+
+    if (Has_Port_Walls(m) && exceeds(m.m_r, mr_limit, r.tolerance)) {
+
+        struct measure_type white = m;
+        double wall_limit;
+
+        white.rstd_r = 1;
+        MC_Wall_Effect(&white);
+        MC_Wall_Effect(&m);
+        Get_Calc_State(&old_mm, &old_rr);
+        Set_Calc_State(m, r);
+        Calculate_Distance_With_Corrections(ru_white + (1 - ru_white) * white.effect.standard_direct, 0,
+            ru_white, 0, white.effect.standard_diffuse, 0, &wall_limit, &unused, &distance);
+        Set_Calc_State(old_mm, old_rr);
+        m.effect.known = FALSE;
+        if (wall_limit > mr_limit)
+            mr_limit = wall_limit;
+
     }
 
     if (exceeds(m.m_r, mr_limit, r.tolerance))

@@ -1,19 +1,6 @@
 Changelog
 =========
 
-Unreleased
-----------
-*   the wall of a sample port can have a thickness.  Use ``-y`` for its length in the reflection
-    sphere, ``-Y`` for the transmission sphere, and ``-K`` for its reflectance, or columns with the
-    same letters.  Ignoring a 2 mm wall made ``mu_a`` 57% too large in one example with a 12.7 mm
-    port.  Nothing changes without these options
-*   ``-Y`` had a different meaning before version 4
-*   add error 50 to ``libiad`` for a tilted beam that hits the wall of a port (marked ``P``)
-*   ``struct measure_type`` in ``libiad`` is larger, so programs that use it must be compiled again
-*   ``mc_lost`` has ``-y``, ``-Y``, ``-K``, and ``-W`` for port walls.  ``-c`` prints what the standard and
-    an empty port look like behind them, with ``-R`` for the standard and ``-S`` for the number of spheres
-*   check port walls with the ray tracer
-
 v4.0.0 (1 Jan 2027)
 -------------------
 
@@ -76,7 +63,17 @@ These change the optical properties found from sphere measurements.
 *   test every ``-G`` option at several angles against Monte Carlo
 *   read data that start on the same line as the number of measurements.  They were skipped
 *   fix ``nan`` for ``-p 1``, and for two spheres when the detectors have no area
-*   remove the temporary ``-Y`` option, because the diffuse losses are correct
+*   the wall of a sample port can have a thickness.  Use ``-y`` for its length in the reflection
+    sphere, ``-Y`` for the transmission sphere, and ``-K`` for its reflectance, or columns with the
+    same letters.  Ignoring a 2 mm wall made ``mu_a`` 57% too large in one example with a 12.7 mm
+    port.  Nothing changes without these options
+*   the temporary ``-Y`` option for diffuse losses is gone, because they are now correct.  ``-Y`` is
+    the length of a port wall
+*   add error 51 to ``libiad`` for a tilted beam that hits the wall of a port (marked ``P``)
+*   ``struct measure_type`` in ``libiad`` is larger, so programs that use it must be compiled again
+*   ``mc_lost`` has ``-y``, ``-Y``, ``-K``, and ``-W`` for port walls.  ``-c`` prints what the standard and
+    an empty port look like behind them, with ``-R`` for the standard and ``-S`` for the number of spheres
+*   check port walls with the ray tracer
 *   fix one-sphere ``M_R`` when there is a baffle.  The first bounce was left out
     of the signals for the standard and for the open port, so a 99% standard was
     predicted to read less than 99%

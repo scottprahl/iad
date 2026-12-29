@@ -337,6 +337,7 @@ of the lost light must not change whether a measurement is accepted.
     m.lost_t.direct = 0;
     m.lost_t.diffuse = 0;
     m.utu_lost = 0;
+    m.effect.known = FALSE;
 
 @ The most light that can get through the sample is found by assuming an
 infinitely thin slab, which eliminates any scattering or absorption effects.
@@ -413,8 +414,38 @@ The limit is never less than one, so all other values are left to the search.
             mr_limit = 1;
     }
 
+    if (Has_Port_Walls(m) && exceeds(m.m_r, mr_limit, r.tolerance)) {
+        @<Raise the limit for a sample behind a port wall@>@;
+    }
+
     if (exceeds(m.m_r, mr_limit, r.tolerance))
         return IAD_MR_TOO_BIG;
+
+@ The wall of the sample port sends some light back to the sample.  A white sample reflects it again, but a
+darker standard absorbs part of it.  This makes the white sample even brighter relative to
+the standard.  For a standard that reflects 80\% and a white wall that is 5\,mm long, the limit
+increased from 1.057 to 1.075.
+
+The white sample looks like a perfect standard behind the same wall, except that light reflected by its surface
+leaves without hitting the wall.  A dark wall can make the limit smaller, but then the
+limit without a wall is kept.  Finding these reflectances takes a second or two, so it is only done for an |M_R| that
+would be refused without it.
+
+@<Raise the limit for a sample behind a port wall@>=
+    struct measure_type white = m;
+    double wall_limit;
+
+    white.rstd_r = 1;
+    MC_Wall_Effect(&white);
+    MC_Wall_Effect(&m);
+    Get_Calc_State(&old_mm, &old_rr);
+    Set_Calc_State(m, r);
+    Calculate_Distance_With_Corrections(ru_white + (1 - ru_white) * white.effect.standard_direct, 0,
+             ru_white, 0, white.effect.standard_diffuse, 0, &wall_limit, &unused, &distance);
+    Set_Calc_State(old_mm, old_rr);
+    m.effect.known = FALSE;
+    if (wall_limit > mr_limit)
+        mr_limit = wall_limit;
 
 @ The unscattered transmission cannot exceed what gets through a clear sample.
 Only the fraction of it specified by \.{-C} is
