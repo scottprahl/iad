@@ -22,16 +22,6 @@
 #include "iad_pub.h"
 #include "mc_lost.h"
 
-/* Spheres_Inverse_RT is declared in lib_iad.h, which ctangle produces as a
-   side effect of building iad_pub.c.  Depending on that header here would
-   make this test re-run ctangle on iad_pub.w, overwriting the tidied
-   iad_pub.c and iad_pub.h with raw output every time the suite ran.  The
-   prototype is repeated instead; it is the array-based interface meant for
-   callers who cannot see the C structures, so it does not change. */
-
-void Spheres_Inverse_RT(double *setup,
-    double *analysis, double *sphere_r, double *sphere_t, double *measurements, double *results);
-
 #define TEST_PHOTONS 50000
 
 static int failures = 0;
@@ -326,58 +316,23 @@ static void transmission_sphere_sees_the_bottom_face(void)
     printf("  matching slides      : R sphere=%.4f  T sphere=%.4f (identical)\n", lost_r.diffuse, lost_t.diffuse);
 }
 
-/* Spheres_Inverse_RT takes the number of Monte Carlo runs straight from the
-   caller.  With no sphere described that request has to be dropped, so the
-   recovered coefficients must not depend on how many runs were asked for.
+/* The simple interface must not call the closest sample an answer.  Nothing
+   that transmits 60% can reflect only 3%. */
 
-   The library keeps the adaptive grid in module globals, so repeating an
-   identical inversion in one process drifts by around a part in a million.
-   The failure this guards against was a factor of five, so the comparison
-   is made with a tolerance well below the one and well above the other. */
-
-static void library_ignores_runs_without_a_sphere(void)
+static void failure_is_reported(void)
 {
-    double setup[19], analysis[2], sphere_r[8], sphere_t[8], measurements[3];
-    double none[4], five[4];
-    int i;
+    double a, b, g;
+    int error;
 
-    for (i = 0; i < 19; i++)
-        setup[i] = 0.0;
-    for (i = 0; i < 8; i++) {
-        sphere_r[i] = 0.0;
-        sphere_t[i] = 0.0;
-    }
+    ez_Inverse_RT(1.4, 1.0, 0.3, 0.2, 0.0, &a, &b, &g, &error);
+    if (error != IAD_NO_ERROR || a <= 0 || a >= 1)
+        complain("ez_Inverse_RT: did not find a sample that exists");
 
-    setup[0] = 1.4;             /* sample index                       */
-    setup[1] = 1.0;             /* top slide index                    */
-    setup[2] = 1.0;             /* sample thickness                   */
-    setup[4] = 5.0;             /* beam diameter                      */
-    setup[5] = 1.0;             /* reflectance standard               */
-    setup[6] = 0.0;             /* no spheres                         */
-    setup[7] = 200.0;           /* the sphere diameters divide the    */
-    setup[12] = 200.0;          /* port fractions and cannot be zero  */
-    setup[11] = 0.97;
-    setup[16] = 0.97;
-    setup[18] = 100000;         /* photons                            */
+    ez_Inverse_RT(1.4, 1.0, 0.03, 0.6, 0.0, &a, &b, &g, &error);
+    if (error != IAD_SEARCH_STALLED)
+        complain("ez_Inverse_RT: a sample that does not match was returned as an answer");
 
-    analysis[0] = 8;            /* quadrature points                  */
-    measurements[0] = 0.4;
-    measurements[1] = 0.18;
-    measurements[2] = 0.0;
-
-    analysis[1] = 0;
-    Spheres_Inverse_RT(setup, analysis, sphere_r, sphere_t, measurements, none);
-
-    analysis[1] = 5;
-    Spheres_Inverse_RT(setup, analysis, sphere_r, sphere_t, measurements, five);
-
-    if (none[3] != 0 || five[3] != 0)
-        complain("no spheres: the inversion reported an error");
-
-    if (fabs(none[0] - five[0]) > 1e-4 || fabs(none[1] - five[1]) > 1e-4)
-        complain("no spheres: asking for Monte Carlo runs changed the coefficients");
-
-    printf("  0 vs 5 MC runs      : mu_a %.6f/%.6f  mu_s' %.6f/%.6f\n", none[0], five[0], none[1], five[1]);
+    printf("  impossible sample   : error %d\n", error);
 }
 
 /* Radau quadrature with n points is exact for polynomials up to degree 2n-2.
@@ -482,7 +437,7 @@ int main(void)
     port_size_follows_the_diameter();
     each_sphere_loses_through_its_own_port();
     transmission_sphere_sees_the_bottom_face();
-    library_ignores_runs_without_a_sphere();
+    failure_is_reported();
     library_corrects_for_lost_light();
 
     if (failures) {

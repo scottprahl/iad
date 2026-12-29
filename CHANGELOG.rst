@@ -24,11 +24,11 @@ Backwards-incompatible changes
     and ``T`` columns.  Either one alone used to change both
 *   a value in a column has the same limits as the option with the same letter
 *   test fixtures moved from ``test/`` to ``tests/rxt/{0,1,2}_sphere``, and only a few are included
-*   remove ``Spheres_Inverse_RT2`` from ``libiad``.  It was an unfinished
-    second pass at ``Spheres_Inverse_RT``: it never read four of its six
-    illumination values, discarded the slide thicknesses it was given, and had
-    no way to report an error, so a failed inversion returned the initial
-    guess as though it were an answer.  Use ``Spheres_Inverse_RT``
+*   remove ``Spheres_Inverse_RT`` and ``Spheres_Inverse_RT2`` from ``libiad``.  Both ignored some of
+    the values they were given, and could return the wrong properties without an error.  Use
+    ``Inverse_RT`` and then ``Correct_For_Lost_Light``
+*   ``ez_Inverse_RT`` returns error 40 when no sample matches the measurements.  It used to return
+    the closest sample without an error
 
 Data file columns
 ~~~~~~~~~~~~~~~~~
@@ -48,7 +48,7 @@ These change the optical properties found from sphere measurements.
 *   check lost light and the sphere equations with a separate ray tracer
     (``tests/ray_trace``)
 *   add ``Correct_For_Lost_Light`` to ``libiad``, so programs that use the library get the same
-    results as ``iad``.  ``Spheres_Inverse_RT`` uses it too, and stops when lost light has settled
+    results as ``iad``
 *   ``mc_lost -L`` prints the lost light that ``iad`` uses.  The new ``-Q``, ``-E``, ``-F``,
     ``-f`` and ``-X`` options describe the second port, slide absorption, and the measurement
 *   fix the optical thickness found from unscattered transmission at an angle (``-i`` with

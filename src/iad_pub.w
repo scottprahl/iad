@@ -36,7 +36,6 @@ Note, it really doesn't help to change the method from
     @<Definition for |Initialize_Result|@>@;
     @<Definition for |Initialize_Measure|@>@;
     @<Definition for |ez_Inverse_RT|@>@;
-    @<Definition for |Spheres_Inverse_RT|@>@;
     @<Definition for |Calculate_MR_MT|@>@;
     @<Definition for |Calculate_Minimum_MR|@>@;
 
@@ -74,7 +73,6 @@ a program check.
 
 @(lib_iad.h@>=
     @<Prototype for |ez_Inverse_RT|@>;
-    @<Prototype for |Spheres_Inverse_RT|@>;
 
 @*1 Inverse RT.
 |Inverse_RT| is the main function in this whole package.
@@ -1519,8 +1517,8 @@ no sphere parameters are included.
 
   Inverse_RT (m, &r);
 
-  *error = r.error;
-  if (r.error == IAD_NO_ERROR) {
+  *error = (r.found || r.error != IAD_NO_ERROR) ? r.error : IAD_SEARCH_STALLED;
+  if (*error == IAD_NO_ERROR) {
     *a = r.a;
     *b = r.b;
     *g = r.g;
@@ -1596,143 +1594,6 @@ void Initialize_Measure(struct measure_type *m)
     m->wall_t = m->wall_r;
     memset(&m->effect, 0, sizeof(m->effect));
 }
-
-@ To avoid interfacing with C-structures it is necessary to pass the information
-as arrays.  Here I have divided the experiment into (1) setup, (2) reflection
-sphere coefficients, (3) transmission sphere coefficients, (4) measurements, and (5)
-results.
-
-@<Prototype for |Spheres_Inverse_RT|@>=
-    void Spheres_Inverse_RT(double *setup,
-                            double *analysis,
-                            double *sphere_r,
-                            double *sphere_t,
-                            double *measurements,
-                            double *results)
-
-@ The caller sets the number of Monte Carlo runs in |analysis|, independently
-of how many spheres were described.  Asking for lost light without a sphere
-cannot mean anything --- the ports are what the photons are scored against ---
-so the request is dropped rather than honoured with an invented geometry.
-|MC_Lost| refuses the same case on its own, but clearing |mc_runs| here also
-saves the repeated |Inverse_RT| calls that would surround the empty runs.
-
-The number of runs is a maximum.  The loop ends sooner when the lost light has
-settled.
-
-@<Definition for |Spheres_Inverse_RT|@>=
-    @<Prototype for |Spheres_Inverse_RT|@>
-{
-    struct measure_type m;
-    struct invert_type r;
-    long num_photons;
-    int mc_runs = 1;
-
-    Initialize_Measure(&m);
-
-    @<handle setup @>@;
-    @<handle reflection sphere @>@;
-    @<handle transmission sphere @>@;
-    @<handle measurement @>@;
-
-    Initialize_Result(m,&r,TRUE);
-    results[0]=0;
-    results[1]=0;
-    results[2]=0;
-
-    @<handle analysis @>@;
-
-    if (m.num_spheres <= 0)
-        mc_runs = 0;
-
-    Inverse_RT (m, &r);
-    Correct_For_Lost_Light(&m, &r, num_photons, mc_runs, NULL);
-
-    if (r.error == IAD_NO_ERROR) {
-        results[0]=(1-r.a)*r.b/m.slab_thickness;
-        results[1]=(r.a  )*r.b/m.slab_thickness;
-        results[2]=r.g;
-    }
-
-    results[3]=r.error;
-}
-
-@ These are in exactly the same order as the parameters in the .rxt header
-@<handle setup @>=
-{
-    double d_sample_r, d_entrance_r, d_detector_r;
-    double d_sample_t, d_entrance_t, d_detector_t;
-
-    m.slab_index               = setup[0];
-    m.slab_top_slide_index     = setup[1];
-    m.slab_thickness           = setup[2];
-    m.slab_top_slide_thickness = setup[3];
-    m.d_beam                   = setup[4];
-    m.rstd_r                   = setup[5];
-    m.num_spheres              = (int) setup[6];
-
-    m.d_sphere_r               = setup[7];
-    d_sample_r                 = setup[8];
-    d_entrance_r               = setup[9];
-    d_detector_r               = setup[10];
-    m.rw_r                     = setup[11];
-
-    m.d_sphere_t               = setup[12];
-    d_sample_t                 = setup[13];
-    d_entrance_t               = setup[14];
-    d_detector_t               = setup[15];
-    m.rw_t                     = setup[16];
-
-    r.default_g                = setup[17];
-    num_photons                = (long) setup[18];
-
-    m.as_r = Port_Fraction(d_sample_r, m.d_sphere_r);
-    m.at_r = Port_Fraction(d_entrance_r, m.d_sphere_r);
-    m.ad_r = Port_Fraction(d_detector_r, m.d_sphere_r);
-    m.aw_r = 1.0 - m.as_r - m.at_r - m.ad_r;
-    m.as_t = Port_Fraction(d_sample_t, m.d_sphere_t);
-    m.at_t = Port_Fraction(d_entrance_t, m.d_sphere_t);
-    m.ad_t = Port_Fraction(d_detector_t, m.d_sphere_t);
-    m.aw_t = 1.0 - m.as_t - m.at_t - m.ad_t;
-
-    m.slab_bottom_slide_index = m.slab_top_slide_index;
-    m.slab_bottom_slide_thickness = m.slab_top_slide_thickness;
-
-    fprintf(stderr,"executing FIXME\n");
-    m.slab_cos_angle = 1.0;
-
-}
-
-@ @<handle analysis@>=
-
-  r.method.quad_pts        = (int) analysis[0];
-  mc_runs                  = (int) analysis[1];
-
-@  @<handle measurement @>=
-  m.m_r = measurements[0];
-  m.m_t = measurements[1];
-  m.m_u = measurements[2];
-
-  m.num_measures=3;
-  if (m.m_t == 0) m.num_measures--;
-  if (m.m_u == 0) m.num_measures--;
-
-@  @<handle reflection sphere @>=
-  m.as_r    = sphere_r[0];
-  m.at_r    = sphere_r[1];
-  m.ad_r    = sphere_r[2];
-  m.rw_r    = sphere_r[3];
-  m.rd_r    = sphere_r[4];
-  m.rstd_r  = sphere_r[5];
-  m.f_r     = sphere_r[7];
-
-@  @<handle transmission sphere @>=
-  m.as_t    = sphere_t[0];
-  m.at_t    = sphere_t[1];
-  m.ad_t    = sphere_t[2];
-  m.rw_t    = sphere_t[3];
-  m.rd_t    = sphere_t[4];
-  m.rstd_t  = sphere_t[5];
 
 @ I needed a routine that would calculate the values of |M_R|
 and |M_T| without doing the whole inversion process.  It
