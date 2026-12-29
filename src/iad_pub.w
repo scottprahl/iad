@@ -30,13 +30,13 @@ Note, it really doesn't help to change the method from
     @<Definition for |everything_matches|@>@;
     @<Definition for |find_properties|@>@;
     @<Definition for |Inverse_RT|@>@;
+    @<Definition for |exceeds|@>@;
     @<Definition for |measure_OK|@>@;
     @<Definition for |Initialize_Result|@>@;
     @<Definition for |Initialize_Measure|@>@;
     @<Definition for |ez_Inverse_RT|@>@;
     @<Definition for |Spheres_Inverse_RT|@>@;
     @<Definition for |Calculate_MR_MT|@>@;
-    @<Definition for |MinMax_MR_MT|@>@;
     @<Definition for |Calculate_Minimum_MR|@>@;
 
 
@@ -52,7 +52,6 @@ header files as well.
     @<Prototype for |ez_Inverse_RT|@>;
     @<Prototype for |Initialize_Measure|@>;
     @<Prototype for |Calculate_MR_MT|@>;
-    @<Prototype for |MinMax_MR_MT|@>;
     @<Prototype for |Calculate_Minimum_MR|@>;
 
 
@@ -114,7 +113,7 @@ so that this can be called again, as it is when correcting for lost light.
         find_properties(m, r);
     else {
         r->found = FALSE;
-        r->error = measure_OK(m, *r, FALSE);
+        r->error = measure_OK(m, *r);
         if (r->error == IAD_NO_ERROR)
             r->error = request_error;
     }
@@ -136,23 +135,14 @@ static void find_properties(struct measure_type m, struct invert_type *r)
 
     @<Find the optical properties@>@;
 
-    {
-        int data_err = measure_OK(m, *r, TRUE);
-        if (data_err != IAD_NO_ERROR)
-            r->error = data_err;
-        else if (r->error != IAD_TOO_MANY_ITERATIONS)
-            r->error = IAD_NO_ERROR;
-    }
+    if (r->error != IAD_TOO_MANY_ITERATIONS)
+        r->error = IAD_NO_ERROR;
 
     @<Print basic sphere and MC effects@>@;
 }
 
-@ Always run the strict data-quality check.  When the search failed,
-|measure_OK| often pinpoints a real data problem
-(|M_R|, |M_T|, or |M_U| out of range), which is far more informative than
-merely reporting that the search did not converge.  Prefer the specific
-reason when found; otherwise leave |r->error| alone: |IAD_NO_ERROR| if the
-search succeeded, |IAD_TOO_MANY_ITERATIONS| if it hit the iteration limit.
+@ The measurements were checked before the search, so |r->error| is |IAD_NO_ERROR| or, if the search
+hit the iteration limit, |IAD_TOO_MANY_ITERATIONS|.
 A search that stops early without a match is labelled |IAD_SEARCH_STALLED|
 by the caller, since only the caller knows whether the Monte Carlo
 lost-light loop was involved.
@@ -162,7 +152,7 @@ minimization if the input data is bogus.  So I wrote a
 single routine |measure_OK| to do just this.
 
 @<Exit with bad input data@>=
-    r->error=measure_OK(m,*r, FALSE);
+    r->error=measure_OK(m, *r);
 
     if (r->method.quad_pts<4)
         r->error = IAD_QUAD_PTS_NOT_VALID;
@@ -275,7 +265,7 @@ if (Debug(DEBUG_A_LITTLE)) {
 @ Now the question is --- just what is bad data?  Here's the prototype.
 
 @<Prototype for |measure_OK|@>=
-int measure_OK(struct measure_type m, struct invert_type r, int flag_bad)
+int measure_OK(struct measure_type m, struct invert_type r)
 
 @ It would just be nice to stop computing with bad data.  This does not
 work in practice because it turns out that there is often bogus data in a full wavelength
@@ -283,11 +273,11 @@ scan.  Often the reflectance is too low for short wavelengths and at
 long wavelengths the detector (photomultiplier tube) does not work worth
 a damn.
 
-The two sphere checks are more complicated.  For example, we can no longer
-categorically state that the transmittance is less than one or that the sum
-of the reflectance and transmittance is less than one.  Instead we use
-the transmittance to bound the values for the reflectance --- see the
-routine |MinMax_MR_MT| below.
+The measurements are checked in the same order here and in \.{iadp}, so a row with several mistakes
+gets the same mark from both.  Each value is checked by itself first.  The smallest |M_R| depends on |M_U|,
+so |M_U| is checked before that.
+
+With spheres the sum of the measurements may exceed one, because each is relative to a standard.
 
 The \.{-c} and \.{-C} command-line flags control how much unscattered
 reflection and transmission are included in the measured \.{M\_R} and
@@ -302,19 +292,19 @@ or transmission alone.
 @<Prototype for |measure_OK|@>
 {
     double ru, tu, mr_limit, mt_limit, mt_scattered, distance;
+    double ru_white, tu_white, unused;
     struct measure_type old_mm;
     struct invert_type old_rr;
+    int given = Measurements_Given(m);
 
-    if (m.num_spheres != 2) {
-        @<Check \.{MT} for zero or one spheres@>@;
-        @<Check \.{MR} for zero or one spheres@>@;
-        @<Check \.{MR+MT} for no spheres@>@;
-    } else {
-        int error = MinMax_MR_MT(m,r);
-        if (error != IAD_NO_ERROR) return error;
-    }
-
-    @<Check MU@>@;
+    @<Check that the measurements are numbers@>@;
+    @<Ignore the lost light@>@;
+    @<Find the light through a clear sample@>@;
+    @<Check \.{MT}@>@;
+    @<Check \.{MR}@>@;
+    @<Check \.{MU}@>@;
+    @<Check the smallest \.{MR}@>@;
+    @<Check the total light for no spheres@>@;
 
     if (m.num_spheres != 0) {
         @<Check sphere parameters@>@;
@@ -322,60 +312,43 @@ or transmission alone.
     return IAD_NO_ERROR;
 }
 
-@ The reflectance is constrained by the index of refraction of the material
-and the transmission.  The specular (unscattered) reflectance from the
-boundaries imposes a minimum for the reflectance. Obviously, the reflected light
-cannot be less than the portion of unscattered reflection that is collected in
-\.{M\_R}.  This might be calculated by assuming an infinite layer thickness.  But
-we can do better.
+@ Measurements are rounded, and those of a clear or a white sample are exactly at a limit.  Do not reject a value that the search
+would call a match.  As in the search, values below 0.01 are compared with 0.01.
 
-There is a definite bound on the minimum reflectance from a sample. If you
-have a sample with a given transmittance |m_t|, the minimum reflectance possible
-is found by assuming that the sample does not scatter any light.
+@<Definition for |exceeds|@>=
+static int exceeds(double x, double limit, double tolerance)
+{
+    double scale = (limit < 0.01) ? 0.01 : limit;
+    return x > limit + scale * sqrt(tolerance);
+}
 
-Knowledge of the indicies of refraction makes it a relatively simple matter
-to determine the optical thickness |b=mu_a*d| of the slab. The minimum
-reflection is obtained by including all the specular reflectances from all the
-surfaces.
+@ Every comparison with \.{nan} is false, so it would pass all the other tests.
 
-If the default albedo has been specified as zero, then there is really
-no need to check \.{MR} because it is ignored.
+@<Check that the measurements are numbers@>=
+    if (isnan(m.m_r) || isnan(m.m_t) || isnan(m.m_u))
+        return IAD_NOT_A_NUMBER;
 
-A reflectance that was not measured cannot be too small.
+@ The limits are for a sample that does not lose any light.  Losing light only makes a sample dimmer, and the estimate
+of the lost light must not change whether a measurement is accepted.
 
-@<Check \.{MR} for zero or one spheres@>=
-    if (Measurements_Given(m) & GIVEN_M_R) {
-        double mr,mt;
-        Calculate_Minimum_MR(m,r,&mr,&mt);
+@<Ignore the lost light@>=
+    m.lost_r.direct = 0;
+    m.lost_r.diffuse = 0;
+    m.lost_t.direct = 0;
+    m.lost_t.diffuse = 0;
+    m.utu_lost = 0;
 
-        if (m.m_r < 0)
-            return IAD_MR_TOO_SMALL;
-
-        if (m.m_r > 1)
-            return IAD_MR_TOO_BIG;
-
-        if (flag_bad) {
-            if (m.m_r < mr)
-                return IAD_MR_TOO_SMALL;
-        }
-        else if (r.search==FIND_A  || r.search==FIND_G || r.search==FIND_B ||
-            r.search==FIND_Bs || r.search == FIND_Ba || r.search == FIND_NOTHING) {
-            if (m.m_r < mr && m.m_t<=0)
-                return IAD_MR_TOO_SMALL;
-        } else {
-
-            if (r.default_a == UNINITIALIZED || r.default_a > 0) {
-                if (m.m_r < mr)
-                    return IAD_MR_TOO_SMALL;
-            }
-        }
-    }
-
-@ The transmittance is also constrained by the index of refraction of the
-material.  The minimum transmittance is zero, but the maximum measured
-transmittance cannot exceed the light that would be collected when nothing is
-absorbed.  The most light that can get through the sample is found by assuming an
+@ The most light that can get through the sample is found by assuming an
 infinitely thin slab, which eliminates any scattering or absorption effects.
+This is |tu|, and it is also the largest possible |M_U|.
+
+@<Find the light through a clear sample@>=
+    Sp_mu_RT_Flip(m.flip_sample, r.slab.n_top_slide, r.slab.n_slab, r.slab.n_bottom_slide,
+             r.slab.b_top_slide, 0, r.slab.b_bottom_slide, r.slab.cos_angle, &ru, &tu);
+
+@ The minimum transmittance is zero, but the maximum measured
+transmittance cannot exceed the light that would be collected when nothing is
+absorbed.
 
 How much of that light is measured depends on whether it was scattered.  Only the
 fraction given by \.{-C} of the unscattered light is collected, but all of the
@@ -392,34 +365,90 @@ is not known here.  It cannot be larger than one, so one is used.  This matters
 only when there is a sphere, and then the limit may exceed one.  The simple
 test that \.{M\_T} is not larger than one still applies.
 
-There is a problem when two spheres are present.  The estimated values
-for the transmittance using |Sp_mu_RT| are not actually limiting cases.
-This will require a bit of fixing, but for now that test is omitted
-when two spheres are used.
+With two spheres the light that each sends to the other changes both measurements, so these
+are not the limiting cases and only the simple tests are used.
 
-@<Check \.{MT} for zero or one spheres@>=
-
+@<Check \.{MT}@>=
     if (m.m_t < 0)
         return IAD_MT_TOO_SMALL;
 
-    if (m.m_t > 1)
+    if (exceeds(m.m_t, 1, r.tolerance))
         return IAD_MT_TOO_BIG;
 
-    Sp_mu_RT_Flip(m.flip_sample, r.slab.n_top_slide, r.slab.n_slab, r.slab.n_bottom_slide,
-             r.slab.b_top_slide, 0, r.slab.b_bottom_slide, r.slab.cos_angle, &ru, &tu);
-    Get_Calc_State(&old_mm, &old_rr);
-    Set_Calc_State(m, r);
-    Calculate_Distance_With_Corrections(ru, tu, ru, tu, 1, 0,
-             &mr_limit, &mt_limit, &distance);
-    Calculate_Distance_With_Corrections(0, tu, 0, 0, 1, 0,
-             &mr_limit, &mt_scattered, &distance);
-    Set_Calc_State(old_mm, old_rr);
+    if (m.num_spheres != 2) {
+        Get_Calc_State(&old_mm, &old_rr);
+        Set_Calc_State(m, r);
+        Calculate_Distance_With_Corrections(ru, tu, ru, tu, 1, 0,
+                 &mr_limit, &mt_limit, &distance);
+        Calculate_Distance_With_Corrections(0, tu, 0, 0, 1, 0,
+                 &mr_limit, &mt_scattered, &distance);
+        Set_Calc_State(old_mm, old_rr);
 
-    if (mt_scattered > mt_limit)
-        mt_limit = mt_scattered;
+        if (mt_scattered > mt_limit)
+            mt_limit = mt_scattered;
 
-    if (m.m_t > mt_limit)
-        return IAD_MT_TOO_BIG;
+        if (exceeds(m.m_t, mt_limit, r.tolerance))
+            return IAD_MT_TOO_BIG;
+    }
+
+@ The brightest sample reflects all of the light and transmits none.  Without spheres its |M_R|
+is one.  A sphere is brighter with this sample than with a standard that is not perfectly white,
+and then |M_R| is larger than one.  For example, it is about 1.05 when the standard reflects 80\%.
+The limit is never less than one, so all other values are left to the search.
+
+@<Check \.{MR}@>=
+    if (m.m_r < 0)
+        return IAD_MR_TOO_SMALL;
+
+    mr_limit = 1;
+    if (m.num_spheres > 0 && m.m_r > 1) {
+        Sp_mu_RT_Flip(m.flip_sample, r.slab.n_top_slide, r.slab.n_slab, r.slab.n_bottom_slide,
+                 r.slab.b_top_slide, HUGE_VAL, r.slab.b_bottom_slide, r.slab.cos_angle, &ru_white, &tu_white);
+        Get_Calc_State(&old_mm, &old_rr);
+        Set_Calc_State(m, r);
+        Calculate_Distance_With_Corrections(1, 0, ru_white, 0, 1, 0,
+                 &mr_limit, &unused, &distance);
+        Set_Calc_State(old_mm, old_rr);
+        if (mr_limit < 1)
+            mr_limit = 1;
+    }
+
+    if (exceeds(m.m_r, mr_limit, r.tolerance))
+        return IAD_MR_TOO_BIG;
+
+@ The unscattered transmission cannot exceed what gets through a clear sample.
+Only the fraction of it specified by \.{-C} is
+included in the total transmittance measurement.  Therefore the collected
+unscattered contribution must fall between zero and |M_T|.  They are equal for a sample that does not scatter.
+With a sphere |M_T| is relative to a standard and can be smaller.
+
+@<Check \.{MU}@>=
+    if (m.m_u < 0)
+        return IAD_MU_TOO_SMALL;
+
+    if (exceeds(m.m_u, tu, r.tolerance))
+        return IAD_MU_TOO_BIG;
+
+    if (m.num_spheres == 0 && (given & GIVEN_M_T) &&
+        exceeds(m.fraction_of_tu_in_mt * m.m_u, m.m_t, r.tolerance))
+        return IAD_MU_TOO_BIG;
+
+@ The specular (unscattered) reflectance from the
+boundaries imposes a minimum for the reflectance. Obviously, the reflected light
+cannot be less than the portion of unscattered reflection that is collected in
+\.{M\_R}.  This might be calculated by assuming an infinite layer thickness.  But
+we can do better when the optical thickness is known or can be found from |M_U|.
+A sample that does not scatter has the smallest reflectance.
+
+A reflectance that was not measured cannot be too small.
+
+@<Check the smallest \.{MR}@>=
+    if (given & GIVEN_M_R) {
+        double mr, mt;
+        Calculate_Minimum_MR(m, r, &mr, &mt);
+        if (exceeds(mr, m.m_r, r.tolerance))
+            return IAD_MR_TOO_SMALL;
+    }
 
 @ When no spheres are used, \.{M\_R} and \.{M\_T} are the total reflectance
 and total transmittance of the sample.  Energy conservation then puts a hard
@@ -431,31 +460,20 @@ best fit it can manage --- for example \.{iad -r 0.4 -t 0.7} used to report
 a reduced scattering coefficient for a fit of 0.375 and 0.625 --- which looks
 like a successful inversion but is not.
 
-The bound does not hold once a sphere is involved.  With one sphere the
+If |M_T| was not measured then at least the unscattered light was transmitted.
+
+The bound does not hold once a sphere is involved.  Then the
 measurements are readings relative to a calibration standard, and multiple
 reflections between the sample and the sphere wall routinely push
 |m_r+m_t| above one; several of the fixtures in \.{tests/rxt/1\_sphere} do
 exactly that.  Those readings only become reflectance and transmittance
 after the sphere corrections are applied, so the test is restricted to the
-no-sphere case.  (The two-sphere case is handled by |MinMax_MR_MT|.)
+no-sphere case.
 
-@<Check \.{MR+MT} for no spheres@>=
-
-    if (m.num_spheres == 0 && m.m_r + m.m_t > 1)
+@<Check the total light for no spheres@>=
+    if (m.num_spheres == 0 &&
+        exceeds(m.m_r + ((given & GIVEN_M_T) ? m.m_t : m.m_u), 1, r.tolerance))
         return IAD_TOO_MUCH_LIGHT;
-
-@  Only the fraction of unscattered transmission specified by \.{-C} is
-included in the total transmittance measurement.  Therefore the collected
-unscattered contribution must fall between zero and |M_T|.
-
-@<Check MU @>=
-
-    if (m.m_u < 0)
-        return IAD_MU_TOO_SMALL;
-
-    if (m.m_t > 0 && m.fraction_of_tu_in_mt * m.m_u > m.m_t)
-        return IAD_MU_TOO_BIG;
-
 
 @ Make sure that reflection sphere parameters are reasonable
 
@@ -779,7 +797,7 @@ specular, then the sample does not scatter at all.
 
     if (has_r && rd == 0 && ((has_t && !thick) || has_u) && !known(r->default_a) &&
         !known(r->default_ba) && !known(r->default_bs) && !known(r->default_bsp) &&
-        (!known(r->default_b) || has_u)) {
+        (!known(r->default_b) || has_u || measurements == 0)) {
         r->default_a = 0;
         no_scattering = TRUE;
         if (measurements == 0 && has_t && !known(r->default_b))
@@ -1371,65 +1389,3 @@ void Calculate_Minimum_MR(struct measure_type m,
     Calculate_MR_MT(m, r, FALSE, TRUE, mr, mt);
 }
 
-@ The minimum possible value of \.{MR} for a given \.{MT} will be when
-the albedo is zero and the maximum value will be when the albedo
-is one.  In the first case there will be no light loss and in the
-second we will assume that any light loss is neglible (to maximize \.{MR}).
-
-The second case is perhaps over-simplified.  Obviously for a fixed thickness
-as the albedo increases, the reflectance will increase.  So how does |U_Find_B()|
-work when the albedo is set to 1?
-
-The problem is that to calculate these values one must know the
-optical thickness.  Fortunately with the recent addition of
-constrained minimization, we can do exactly this.
-
-The only thing that remains is to sort out the light lost effect.
-
-Well, also double spheres!
-
-@<Prototype for |MinMax_MR_MT|@>=
-int MinMax_MR_MT(struct measure_type m,
-                  struct invert_type r)
-
-@ @<Definition for |MinMax_MR_MT|@>=
-    @<Prototype for |MinMax_MR_MT|@>
-{
-    double distance, measured_m_r, min_possible_m_r, max_possible_m_r, temp_m_t;
-
-    if (m.m_r < 0)
-        return IAD_MR_TOO_SMALL;
-    if (m.m_r*m.rstd_r > 1)
-        return IAD_MR_TOO_BIG;
-    if (m.m_t < 0)
-        return IAD_MT_TOO_SMALL;
-    if (m.m_t == 0)
-        return IAD_NO_ERROR;
-
-    if (m.num_spheres == 2)
-        return IAD_NO_ERROR;
-    
-    measured_m_r = m.m_r;
-
-    m.m_r = 0;
-    m.given = GIVEN_M_T;
-    r.search = FIND_B;
-
-    if (Debug(DEBUG_ITERATIONS))
-        fprintf(stderr, "Determining minimum possible M_R for given M_T\n");
-    r.default_a = 0;
-    U_Find_B(m, &r);
-    Calculate_Distance(&min_possible_m_r, &temp_m_t, &distance);
-    if (measured_m_r < min_possible_m_r)
-        return IAD_MR_TOO_SMALL;
-
-    if (Debug(DEBUG_ITERATIONS))
-        fprintf(stderr, "Determining maximum possible M_R for given M_T\n");
-    r.default_a = 1.0;
-    U_Find_B(m, &r);
-    Calculate_Distance(&max_possible_m_r, &temp_m_t, &distance);
-    if (measured_m_r > max_possible_m_r)
-        return IAD_MR_TOO_BIG;
-
-    return IAD_NO_ERROR;
-}

@@ -2,7 +2,7 @@
 
 void Inverse_RT(struct measure_type m, struct invert_type *r);
 
-int measure_OK(struct measure_type m, struct invert_type r, int flag_bad);
+int measure_OK(struct measure_type m, struct invert_type r);
 
 int determine_search(struct measure_type m, struct invert_type *r);
 
@@ -15,7 +15,5 @@ void Initialize_Measure(struct measure_type *m);
 
 void Calculate_MR_MT(struct measure_type m,
     struct invert_type r, int include_MC, int include_spheres, double *M_R, double *M_T);
-
-int MinMax_MR_MT(struct measure_type m, struct invert_type r);
 
 void Calculate_Minimum_MR(struct measure_type m, struct invert_type r, double *mr, double *mt);

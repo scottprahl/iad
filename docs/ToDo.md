@@ -7,6 +7,14 @@ List of things that might or might not ever be done
 
 * use or remove `-x 256` and `-x 512`, which print nothing
 
+* light at an angle is inaccurate for extremely thick samples that absorb almost nothing.
+  `ad -a 1 -b 10000 -g 0.9 -n 1.4 -i 40 -q 12` gives a total transmission of -0.016.  It is fine for
+  `-b 100` and without `-i`.  `iadp` does the same.  Rounding errors may build up as layers are doubled
+
+* the largest allowed `M_R` ignores the wall of the sample port.  It is too small only for a nearly perfect
+  white sample, a standard of 95% or darker, and a thick white wall.  For an 80% standard and a 5 mm wall it is
+  1.057 but should be 1.075
+
 Done in version 4.0.0
 ---------------------
 

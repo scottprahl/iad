@@ -202,9 +202,15 @@ static double my_strtod(const char *str)
         exit(EXIT_FAILURE);
     }
 
+    if (isnan(val)) {
+        fprintf(stderr, "Error in the command line\n");
+        fprintf(stderr, "    '%s' is not a number\n", str);
+        exit(EXIT_FAILURE);
+    }
+
     if (errno == ERANGE) {
         fprintf(stderr, "Error in the command line\n");
-        printf("    The value '%s' is out of range of double.\n", str);
+        fprintf(stderr, "    The value '%s' is out of range of double.\n", str);
         exit(EXIT_FAILURE);
     }
 
@@ -238,7 +244,7 @@ static void print_error_legend(void)
     fprintf(stderr, "   m  ==> Lost-light correction failed\n");
     fprintf(stderr, "   P  ==> Port geometry is wrong ");
     fprintf(stderr, "   L  ==> Lost light puts data out of reach\n");
-    fprintf(stderr, "   ?  ==> Sphere description is wrong\n\n");
+    fprintf(stderr, "   ?  ==> Sphere is wrong or M_R, M_T, or M_U is nan\n\n");
 }
 
 static char what_char(int err)
@@ -374,6 +380,10 @@ static void print_long_error(int err)
         break;
     case IAD_TOO_MUCH_LIGHT:
         fprintf(stderr, "Failed Search, M_R + M_T exceeds 1\n");
+        fprintf(stderr, "    M_U is used if M_T was not measured\n");
+        break;
+    case IAD_NOT_A_NUMBER:
+        fprintf(stderr, "Failed Search, a measurement is not a number\n");
         break;
     case IAD_RT_LT_MINIMUM:
         fprintf(stderr, "Failed Search, M_R + M_T is below the minimum possible\n");
@@ -1046,10 +1056,10 @@ int main(int argc, char **argv)
         case 'r':
             cl_UR1 = my_strtod(optarg);
             process_command_line = 1;
-            if (cl_UR1 < 0 || cl_UR1 > 1) {
+            if (cl_UR1 < 0) {
                 fprintf(stderr, "Error in the command line\n");
                 fprintf(stderr, "    UR1 value '-r %s'\n", optarg);
-                fprintf(stderr, "    must be between 0 and 1\n");
+                fprintf(stderr, "    must not be negative\n");
                 exit(EXIT_FAILURE);
             }
             break;
@@ -1359,6 +1369,12 @@ int main(int argc, char **argv)
         m.fraction_of_tu_in_mt = cl_tu_fraction;
 
     if (cl_UR1 != UNINITIALIZED) {
+        if (cl_UR1 > 1 && m.num_spheres == 0) {
+            fprintf(stderr, "Error in the command line\n");
+            fprintf(stderr, "    UR1 value '-r %g'\n", cl_UR1);
+            fprintf(stderr, "    must be between 0 and 1 without spheres\n");
+            exit(EXIT_FAILURE);
+        }
         m.m_r = cl_UR1;
         m.given |= GIVEN_M_R;
     }
@@ -2484,6 +2500,12 @@ int main(int argc, char **argv)
         m.fraction_of_tu_in_mt = cl_tu_fraction;
 
     if (cl_UR1 != UNINITIALIZED) {
+        if (cl_UR1 > 1 && m.num_spheres == 0) {
+            fprintf(stderr, "Error in the command line\n");
+            fprintf(stderr, "    UR1 value '-r %g'\n", cl_UR1);
+            fprintf(stderr, "    must be between 0 and 1 without spheres\n");
+            exit(EXIT_FAILURE);
+        }
         m.m_r = cl_UR1;
         m.given |= GIVEN_M_R;
     }
@@ -2703,6 +2725,12 @@ int main(int argc, char **argv)
             m.fraction_of_tu_in_mt = cl_tu_fraction;
 
         if (cl_UR1 != UNINITIALIZED) {
+            if (cl_UR1 > 1 && m.num_spheres == 0) {
+                fprintf(stderr, "Error in the command line\n");
+                fprintf(stderr, "    UR1 value '-r %g'\n", cl_UR1);
+                fprintf(stderr, "    must be between 0 and 1 without spheres\n");
+                exit(EXIT_FAILURE);
+            }
             m.m_r = cl_UR1;
             m.given |= GIVEN_M_R;
         }

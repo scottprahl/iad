@@ -110,6 +110,18 @@ These change the optical properties found from sphere measurements.
 *   fix the transmission sphere port diameters in the output header when the two
     spheres have different sizes
 
+Impossible measurements
+~~~~~~~~~~~~~~~~~~~~~~~
+*   ``iad`` and ``iadp`` test ``M_R``, ``M_T``, and ``M_U`` in the same way and in the same order
+*   a measurement that is ``nan`` is refused on the command line and marked ``?`` in a data file
+*   mark ``M_U`` ``U`` when it is more than a clear sample transmits, or when ``M_T`` is zero
+*   mark ``M_T`` above 1, and ``M_R`` less than the surfaces reflect, for two spheres too.
+*   with spheres, ``M_R`` can be as large as the reading for a perfectly white sample.  This is about
+    1.05 for an 80% standard.  The limit was 1 for one sphere
+*   mark a row ``!`` when ``M_R + M_U > 1`` and ``M_T`` was not measured
+*   a clear or white sample is no longer refused because its measurements were rounded
+*   remove ``MinMax_MR_MT`` and the last argument of ``measure_OK`` from ``libiad``
+
 Inversion
 ~~~~~~~~~
 *   choose the search the same way for every combination of measurements and known values.  Known
@@ -128,6 +140,17 @@ Inversion
 *   fix searches for a single optical depth in thick samples.  With one measurement and a
     known ``a``, ``mu_a``, or ``mu_s``, they could jump over the answer and mark the row ``x``.
     For example, ``iad -t 0.16 -a 0.995 -g 0.8`` failed
+*   fix searches for ``a`` alone in thick samples that hardly absorb, and searches for ``g`` alone
+    when the best value was between the ones that were tried.  Every search for one unknown value now
+    looks over the whole range first, and is tested with many samples
+*   fix searches for ``g`` with ``a``, ``b``, ``mu_a``, or ``mu_s`` that stopped at ``g=1`` or ``g=-1``.
+    When nothing matches, every ``g`` is tried in turn, and the other value comes from ``M_T``
+*   when two samples match exactly, the one that scatters backward less is usually chosen.  For example,
+    ``iad -r 0.4 -t 0.1 -u 0.045884 -n 1.5`` finds ``g=-0.76`` and not -0.92, and ``mu_a`` changes from
+    0.70 to 0.44 per mm
+*   fix rows marked ``U`` when the sample does not scatter and ``M_U`` was rounded up, or when a sphere
+    is used
+*   fix rows marked ``r`` when the sample does not scatter and ``M_R`` was rounded down
 *   replace the precomputed grid with an adaptive grid (``iad_agrid``) for initial guesses
 *   refine adaptive-grid cells that bracket the measurements, not just cells
     where the model bends.  A smooth cell containing the answer used to stay

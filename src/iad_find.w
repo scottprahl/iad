@@ -5,9 +5,9 @@
 #include <stdlib.h>
 #include "ad_globl.h"
 #include "util_alloc.h"
-#include "util_mnbrk.h"
 #include "util_brent.h"
 #include "util_amoeb.h"
+#include "util_zbrent.h"
 #include "iad_type.h"
 #include "iad_util.h"
 #include "iad_calc.h"
@@ -45,7 +45,9 @@ int compare_guesses (const void *p1, const void *p2)
 }
 
     @<Definition for |search_with_restarts|@>@;
+    @<Definition for |search_everywhere|@>@;
     @<Definition for |best_optical_depth|@>@;
+    @<Definition for |match_along_g|@>@;
     @<Definition for |U_Find_Ba|@>@;
     @<Definition for |U_Find_Bs|@>@;
     @<Definition for |U_Find_A|@>@;
@@ -308,37 +310,301 @@ This is the most common case.
     free_dvector(y,1,3);
     free_dmatrix(p,1,3,1,2);
 
-@*1 Searching for one optical depth.
-|U_Find_Ba|, |U_Find_Bs|, and |U_Find_B| each vary one optical depth.  Once the sample
-is thick the calculated values hardly change, and so the error does not either.  A
-search that takes longer and longer steps can jump over the answer, land
-there, and never come back.
+@*1 Searching for one value.
+All the searches for one value work the same way.  The error is calculated for values over
+the whole range, and then |brent| looks on both sides of each value that is lower than its neighbors.
 
-Trying every factor of two between $2^{-20}$ and $2^{20}$ avoids this.  The answer
-is next to the best of these, and then |brent| finds it.  The result is
+Two things go wrong without this.  Once a sample is thick, the calculated values hardly change and so
+the error does not either.  A search that takes longer and longer steps jumps over the answer, lands there, and never
+comes back.  And there can be more than one low point, because $M_R$ or $M_T$ can fall and then rise again.  The lowest value tried
+is not always next to the answer, and so if one does not lead to a match then the others must be tried too.
+
+Start with the lowest value, or with the last one when |from_end| is true.  Stop at the first match.
+
+A low point may be narrower than the distance between the values.  When nothing matches, put another value halfway
+between each pair and repeat the search once.
+
+@<Definition for |search_everywhere|@>=
+#define MAX_TRIES 100
+
+static double search_everywhere(double (*f)(double), double x_first[], int n, int from_end,
+                                struct invert_type *r)
+{
+    double x_try[MAX_TRIES], tried[MAX_TRIES], x, distance, best_x;
+    int done[MAX_TRIES];
+    int i, round, evals, most = 0;
+
+    for (i = 0; i < n; i++) {
+        x_try[i] = x_first[i];
+        tried[i] = (*f)(x_try[i]);
+    }
+
+    best_x = x_try[0];
+    r->final_distance = HUGE_VAL;
+    for (round = 0; round < 2 && r->final_distance > r->tolerance; round++) {
+        if (round > 0)
+            @<Add a value halfway between each pair@>@;
+        for (i = 0; i < n; i++)
+            done[i] = FALSE;
+        @<Look near each low value until one matches@>@;
+    }
+
+    r->AD_iterations = n + most;
+    return best_x;
+}
+
+@ Work backwards so that no value is overwritten before it is moved.
+
+@<Add a value halfway between each pair@>=
+{
+    for (i = n - 1; i > 0; i--) {
+        x_try[2 * i] = x_try[i];
+        tried[2 * i] = tried[i];
+    }
+    n = 2 * n - 1;
+    for (i = 1; i < n; i += 2) {
+        x_try[i] = 0.5 * (x_try[i - 1] + x_try[i + 1]);
+        tried[i] = (*f)(x_try[i]);
+    }
+}
+
+@ @<Look near each low value until one matches@>=
+while (r->final_distance > r->tolerance) {
+    int k = -1;
+
+    for (i = 0; i < n; i++) {
+        if (done[i] || (i > 0 && tried[i] >= tried[i - 1]) || (i < n - 1 && tried[i] > tried[i + 1]))
+            continue;
+        if (k < 0 || from_end || tried[i] < tried[k])
+            k = i;
+    }
+    if (k < 0)
+        break;
+    done[k] = TRUE;
+
+    distance = brent(x_try[(k > 0) ? k - 1 : k], x_try[k], x_try[(k < n - 1) ? k + 1 : k], f,
+                     r->tolerance, &x, &evals);
+    if (evals > most)
+        most = evals;
+    if (distance < r->final_distance) {
+        r->final_distance = distance;
+        best_x = x;
+    }
+}
+
+@ |U_Find_Ba|, |U_Find_Bs|, and |U_Find_B| each vary one optical depth.
+Try every factor of two between $2^{-20}$ and $2^{20}$.  The result is
 the transformed optical depth; use |bcalc2b| to recover the real one.
 
 @<Definition for |best_optical_depth|@>=
 static double best_optical_depth(double (*f)(double), struct invert_type *r)
 {
-    double x, fx, best, fbest, result;
+    double x_try[41];
     int i;
 
-    best = b2bcalc(pow(2.0, -20));
-    fbest = (*f)(best);
-    for (i = -19; i <= 20; i++) {
-        x = b2bcalc(pow(2.0, i));
-        fx = (*f)(x);
-        if (fx < fbest) {
-            fbest = fx;
-            best = x;
+    for (i = 0; i <= 40; i++)
+        x_try[i] = b2bcalc(pow(2.0, i - 20));
+
+    return search_everywhere(f, x_try, 41, FALSE, r);
+}
+
+@*1 Searching along the anisotropy.
+Four searches vary the anisotropy together with one other value: |a|, |b|, $\mu_a d$, or $\mu_s d$.
+The simplex usually finds the answer, but there are two problems.  It can get stuck
+where $g$ is close to $\pm1$.  And often two samples match the measurements exactly, one that scatters forward
+and one that scatters backward.  Samples that scatter backward are rare, and yet the simplex finds whichever is closer
+to its first guess.
+
+There is a slower way that does not have these problems.  Choose an anisotropy and then find the other value from $M_T$ alone.
+This is easy because the transmission always increases with |a|, and always decreases with the others.  Now only one
+question is left: for which anisotropy does this sample also have the right $M_R$?  Start with strong forward scattering and work
+towards backward scattering until the error in $M_R$ changes sign.
+
+This is done only when the simplex did not find a match, or found one that scatters backward.  In the second case stop at the
+anisotropy that was found, and keep that answer if nothing else matches.
+
+|other| is $\ln[a/(1-a)]$ when the albedo is unknown, and otherwise the logarithm of the unknown optical depth.
+
+@<Definition for |match_along_g|@>=
+static struct measure_type Along_m;
+static struct invert_type Along_r;
+static double Along_other, Along_mr, Along_mt, Along_distance;
+static double Along_ends[2], Along_errors[2];
+
+@<Calculate a sample along the anisotropy@>@;
+
+static void match_along_g(struct measure_type m, struct invert_type *r)
+{
+    static double g_try[] = {0.99, 0.97, 0.93, 0.88, 0.8, 0.7, 0.6, 0.45, 0.3, 0.15, 0,
+                             -0.15, -0.3, -0.45, -0.6, -0.75, -0.9, -0.97};
+    double tried[18], error[18], others[18];
+    struct invert_type best;
+    int i, evals, matched, n = 18, lowest = 0;
+
+    if (!(Measurements_Given(m) & GIVEN_M_R) || !(Measurements_Given(m) & GIVEN_M_T))
+        return;
+    matched = r->final_distance < r->tolerance;
+    if (matched) {
+        if (r->slab.g >= 0)
+            return;
+        while (g_try[n - 1] <= r->slab.g)
+            n--;
+    }
+
+    best = *r;
+    Along_m = m;
+    Along_r = *r;
+    Along_other = 0;
+    for (i = 0; i < n; i++) {
+        error[i] = error_in_mr(g_try[i]);
+        tried[i] = Along_distance;
+        others[i] = Along_other;
+        if (tried[i] < tried[lowest])
+            lowest = i;
+        if (i > 0 && error[i] != HUGE_VAL && error[i - 1] != HUGE_VAL
+                  && (error[i] > 0) != (error[i - 1] > 0)) {
+            Along_ends[0] = g_try[i - 1];
+            Along_ends[1] = g_try[i];
+            Along_errors[0] = error[i - 1];
+            Along_errors[1] = error[i];
+            distance_along_g(zbrent(known_error_in_mr, g_try[i - 1], g_try[i], 1e-7));
+            @<Save this sample if it is better@>@;
+            if (Along_distance < r->tolerance)
+                break;
+            distance_along_g(g_try[i]);
         }
     }
 
-    r->final_distance = brent(best-log(2.0), best, best+log(2.0), f, r->tolerance,
-                              &result, &r->AD_iterations);
-    r->AD_iterations += 41;
-    return result;
+    if (i == n && !matched) {
+        @<Look near the lowest error along the anisotropy@>@;
+    }
+    r->slab = best.slab;
+    r->final_distance = best.final_distance;
+    r->AD_iterations = best.AD_iterations;
+}
+
+@ An answer that matches is replaced only with another match.
+
+@<Save this sample if it is better@>=
+if (Along_distance < r->tolerance || Along_distance < best.final_distance) {
+    best.slab = Along_r.slab;
+    best.final_distance = Along_distance;
+    best.AD_iterations = i + 1;
+}
+
+@ The error in $M_R$ may touch zero without changing sign.  It may also change sign where $M_T$ is barely
+possible.  In a sphere $M_T$ can even rise a little as the scattering of a clear sample increases, because then the sphere collects more
+light.  So start a new simplex at the best sample along the anisotropy.
+
+@<Look near the lowest error along the anisotropy@>=
+{
+    double *x = dvector(1, 2);
+    double *y = dvector(1, 3);
+    double **p = dmatrix(1, 3, 1, 2);
+
+    for (i = 1; i <= 3; i++) {
+        p[i][1] = others[lowest] + ((i == 2) ? 0.1 : 0);
+        p[i][2] = g2gcalc(g_try[lowest]) + ((i == 3) ? 0.1 : 0);
+        x[1] = p[i][1];
+        x[2] = p[i][2];
+        y[i] = distance_near_g(x);
+    }
+    amoeba(p, y, 2, r->tolerance, distance_near_g, &evals, NULL, NULL);
+    distance_near_g(p[best_node(y)]);
+    i = n;
+    @<Save this sample if it is better@>@;
+    @<Free simplex data structures@>@;
+}
+
+@ The unknown value for the previous anisotropy is close to the one for this anisotropy.  Therefore look near it, and
+double the width until $M_T$ is on both sides of the measured value.  If this never happens, then
+the end that is closer is as good as it gets.
+
+@<Calculate a sample along the anisotropy@>=
+#define LARGEST_OTHER_A 30
+#define LARGEST_OTHER_B 13.86
+
+static double error_in_mt(double other)
+{
+    double optical_depth = bcalc2b(other);
+
+    switch (Along_r.search) {
+    case FIND_AG:
+        Along_r.slab.a = (other < -25) ? 0 : (other > 25) ? 1 : acalc2a(other);
+        break;
+    case FIND_BG:
+        Along_r.slab.b = optical_depth;
+        break;
+    case FIND_BaG:
+        Along_r.slab.b = Scattering_Depth(Along_r, Along_r.slab.g);
+        Along_r.slab.a = Along_r.slab.b / (optical_depth + Along_r.slab.b);
+        Along_r.slab.b += optical_depth;
+        break;
+    default:
+        Along_r.slab.b = optical_depth + Along_r.default_ba;
+        Along_r.slab.a = optical_depth / Along_r.slab.b;
+        break;
+    }
+    Along_other = other;
+    Set_Calc_State(Along_m, Along_r);
+    Calculate_Distance(&Along_mr, &Along_mt, &Along_distance);
+    return Along_mt - Along_m.m_t;
+}
+
+static double distance_along_g(double g)
+{
+    double limit = (Along_r.search == FIND_AG) ? LARGEST_OTHER_A : LARGEST_OTHER_B;
+    double width = 0.5;
+    double middle = Along_other, lo, hi, f_lo, f_hi;
+
+    Along_r.slab.g = g;
+    while (1) {
+        lo = (middle - width > -limit) ? middle - width : -limit;
+        hi = (middle + width < limit) ? middle + width : limit;
+        f_lo = error_in_mt(lo);
+        f_hi = error_in_mt(hi);
+        if ((f_lo > 0) != (f_hi > 0)) {
+            error_in_mt(zbrent(error_in_mt, lo, hi, 1e-9));
+            break;
+        }
+        if (lo == -limit && hi == limit) {
+            if (fabs(f_lo) < fabs(f_hi))
+                error_in_mt(lo);
+            break;
+        }
+        width *= 4;
+    }
+    return Along_distance;
+}
+
+static double distance_near_g(double x[])
+{
+    double limit = (Along_r.search == FIND_AG) ? LARGEST_OTHER_A : LARGEST_OTHER_B;
+
+    Along_r.slab.g = gcalc2g(x[2]);
+    error_in_mt((x[1] > limit) ? limit : (x[1] < -limit) ? -limit : x[1]);
+    return Along_distance;
+}
+
+static double error_in_mr(double g)
+{
+    distance_along_g(g);
+    if (fabs(Along_mt - Along_m.m_t) > sqrt(Along_r.tolerance) * Along_m.m_t)
+        return HUGE_VAL;
+    return Along_mr - Along_m.m_r;
+}
+
+@ Rounding can change the sign of a tiny error when it is calculated again.  Therefore |zbrent| gets the errors at the ends
+of the interval that were calculated before.
+
+@<Calculate a sample along the anisotropy@>=
+static double known_error_in_mr(double g)
+{
+    if (g == Along_ends[0])
+        return Along_errors[0];
+    if (g == Along_ends[1])
+        return Along_errors[1];
+    return error_in_mr(g);
 }
 
 @*1 Fixed Absorption and Anisotropy.
@@ -454,12 +720,18 @@ but the collimated transmission is zero.  If this is the case then there is
 no information in the collimated transmission measurement and there
 is no sense even using it because the slab is not infinitely thick.
 
+Light that crosses a thick sample depends on how close the albedo is to one, and not on the albedo itself.  When $b=1000$ the values
+that matter are $1-a<10^{-5}$.  This is why the values to try are evenly spaced
+in $\ln[a/(1-a)]$, which is what |a2acalc| calculates.  The ends of the range are close enough to zero
+and one to be rounded.
+
 @<Prototype for |U_Find_A|@>=
     void U_Find_A(struct measure_type m, struct invert_type *r)
 
 @ @<Definition for |U_Find_A|@>=
 @<Prototype for |U_Find_A|@> {
-    double Rt, Tt, Rd, Ru, Td, Tu;
+    double x_try[] = {-30, -10, -5, -3, -1.5, 0, 1.5, 3, 5, 7, 9, 12, 15, 20, 30};
+    double Rt, Tt, Rd, Ru, Td, Tu, x;
 
     if (Debug(DEBUG_SEARCH)) {
         fprintf(stderr,"SEARCH: Using U_Find_A()");
@@ -479,27 +751,19 @@ is no sense even using it because the slab is not infinitely thick.
     r->final_distance = 0.0;
     Set_Calc_State(m,*r);
 
-    if (Rt > 0.99999) {
-        r->final_distance = Find_A_fn(a2acalc(1.0));
-        r->slab.a = 1.0;
-    } else {
-        double x, ax, bx, cx, fa, fb, fc;
-
-        ax=a2acalc(0.3);
-        bx=a2acalc(0.5);
-
-        mnbrak(&ax,&bx,&cx,&fa,&fb,&fc, Find_A_fn, &r->AD_iterations);
-        r->final_distance=brent(ax,bx,cx,Find_A_fn,r->tolerance,&x, &r->AD_iterations);
+    x = search_everywhere(Find_A_fn, x_try, sizeof(x_try) / sizeof(x_try[0]), FALSE, r);
+    if (x < -25)
+        r->slab.a = 0;
+    else if (x > 25)
+        r->slab.a = 1;
+    else
         r->slab.a = acalc2a(x);
-    }
 
     @<Put final values in result@>@;
 }
 
 @*1 Fixed Optical Depth and Albedo.
-The anisotropy has limits, so instead of searching for an interval that contains the minimum, evaluate a few
-values over the whole range and then look on both sides of each one that is lower than its neighbors.  There can
-be two because strong backscattering can transmit as much as forward scattering does.  Samples
+There can be two answers because strong backscattering can transmit as much as forward scattering does.  Samples
 that mostly scatter backwards are rare, so start with the largest anisotropy and stop at the first match.
 
 @<Prototype for |U_Find_G|@>=
@@ -508,9 +772,9 @@ that mostly scatter backwards are rare, so start with the largest anisotropy and
 @ @<Definition for |U_Find_G|@>=
 @<Prototype for |U_Find_G|@> {
     double Rt, Tt, Rd, Ru, Td, Tu;
-    double g_try[] = {-MAX_ABS_G, -0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.8, 0.9, 0.97, MAX_ABS_G};
-    int i, evals, holding, n = sizeof(g_try) / sizeof(g_try[0]);
-    double x, distance, best_x, tried[sizeof(g_try) / sizeof(g_try[0])];
+    double g_try[] = {-MAX_ABS_G, -0.99, -0.97, -0.93, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.2, -0.1,
+                      0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.93, 0.97, 0.99, MAX_ABS_G};
+    int i, holding, n = sizeof(g_try) / sizeof(g_try[0]);
 
     if (Debug(DEBUG_SEARCH)) {
         fprintf(stderr,"SEARCH: Using U_Find_G()");
@@ -539,28 +803,9 @@ that mostly scatter backwards are rare, so start with the largest anisotropy and
     Set_Calc_State(m,*r);
 
     for (i = 0; i < n; i++)
-        tried[i] = Find_G_fn(g2gcalc(g_try[i]));
+        g_try[i] = g2gcalc(g_try[i]);
 
-    best_x = 0;
-    r->AD_iterations = 0;
-    r->final_distance = HUGE_VAL;
-    for (i = n - 1; i >= 0 && r->final_distance > r->tolerance; i--) {
-        int lo = (i > 0) ? i - 1 : 0;
-        int hi = (i < n - 1) ? i + 1 : n - 1;
-
-        if (tried[i] > tried[lo] || tried[i] > tried[hi])
-            continue;
-        distance = brent(g2gcalc(g_try[lo]), g2gcalc(g_try[i]), g2gcalc(g_try[hi]),
-                         Find_G_fn, r->tolerance, &x, &evals);
-        if (evals > r->AD_iterations)
-            r->AD_iterations = evals;
-        if (distance < r->final_distance) {
-            r->final_distance = distance;
-            best_x = x;
-        }
-    }
-
-    r->slab.g = gcalc2g(best_x);
+    r->slab.g = gcalc2g(search_everywhere(Find_G_fn, g_try, n, TRUE, r));
     if (holding)
         Hold_Musp(r, r->slab.g);
     Set_Calc_State(m,*r);
@@ -705,6 +950,7 @@ away.
     search_with_restarts(p, y, r->tolerance, Find_AG_fn, &r->AD_iterations, lo, hi);
     }
     @<Choose the best node of the |a| and |g| simplex@>@;
+    match_along_g(m, r);
     @<Free simplex data structures@>@;
 
     @<Put final values in result@>@;
@@ -811,6 +1057,7 @@ albedo).
     search_with_restarts(p, y, r->tolerance, Find_BG_fn, &r->AD_iterations, lo, hi);
     }
     @<Choose the best node of the |b| and |g| simplex@>@;
+    match_along_g(m, r);
 
     @<Free simplex data structures@>@;
     @<Put final values in result@>@;
@@ -906,6 +1153,7 @@ $b$.
 
     if (r->default_bs == UNINITIALIZED && r->default_bsp != UNINITIALIZED) {
         @<Find |ba| and |g| when only the reduced scattering is known@>@;
+        match_along_g(m, r);
         @<Free simplex data structures@>@;
         @<Put final values in result@>@;
         return;
@@ -917,6 +1165,7 @@ $b$.
     @<Evaluate the \\{BaG} simplex at the nodes@>@;
     amoeba(p, y, 2, r->tolerance, Find_BaG_fn, &r->AD_iterations, NULL, NULL);
     @<Choose the best node of the |ba| and |g| simplex@>@;
+    match_along_g(m, r);
 
     @<Free simplex data structures@>@;
     @<Put final values in result@>@;
@@ -1056,6 +1305,7 @@ $b$.
     @<Evaluate the \\{BsG} simplex at the nodes@>@;
     amoeba(p, y, 2, r->tolerance, Find_BsG_fn, &r->AD_iterations, NULL, NULL);
     @<Choose the best node of the |bs| and |g| simplex@>@;
+    match_along_g(m, r);
 
     @<Free simplex data structures@>@;
     @<Put final values in result@>@;

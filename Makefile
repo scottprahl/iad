@@ -30,7 +30,7 @@ export AD_OBJ  = src/ad_bound.o src/ad_doubl.o src/ad_frsnl.o src/ad_globl.o \
                  src/ad_matrx.o  src/ad_phase.o src/ad_prime.o src/ad_radau.o src/ad_start.o \
                  src/ad_cone.o   src/ad_layers.o
 
-export UTIL_OBJ  = src/util_amoeb.o  src/util_brent.o src/util_gaulg.o src/util_mnbrk.o \
+export UTIL_OBJ  = src/util_amoeb.o  src/util_brent.o src/util_gaulg.o \
                 src/util_rtsaf.o  src/util_alloc.o  src/util_zbrent.o
 
 MAIN = Makefile INSTALL.md README.rst License CITATION.cff iadplus iadsum
@@ -64,12 +64,16 @@ TESTCLI = tests/cli/compare_numeric.py       tests/cli/lib.sh                   
         tests/cli/test_iad_terse.sh             tests/cli/test_mc_port_wall.sh       \
         tests/cli/test_iad_oblique_slides.sh    tests/cli/test_iad_search_cases.sh   \
         tests/cli/test_iad_damaged_files.sh                                          \
+        tests/cli/test_iad_one_parameter.sh     tests/cli/test_iad_two_parameter.sh  \
+        tests/cli/test_iad_bad_measurements.sh  \
+        tests/cli/search_samples.sh                                                  \
         tests/cli/check_search_cases.py
 
 TESTEXP = tests/cli/expected/ad_basic.txt              tests/cli/expected/iad_basic.txt \
         tests/cli/expected/iad_basic_veryshort.txt     tests/cli/expected/iad_one_sphere_no_mc.txt \
         tests/cli/expected/iad_two_sphere_no_mc.txt    tests/cli/expected/iad_convergence.txt \
-        tests/cli/expected/iad_unscattered.txt         tests/cli/expected/search_cases.txt
+        tests/cli/expected/iad_unscattered.txt         tests/cli/expected/search_cases.txt \
+        tests/cli/expected/one_parameter.txt           tests/cli/expected/two_parameter.txt
 
 # These are copies of the base files in the private repository iad_rxt, made by "make sync-rxt".
 # Long tests use every file in iad_rxt when it is next to this directory.
@@ -101,7 +105,7 @@ export WSRC =  src/ad.w     src/ad_frsnl.w       src/ad_prime.w        src/iad_i
 
 export UTILSRC = src/util_alloc.c   src/util_alloc.h     src/util_amoeb.c      src/util_amoeb.h \
         src/util_brent.c    src/util_brent.h     src/util_gaulg.c      src/util_gaulg.h \
-        src/util_mnbrk.c    src/util_mnbrk.h     src/util_rtsaf.c      src/util_rtsaf.h \
+        src/util_rtsaf.c    src/util_rtsaf.h \
         src/util_zbrent.c   src/util_zbrent.h \
         src/mc_lost_main.c  src/version.h        src/mc_test.c         src/lib_test.c
 

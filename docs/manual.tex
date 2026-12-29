@@ -492,6 +492,10 @@ If more is known than needed, then no known value is changed.  Instead, the erro
 $M_T$ are made as small as possible together.  The program says that this is happening, and the
 row is marked \texttt{*} only if everything matches.
 
+A \texttt{*} does not mean that no other sample matches.  When only $M_R$ is measured, more than one value of $b$ or
+$g$ can match it exactly, and in a thick sample $M_R$ hardly depends on $b$ at all.  The program reports one of the
+matches.  Measure $M_T$ as well to find out whether it is the right one.
+
 \subsection{Forward prediction}
 
 Every optimizer callback updates the trial optical properties and asks for the
@@ -711,22 +715,22 @@ Mark & Meaning & What to check\\
    Compare the measured and fitted columns.  Known values may not suit the sample, or
    \texttt{-e} may be too small for noisy data.\\[1mm]
 \texttt{+} & the search stopped after 200 iterations & As for \texttt{x}.\\[1mm]
-\texttt{R} & $M_R$ is too large & It must not exceed 1.  With two spheres, $M_R$ times the
-   reflectance of the standard must not exceed 1.\\[1mm]
+\texttt{R} & $M_R$ is too large & It must not exceed 1 or, with spheres, what a perfectly white sample would read.  This is
+   more than 1 when the standard is not white, for example about 1.05 for an 80\% standard.\\[1mm]
 \texttt{r} & $M_R$ is too small & It is negative, or less than the surfaces of the sample reflect.  Check the
    indices of refraction, the dark measurement, and \texttt{-c}, which is 0 when the specular reflection
    leaves the sphere.\\[1mm]
-\texttt{T} & $M_T$ is too large & It is more than a clear sample transmits.  Check the 100\% measurement, the indices of
+\texttt{T} & $M_T$ is too large & It is more than 1 or, without spheres, more than a clear sample transmits.  Check the 100\% measurement, the indices of
    refraction, and \texttt{-C}.\\[1mm]
 \texttt{t} & $M_T$ is too small & It is negative.  Check the dark measurement.\\[1mm]
-\texttt{U} & $M_U$ is too large & The unscattered light included in $M_T$ (\texttt{-C} times $M_U$) is more than $M_T$.\\[1mm]
+\texttt{U} & $M_U$ is too large & It is more than a clear sample transmits.  Or, without spheres, the unscattered light included in $M_T$ (\texttt{-C} times $M_U$) is more than $M_T$.\\[1mm]
 \texttt{u} & $M_U$ is too small & It is negative.\\[1mm]
-\texttt{!} & $M_R+M_T>1$ & This is only tested without spheres.\\[1mm]
+\texttt{!} & $M_R+M_T>1$ & This is only tested without spheres.  $M_U$ is used when $M_T$ was not measured.\\[1mm]
 \texttt{P} & the beam or port sizes are not possible & The beam must be wider than zero, narrower than both sample
    ports, and no wider than the entrance port.  With \texttt{-C 0} it must fit through an open
    exit port.  When two spheres are used together, both must have the same sample port diameter.
    A tilted beam must not hit the wall of a sample port.\\[1mm]
-\texttt{?} & the description of a sphere is not possible & Each port must be less than 20\% of the area of its
+\texttt{?} & a sphere is not possible, or a measurement is \texttt{nan} & Each port must be less than 20\% of the area of its
    sphere.  The reflectances of the walls, detectors, and standards must be between 0 and 1.\\[1mm]
 \texttt{C} & the known values contradict each other & Remember that $b=(\mu_a+\mu_s)d$ and
    $a=\mu_s/(\mu_a+\mu_s)$.\\[1mm]
@@ -738,6 +742,10 @@ Mark & Meaning & What to check\\
    may match.  Use \texttt{-M 0} to see the results without lost light.\\
 \end{tabular}
 \end{center}
+
+Measurements are tested in this order: \texttt{?}~for \texttt{nan}, \texttt{t}, \texttt{T}, \texttt{r}~for a negative value,
+\texttt{R}, \texttt{u}, \texttt{U}, \texttt{r}, and \texttt{!}, and only the first problem is shown.  Because measurements are rounded, a value may
+pass a limit by 0.1\% (the square root of \texttt{-e}).
 
 The fitted values and the optical properties are zero when the measurements or the description of the
 experiment are refused.  For \texttt{x} and \texttt{+} they are the best that was found.  For
@@ -4305,7 +4313,7 @@ Number & Mark & Meaning\\
 35 & \texttt{T} & $M_T$ is too large\\
 36 & \texttt{u} & $M_U$ is too small\\
 37 & \texttt{U} & $M_U$ is too large\\
-38 & \texttt{!} & $M_R+M_T>1$ without spheres\\[2mm]
+38 & \texttt{!} & $M_R+M_T>1$ (or $M_R+M_U>1$) without spheres\\[2mm]
 40 & \texttt{x} & the search stopped without a match\\
 41 & \texttt{m} & the lost-light correction failed\\
 47 & \texttt{L} & the lost light puts the measurements out of reach\\[2mm]
@@ -4314,9 +4322,10 @@ Number & Mark & Meaning\\
 44 & \texttt{P} & the sample ports of the two spheres differ\\
 45 & \texttt{P} & the beam is wider than the open exit port\\
 46 & \texttt{P} & the beam has no width\\
-50 & \texttt{P} & the tilted beam hits the wall of a sample port\\[2mm]
+51 & \texttt{P} & the tilted beam hits the wall of a sample port\\[2mm]
 48 & \texttt{C} & the known values contradict each other\\
 49 & \texttt{N} & not enough is known\\
+50 & \texttt{?} & a measurement is \texttt{nan}\\
 \end{tabular}
 \end{center}
 

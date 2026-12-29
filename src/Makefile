@@ -21,7 +21,7 @@ IAD_OBJ = iad_util.o  iad_calc.o iad_find.o iad_pub.o  iad_io.o   mc_lost.o iad_
 AD_OBJ  = ad_bound.o ad_doubl.o ad_frsnl.o ad_globl.o ad_matrx.o \
           ad_phase.o  ad_prime.o ad_radau.o ad_start.o ad_cone.o  ad_layers.o
 
-UTIL_OBJ  = util_amoeb.o  util_brent.o util_gaulg.o  util_mnbrk.o     util_rtsaf.o \
+UTIL_OBJ  = util_amoeb.o  util_brent.o util_gaulg.o  util_rtsaf.o \
           util_alloc.o   util_zbrent.o
 
 ad: $(AD_OBJ) $(UTIL_OBJ) ad_main.o version.o
@@ -182,7 +182,7 @@ iad_pub.o  : iad_pub.c iad_pub.h ad_globl.h ad_frsnl.h iad_type.h iad_util.h iad
 iad_util.o : iad_util.c iad_util.h ad_globl.h ad_frsnl.h ad_bound.h iad_type.h \
              iad_calc.h iad_pub.h util_alloc.h
 iad_find.o : iad_find.c iad_find.h ad_globl.h iad_type.h iad_util.h iad_calc.h \
-             util_mnbrk.h util_brent.h util_amoeb.h util_alloc.h iad_agrid.h
+             util_brent.h util_amoeb.h util_alloc.h iad_agrid.h
 iad_agrid.o : iad_agrid.c iad_agrid.h ad_globl.h iad_type.h iad_util.h iad_calc.h
 iad_main.o : iad_main.c ad_globl.h ad_frsnl.h ad_prime.h iad_type.h iad_pub.h iad_io.h \
              iad_calc.h iad_util.h mc_lost.h

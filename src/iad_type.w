@@ -128,10 +128,14 @@ different samples would match equally well.
 @d IAD_CONSTRAINTS_DISAGREE            48
 @d IAD_NOT_ENOUGH_KNOWN                49
 
+@ A measurement in a data file can be \.{nan}.
+
+@d IAD_NOT_A_NUMBER                    50
+
 @ A tilted beam moves sideways as it crosses the cylinder made by the wall of a sample port.  If it
 hits this wall then some of the light is scattered before it gets to the sample or after it leaves.
 
-@d IAD_BEAM_HITS_PORT_WALL             50
+@d IAD_BEAM_HITS_PORT_WALL             51
 
 @ A measurement that is missing differs from one that is zero.  A total transmission of
 zero means that the sample is opaque, but a missing one says nothing.  The field |given|
