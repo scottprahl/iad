@@ -24,7 +24,8 @@ jobs:
       with:
         fetch-depth: 0
 
-    - name: Build and run short test (no automated verification)
-      run: |
-        make
-        make veryshorttest
+    - name: Build
+      run: make
+
+    - name: Test the programs and the library
+      run: make test
