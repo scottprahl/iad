@@ -292,6 +292,10 @@ Python helpers
 *   improve ``iadsum``
 *   add ``--engine iadp`` to ``iadplus`` to use the Python version of ``iad``, and
     let ``iadsum`` summarize its results
+*   ``iadplus`` accepts the options for port walls (``-y``, ``-Y``, and ``-K``)
+*   ``iadplus`` and ``iadsum`` use the ``d`` column for the thickness of the sample, and not a ``D``
+    column before it
+*   the links in a report are never to the repository that has the measurements
 
 v3.16.3 (15 May 2024)
 ---------------------

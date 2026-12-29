@@ -73,9 +73,10 @@ warnings.filterwarnings(
     message="Input line .* contained no data and will not be counted",
 )
 
-IAD_OPTIONS_WITH_VALUES = set('12aAbBcCdDeEfFgGHijlLMnNopqrRsStTuVwWx')
+IAD_OPTIONS_WITH_VALUES = set('12aAbBcCdDeEfFgGHijKlLMnNopqrRsStTuVwWxyY')
 IAD_OPTIONS_WITHOUT_VALUES = set('JhXv')
 
+IAD_URL = 'https://github.com/scottprahl/iad'
 IADPYTHON_URL = 'https://github.com/scottprahl/iadpython'
 
 skyblue = '#00bfff'
@@ -123,16 +124,6 @@ GRID_B_LINES = [0, 0.2, 0.5, 1.0, 3.0, 10.0, 100.0]
 # diverging blue <-> red with a neutral gray midpoint for rho in [-1, 1]
 RHO_CMAP = matplotlib.colors.LinearSegmentedColormap.from_list(
     'crlb_rho', ['#2a78d6', '#f0efec', '#e34948'])
-
-def active_polygon():
-    """Create the active measurement-region polygon.
-
-    Returns:
-        A Matplotlib ``Polygon`` representing the triangular
-        reflection/transmission measurement domain.
-    """
-    xy = np.array([[1,0], [0,1], [0,0]])
-    return plt.Polygon(xy, closed=True, facecolor='b', alpha=0.2)
 
 def add_x_label(lambda0):
     """Label the current plot's x axis from the first coordinate value.
@@ -201,27 +192,6 @@ def plot_failures(x, y, status):
         drawn = True
 
     return drawn
-
-def plot_good(x, y, success, big_points=False):
-    """Plot successful fit points on the current axes.
-
-    Args:
-        x: Array-like x coordinates.
-        y: Array-like y coordinates.
-        status: Array of one-character status codes, one per row.
-        big_points: When true, draw larger hollow markers for overlays.
-    """
-    if big_points:
-        size = 7
-        fc = 'none'
-    else :
-        size = 2
-        fc = 'blue'
-    if any(success):
-        plt.plot(x[success], y[success], marker='o', markersize=size,
-                 markerfacecolor=fc, markeredgecolor='blue', linestyle='None',
-                 label='fit')
-    plt.grid(True)
 
 def plot_good_and_bad(x, y, status, big_points=False):
     """Plot fitted and failed points on the current axes.
@@ -819,9 +789,6 @@ def split_output_header_value(value):
         return '', ''
 
     match = re.match(r'(\S+)(?:\s+(.*))?$', value)
-    if not match:
-        return value, ''
-
     number = match.group(1)
     units = (match.group(2) or '').strip()
     return number, units
@@ -1033,29 +1000,22 @@ def latex_artifact_name(name):
     return safe.strip('._') or 'iadplus_report'
 
 
-def get_github_base_url():
-    """Return the GitHub repository URL for this checkout.
+def iad_checkout_url():
+    """Return the GitHub repository URL when run from a copy of the ``iad`` repository.
 
     Returns:
-        Origin URL normalized to ``https://github.com/...``. Falls back to the
-        public ``scottprahl/iad`` URL when git metadata is unavailable.
+        Base GitHub repository URL, or an empty string when the current directory is
+        somewhere else.
     """
     try:
         result = subprocess.run(['git', 'remote', 'get-url', 'origin'],
                                 check=True, capture_output=True, text=True)
     except (FileNotFoundError, subprocess.CalledProcessError):
-        return 'https://github.com/scottprahl/iad'
+        return ''
 
-    url = result.stdout.strip()
-    match = re.match(r'git@github\.com:(.+?)(?:\.git)?$', url)
-    if match:
-        return 'https://github.com/' + match.group(1)
-
-    match = re.match(r'https://github\.com/(.+?)(?:\.git)?$', url)
-    if match:
-        return 'https://github.com/' + match.group(1)
-
-    return 'https://github.com/scottprahl/iad'
+    match = re.match(r'(?:git@github\.com:|https://github\.com/)([^/]+/iad)(?:\.git)?$',
+                     result.stdout.strip())
+    return 'https://github.com/' + match.group(1) if match else ''
 
 
 def version_to_tag(version):
@@ -1177,7 +1137,10 @@ def github_version_links(engine, version):
     if engine == 'iadp':
         return [('iadp %s' % version, IADPYTHON_URL), ('iadplus', IADPYTHON_URL)]
 
-    base_url = get_github_base_url()
+    base_url = iad_checkout_url()
+    if not base_url:
+        return [('iad', IAD_URL), ('iadplus', IAD_URL)]
+
     tag = version_to_tag(version)
 
     if git_tag_exists(tag) and git_head_tag() == tag and git_worktree_is_clean():
@@ -1464,9 +1427,8 @@ def _read_rxt_column(input_filename, label):
 
             if label_index is None:
                 candidate = stripped.lstrip('#').split('#', 1)[0].split()
-                labels = [item.lower() for item in candidate]
-                if label in labels:
-                    label_index = labels.index(label)
+                if label in candidate:  # d is for the sample and D is for its slides
+                    label_index = candidate.index(label)
                 continue
 
             row = _numbers_in_row(stripped)
@@ -1539,20 +1501,17 @@ def append_header(nb, input_filename, output_filename, iadplus_command, iad_comm
     cell_text += markdown_citations(engine)
     nb.cells.append(new_markdown_cell(cell_text))
 
-def write_verbatim_file(file, filename, replace_tabs=False):
+def write_verbatim_file(file, filename):
     """Embed a text file in a LaTeX ``Verbatim`` environment.
 
     Args:
         file: Open writable text file for the generated ``.tex`` report.
-        filename: Path to the text file to embed.
-        replace_tabs: When true, replace tab characters with spaces.
+        filename: Path to the text file to embed.  Tabs become spaces.
     """
     file.write(r'\begin{Verbatim}[fontsize=\small]' + '\n')
     with Path(filename).open('r', encoding='utf-8') as input_file:
         for line in input_file:
-            if replace_tabs:
-                line = line.replace('\t', ' ')
-            file.write(line)
+            file.write(line.replace('\t', ' '))
     file.write(r'\end{Verbatim}' + '\n\n')
 
 
@@ -1566,8 +1525,7 @@ def output_table_header_cells(line):
         List of cells with leading comment markers removed.
     """
     cells = line.rstrip('\n').split('\t')
-    if cells:
-        cells[0] = re.sub(r'^#+\s*', '', cells[0])
+    cells[0] = re.sub(r'^#+\s*', '', cells[0])
     return [cell.strip() for cell in cells]
 
 
@@ -1667,7 +1625,7 @@ def write_latex_output_file(file, filename):
             break
 
     if header_index is None:
-        write_verbatim_file(file, filename, replace_tabs=True)
+        write_verbatim_file(file, filename)
         return
 
     file.write(r'\begin{Verbatim}[fontsize=\small]' + '\n')
@@ -1784,7 +1742,7 @@ def write_latex_report(tex_path, input_filename, output_filename, graph_groups, 
             if suffix == '.txt':
                 write_latex_output_file(file, filename)
             else:
-                write_verbatim_file(file, filename, replace_tabs=True)
+                write_verbatim_file(file, filename)
 
         file.write(r'\end{document}' + '\n')
 

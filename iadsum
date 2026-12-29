@@ -102,6 +102,7 @@ class Column(Enum):
         obj.position = position
         return obj
 
+IAD_URL = 'https://github.com/scottprahl/iad'
 IADPYTHON_URL = 'https://github.com/scottprahl/iadpython'
 
 REPORT_EXTENSIONS = {'.ipynb': 'notebook', '.html': 'html', '.pdf': 'pdf'}
@@ -123,53 +124,6 @@ def add_x_label(lambda0):
         plt.xlabel('Wavelength (nm)')
     else:
         plt.xlabel('Measurement Number')
-
-def plot_good(x, y, success, big_points=False):
-    """Plot successful fit points on the current axes.
-
-    Args:
-        x: Array-like x coordinates.
-        y: Array-like y coordinates.
-        success: Boolean mask selecting successful rows.
-        big_points: When true, draw larger hollow markers for overlays.
-    """
-    if big_points:
-        size = 7
-        fc = 'none'
-    else :
-        size = 2
-        fc = 'blue'
-    if any(success):
-        plt.plot(x[success], y[success], marker='o', markersize=size,
-                 markerfacecolor=fc, markeredgecolor='blue', linestyle='None',
-                 label='fit')
-    plt.grid(True)
-
-def plot_good_and_bad(x, y, success, big_points=False):
-    """Plot successful and failed fit points on the current axes.
-
-    Args:
-        x: Array-like x coordinates.
-        y: Array-like y coordinates.
-        success: Boolean mask selecting successful rows.
-        big_points: When true, draw larger hollow markers for successful rows.
-    """
-    if big_points:
-        size = 7
-        fc = 'none'
-    else :
-        size = 2
-        fc = 'blue'
-    if any(success):
-        plt.plot(x[success], y[success], marker='o', markersize=size,
-                 markerfacecolor=fc, markeredgecolor='blue', linestyle='None',
-                 label='fit')
-
-    if any(~success):
-        plt.plot(x[~success], y[~success], 'xr', label='failed')
-        plt.legend()
-    plt.grid(True)
-
 
 def plot_results(results, item, bp, ylabel, figure_ext='.svg'):
     """Plot one result column for all summarized ``iadplus`` outputs.
@@ -223,22 +177,6 @@ def append_graph_cell(nb, header, graph):
     nb.cells.append(new_markdown_cell(cell_text))
 
 
-def append_file_cell(nb, header, file):
-    """Append a code cell that prints a sibling text file.
-
-    Args:
-        nb: Notebook object to mutate.
-        header: Markdown-style comment header for the code cell.
-        file: Path to the file whose basename should be opened by the notebook.
-    """
-    base = Path(file).name
-    cell_text = header + '\n'
-    cell_text += 'from pathlib import Path\n'
-    cell_text += '\n'
-    cell_text += 'print(Path(%r).read_text(encoding="utf-8"))\n' % base
-    nb.cells.append(new_code_cell(cell_text))
-
-
 def html_escape(text):
     """Escape text for HTML content.
 
@@ -251,29 +189,22 @@ def html_escape(text):
     return html.escape(str(text), quote=True)
 
 
-def get_github_base_url():
-    """Return the GitHub repository URL for this checkout.
+def iad_checkout_url():
+    """Return the GitHub repository URL when run from a copy of the ``iad`` repository.
 
     Returns:
-        Origin URL normalized to ``https://github.com/...``. Falls back to the
-        public ``scottprahl/iad`` URL when git metadata is unavailable.
+        Base GitHub repository URL, or an empty string when the current directory is
+        somewhere else.
     """
     try:
         result = subprocess.run(['git', 'remote', 'get-url', 'origin'],
                                 check=True, capture_output=True, text=True)
     except (FileNotFoundError, subprocess.CalledProcessError):
-        return 'https://github.com/scottprahl/iad'
+        return ''
 
-    url = result.stdout.strip()
-    match = re.match(r'git@github\.com:(.+?)(?:\.git)?$', url)
-    if match:
-        return 'https://github.com/' + match.group(1)
-
-    match = re.match(r'https://github\.com/(.+?)(?:\.git)?$', url)
-    if match:
-        return 'https://github.com/' + match.group(1)
-
-    return 'https://github.com/scottprahl/iad'
+    match = re.match(r'(?:git@github\.com:|https://github\.com/)([^/]+/iad)(?:\.git)?$',
+                     result.stdout.strip())
+    return 'https://github.com/' + match.group(1) if match else ''
 
 
 def version_to_tag(version):
@@ -395,7 +326,10 @@ def github_version_links(engine, version):
     if engine == 'iadp':
         return [('iadp %s' % version, IADPYTHON_URL), ('iadsum', IADPYTHON_URL)]
 
-    base_url = get_github_base_url()
+    base_url = iad_checkout_url()
+    if not base_url:
+        return [('iad', IAD_URL), ('iadsum', IAD_URL)]
+
     tag = version_to_tag(version)
 
     if git_tag_exists(tag) and git_head_tag() == tag and git_worktree_is_clean():
@@ -656,9 +590,8 @@ def _read_rxt_column(input_filename, label):
 
             if label_index is None:
                 candidate = stripped.lstrip('#').split('#', 1)[0].split()
-                labels = [item.lower() for item in candidate]
-                if label in labels:
-                    label_index = labels.index(label)
+                if label in candidate:  # d is for the sample and D is for its slides
+                    label_index = candidate.index(label)
                 continue
 
             row = _numbers_in_row(stripped)
