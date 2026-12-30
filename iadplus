@@ -30,6 +30,10 @@ Examples:
 
         ./iadplus --engine iadp --html tests/rxt/0_sphere/basic_B.rxt
 
+    Show how much the results change if M_R and M_T are each off by 0.01::
+
+        ./iadplus --error 0.01 -M 0 tests/rxt/1_sphere/vio_A.rxt
+
     Fit scattering to a power law in the default PDF report::
 
         ./iadplus --fit -M 0 tests/rxt/1_sphere/vio_A.rxt
@@ -77,7 +81,7 @@ warnings.filterwarnings(
     message="Input line .* contained no data and will not be counted",
 )
 
-IAD_OPTIONS_WITH_VALUES = set('12aAbBcCdDeEfFgGHijKlLMnNpqrRsStTuVwWxyY')
+IAD_OPTIONS_WITH_VALUES = set('12aAbBcCdDeEfFgGHijKlLMnNpqrRsStTuUVwWxyY')
 IAD_OPTIONS_WITHOUT_VALUES = set('JhX')
 UNSUPPORTED_OPTIONS = {
     'o': 'iadplus does not support -o because it reads the output file; use --dir or --sdir',
@@ -216,7 +220,7 @@ def plot_failures(x, y, status):
 
     return drawn
 
-def plot_good_and_bad(x, y, status, big_points=False):
+def plot_good_and_bad(x, y, status, big_points=False, errors=None):
     """Plot fitted and failed points on the current axes.
 
     Args:
@@ -224,6 +228,7 @@ def plot_good_and_bad(x, y, status, big_points=False):
         y: Array-like y coordinates.
         status: Array of one-character status codes, one per row.
         big_points: When true, draw larger hollow markers for fitted rows.
+        errors: Optional array with the size of the error bar for each row.
     """
     success = status == '*'
 
@@ -237,6 +242,9 @@ def plot_good_and_bad(x, y, status, big_points=False):
         plt.plot(x[success], y[success], marker='o', markersize=size,
                  markerfacecolor=fc, markeredgecolor='blue', linestyle='None',
                  label='fit')
+        if errors is not None and np.any(errors > 0):
+            plt.errorbar(x[success], y[success], yerr=errors[success], fmt='none',
+                         ecolor='blue', elinewidth=0.6, capsize=1.5)
 
     if plot_failures(x, y, status):
         plt.legend()
@@ -578,7 +586,7 @@ def plot_t(lam, mt, ct, status, filename_base, figure_ext):
     return Path(out_filename).name
 
 
-def plot_mua(lam, mua, status, filename_base, figure_ext):
+def plot_mua(lam, mua, status, filename_base, figure_ext, errors=None):
     """Plot estimated absorption coefficient.
 
     Args:
@@ -587,13 +595,14 @@ def plot_mua(lam, mua, status, filename_base, figure_ext):
         status: Array of one-character status codes, one per row.
         filename_base: Output filename without extension.
         figure_ext: Figure extension, such as ``'.svg'`` or ``'.pdf'``.
+        errors: Optional array with the size of the error bar for each row.
 
     Returns:
         Basename of the saved figure.
     """
     out_filename = filename_base + '_mua' + figure_ext
     plt.figure(figsize=(8, 4.5))
-    plot_good_and_bad(lam, mua, status)
+    plot_good_and_bad(lam, mua, status, errors=errors)
     add_x_label(lam)
     plt.ylabel('Absorption Coefficient (mm⁻¹)', fontsize=axis_label_size)
     save_graph(out_filename)
@@ -640,7 +649,7 @@ def add_scattering_fit(lam, values, success, label):
     plt.legend()
     return True
 
-def plot_musp(lam, musp, status, filename_base, figure_ext, fit=False):
+def plot_musp(lam, musp, status, filename_base, figure_ext, fit=False, errors=None):
     """Plot estimated reduced scattering coefficient.
 
     Args:
@@ -650,13 +659,14 @@ def plot_musp(lam, musp, status, filename_base, figure_ext, fit=False):
         filename_base: Output filename without extension.
         figure_ext: Figure extension, such as ``'.svg'`` or ``'.pdf'``.
         fit: When true, fit successful wavelength rows to a power law.
+        errors: Optional array with the size of the error bar for each row.
 
     Returns:
         Basename of the saved figure.
     """
     out_filename = filename_base + '_musp' + figure_ext
     plt.figure(figsize=(8, 4.5))
-    plot_good_and_bad(lam, musp, status)
+    plot_good_and_bad(lam, musp, status, errors=errors)
     if fit:
         add_scattering_fit(lam, musp, status == '*', 'musp')
 
@@ -666,7 +676,7 @@ def plot_musp(lam, musp, status, filename_base, figure_ext, fit=False):
     return Path(out_filename).name
 
 
-def plot_mus(lam, mus, status, filename_base, figure_ext, fit=False):
+def plot_mus(lam, mus, status, filename_base, figure_ext, fit=False, errors=None):
     """Plot estimated scattering coefficient.
 
     Args:
@@ -676,13 +686,14 @@ def plot_mus(lam, mus, status, filename_base, figure_ext, fit=False):
         filename_base: Output filename without extension.
         figure_ext: Figure extension, such as ``'.svg'`` or ``'.pdf'``.
         fit: When true, fit successful wavelength rows to a power law.
+        errors: Optional array with the size of the error bar for each row.
 
     Returns:
         Basename of the saved figure.
     """
     out_filename = filename_base + '_mus' + figure_ext
     plt.figure(figsize=(8, 4.5))
-    plot_good_and_bad(lam, mus, status)
+    plot_good_and_bad(lam, mus, status, errors=errors)
     if fit:
         add_scattering_fit(lam, mus, status == '*', 'mus')
     plt.ylabel('Scattering Coefficient (mm⁻¹)', fontsize=axis_label_size)
@@ -691,7 +702,7 @@ def plot_mus(lam, mus, status, filename_base, figure_ext, fit=False):
     return Path(out_filename).name
 
 
-def plot_g(lam, g, status, filename_base, figure_ext):
+def plot_g(lam, g, status, filename_base, figure_ext, errors=None):
     """Plot estimated scattering anisotropy.
 
     Args:
@@ -700,13 +711,14 @@ def plot_g(lam, g, status, filename_base, figure_ext):
         status: Array of one-character status codes, one per row.
         filename_base: Output filename without extension.
         figure_ext: Figure extension, such as ``'.svg'`` or ``'.pdf'``.
+        errors: Optional array with the size of the error bar for each row.
 
     Returns:
         Basename of the saved figure.
     """
     out_filename = filename_base + '_g' + figure_ext
     plt.figure(figsize=(8, 4.5))
-    plot_good_and_bad(lam, g, status)
+    plot_good_and_bad(lam, g, status, errors=errors)
     add_x_label(lam)
     plt.ylabel('Scattering Anisotropy', fontsize=axis_label_size)
     save_graph(out_filename)
@@ -809,7 +821,7 @@ def append_file_cell(nb, header, file):
 
 
 def create_report_notebook(input_filename, output_filename, graph_groups, iadplus_command,
-                           iad_command):
+                           iad_command, note=''):
     """Create the notebook report object for one ``iad`` analysis.
 
     Args:
@@ -818,6 +830,7 @@ def create_report_notebook(input_filename, output_filename, graph_groups, iadplu
         graph_groups: Ordered graph groups used to lay out the report.
         iadplus_command: Shell command used to invoke this wrapper.
         iad_command: Shell command used to invoke ``iad``.
+        note: Optional sentences about the error bars.
 
     Returns:
         A populated notebook object.
@@ -829,7 +842,7 @@ def create_report_notebook(input_filename, output_filename, graph_groups, iadplu
         'name': 'python3'
     }
 
-    append_header(nb, input_filename, output_filename, iadplus_command, iad_command)
+    append_header(nb, input_filename, output_filename, iadplus_command, iad_command, note)
     for header, graph in graph_groups[0]:
         append_graph_cell(nb, '## ' + header, graph)
 
@@ -917,26 +930,30 @@ def results_note(output_filename):
     return 'All results are also in the file %s.' % results_path(Path(output_filename).with_suffix('')).name
 
 
-def markdown_summary(output_filename):
+def markdown_summary(output_filename, note=''):
     """Return the summary of the marks as Markdown.
 
     Args:
         output_filename: Path to the generated ``.txt`` output file.
+        note: Optional sentences about the error bars.
     """
     sentence, rows = summarize_marks(output_filename)
     lines = ['**%s**' % sentence, '']
     if rows:
         lines += ['| %s |' % ' | '.join(SUMMARY_COLUMNS), '| :-: | :-: | :-- | :-- |']
         lines += ['| `%s` | %s | %s | %s |' % row for row in rows] + ['']
-    note = results_note(output_filename).replace('_', '\\_')
-    return '\n'.join(lines + [note, '', ''])
+    lines += [results_note(output_filename).replace('_', '\\_'), '']
+    if note:
+        lines += [note, '']
+    return '\n'.join(lines + [''])
 
 
-def html_summary(output_filename):
+def html_summary(output_filename, note=''):
     """Return the summary of the marks as HTML.
 
     Args:
         output_filename: Path to the generated ``.txt`` output file.
+        note: Optional sentences about the error bars.
     """
     sentence, rows = summarize_marks(output_filename)
     lines = ['<p><strong>%s</strong></p>' % html_escape(sentence)]
@@ -946,14 +963,17 @@ def html_summary(output_filename):
             lines.append('<tr>%s</tr>' % ''.join('<td>%s</td>' % html_math(html_escape(cell)) for cell in row))
         lines.append('</table>')
     lines.append('<p>%s</p>' % html_escape(results_note(output_filename)))
+    if note:
+        lines.append('<p>%s</p>' % html_math(html_escape(note)))
     return '\n'.join(lines) + '\n'
 
 
-def latex_summary(output_filename):
+def latex_summary(output_filename, note=''):
     """Return the summary of the marks as LaTeX.
 
     Args:
         output_filename: Path to the generated ``.txt`` output file.
+        note: Optional sentences about the error bars.
     """
     sentence, rows = summarize_marks(output_filename)
     lines = [r'\textbf{%s}' % sentence]
@@ -964,7 +984,7 @@ def latex_summary(output_filename):
             lines.append(r'\texttt{%s} & %s & \raggedright %s & \raggedright\arraybackslash %s\\' %
                          (latex_escape(mark), count, meaning, advice))
         lines += [r'\end{tabular}', '']
-    lines += [latex_breaks(latex_escape(results_note(output_filename))), '', '']
+    lines += [latex_breaks(latex_escape(results_note(output_filename))), note, '', '']
     return '\n'.join(lines)
 
 
@@ -983,15 +1003,15 @@ def write_results(base_path, columns, status):
     Args:
         base_path: Path in the output directory without an extension.
         columns: Dictionary with an array for each heading, or ``None`` for a
-            quantity that was not measured.
+            quantity that was not measured.  Unknown values are left blank.
         status: Array of one-character status codes, one per row.
     """
     with results_path(base_path).open('w', encoding='utf-8', newline='') as file:
         writer = csv.writer(file)
         writer.writerow([*columns, 'mark'])
         for index, mark in enumerate(status):
-            writer.writerow(['' if column is None else '%g' % column[index]
-                             for column in columns.values()] + [mark])
+            values = [np.nan if column is None else column[index] for column in columns.values()]
+            writer.writerow(['' if np.isnan(value) else '%g' % value for value in values] + [mark])
 
 
 def normalize_output_header_value(value):
@@ -1811,7 +1831,7 @@ def get_thickness(output_filename, input_filename=None):
     raise ValueError('Could not determine sample thickness from %s' % output_filename)
 
 
-def append_header(nb, input_filename, output_filename, iadplus_command, iad_command):
+def append_header(nb, input_filename, output_filename, iadplus_command, iad_command, note=''):
     """Append the provenance and citation header to a notebook.
 
     Args:
@@ -1820,6 +1840,7 @@ def append_header(nb, input_filename, output_filename, iadplus_command, iad_comm
         output_filename: Path to the generated ``.txt`` output file.
         iadplus_command: Shell command used to invoke this wrapper.
         iad_command: Shell command used to invoke ``iad``.
+        note: Optional sentences about the error bars.
 
     Raises:
         ValueError: If the output file does not contain the expected version
@@ -1833,7 +1854,7 @@ def append_header(nb, input_filename, output_filename, iadplus_command, iad_comm
 
     cell_text = "# Inverse Adding-Doubling Analysis of %s\n\n" % rxt_name
     cell_text += "Created on %s\n\n" % formatted_date
-    cell_text += markdown_summary(output_filename)
+    cell_text += markdown_summary(output_filename, note)
     cell_text += "The commands used to create this document were\n\n"
     cell_text += "`%s`\n\n\n" % iadplus_command
     cell_text += "`%s`\n\n" % iad_command
@@ -1951,15 +1972,16 @@ def write_latex_table_header_row(file, cells, columns=9):
                r'\\' + '\n')
 
 
-def write_latex_output_table_header(file, header_rows):
+def write_latex_output_table_header(file, header_rows, columns=9):
     """Write repeating ``longtable`` header rows for final ``iad`` output.
 
     Args:
         file: Open writable text file for the generated ``.tex`` report.
         header_rows: Three parsed table header rows.
+        columns: Number of columns in the table.
     """
     for row in header_rows:
-        write_latex_table_header_row(file, row)
+        write_latex_table_header_row(file, row, columns)
     file.write(r'\hline' + '\n')
 
 
@@ -2002,15 +2024,16 @@ def write_latex_output_file(file, filename):
 
     file.write(r'{\scriptsize' + '\n')
     file.write(r'\setlength{\tabcolsep}{3pt}' + '\n')
-    file.write(r'\begin{longtable}{rrrrrrrrc}' + '\n')
-    write_latex_output_table_header(file, header_rows)
+    columns = max(9, len(header_rows[-1]))  # there are more when -U adds errors
+    file.write(r'\begin{longtable}{rrrrrrrrc%s}' % ('r' * (columns - 9)) + '\n')
+    write_latex_output_table_header(file, header_rows, columns)
     file.write(r'\endfirsthead' + '\n')
-    write_latex_output_table_header(file, header_rows)
+    write_latex_output_table_header(file, header_rows, columns)
     file.write(r'\endhead' + '\n')
 
     for line in lines[header_index + 3:]:
         if line.strip():
-            write_latex_table_row(file, output_table_row_cells(line))
+            write_latex_table_row(file, output_table_row_cells(line), columns)
 
     file.write(r'\end{longtable}' + '\n')
     file.write(r'}' + '\n\n')
@@ -2035,7 +2058,7 @@ def write_latex_graph_group(file, graph_group):
 
 
 def write_latex_report(tex_path, input_filename, output_filename, graph_groups, iadplus_command,
-                       iad_command):
+                       iad_command, note=''):
     """Write LaTeX source using the same sections as the notebook report.
 
     Args:
@@ -2045,6 +2068,7 @@ def write_latex_report(tex_path, input_filename, output_filename, graph_groups, 
         graph_groups: Ordered graph groups used to lay out the report.
         iadplus_command: Shell command used to invoke this wrapper.
         iad_command: Shell command used to invoke ``iad``.
+        note: Optional sentences about the error bars.
 
     Raises:
         ValueError: If the output file does not contain the expected version
@@ -2082,7 +2106,7 @@ def write_latex_report(tex_path, input_filename, output_filename, graph_groups, 
         file.write(r'\section*{Inverse Adding-Doubling Analysis of %s}' %
                    latex_escape(rxt_name) + '\n\n')
         file.write('Created on %s\n\n' % latex_escape(formatted_date))
-        file.write(latex_summary(output_filename))
+        file.write(latex_summary(output_filename, note))
         file.write('The commands used to create this document were\n\n')
         for command in (iadplus_command, iad_command):
             command = latex_breaks(latex_straight_quotes(latex_escape(command)))
@@ -2117,7 +2141,7 @@ def write_latex_report(tex_path, input_filename, output_filename, graph_groups, 
 
 
 def write_html_report(html_path, input_filename, output_filename, graph_groups, iadplus_command,
-                      iad_command):
+                      iad_command, note=''):
     """Write a standalone HTML report using the same sections as the notebook.
 
     Args:
@@ -2127,6 +2151,7 @@ def write_html_report(html_path, input_filename, output_filename, graph_groups, 
         graph_groups: Ordered graph groups used to lay out the report.
         iadplus_command: Shell command used to invoke this wrapper.
         iad_command: Shell command used to invoke ``iad``.
+        note: Optional sentences about the error bars.
 
     Raises:
         ValueError: If the output file does not contain the expected version
@@ -2153,7 +2178,7 @@ def write_html_report(html_path, input_filename, output_filename, graph_groups, 
         file.write('<h1>Inverse Adding-Doubling Analysis of %s</h1>\n' %
                    html_escape(rxt_name))
         file.write('<p>Created on %s</p>\n' % html_escape(formatted_date))
-        file.write(html_summary(output_filename))
+        file.write(html_summary(output_filename, note))
         file.write('<h2>Commands</h2>\n')
         file.write('<p><code>%s</code></p>\n' % html_escape(iadplus_command))
         file.write('<p><code>%s</code></p>\n' % html_escape(iad_command))
@@ -2376,6 +2401,22 @@ def made_by_installed_version(txt_path, executable):
     return installed_version(executable) in ('', version)
 
 
+def is_current(txt_path, command):
+    """Return whether existing results can be used again.
+
+    Args:
+        txt_path: Path to the output file, which may not exist.
+        command: List with the program and its arguments, which end with the input file.
+
+    Returns:
+        True when the same version of the program made the results from the same data
+        with the same command.
+    """
+    return (txt_matches_iad_command(txt_path, ' '.join(shlex.quote(item) for item in command)) and
+            modified_time(txt_path) >= modified_time(command[-1]) and
+            made_by_installed_version(txt_path, command[0]))
+
+
 def has_results(txt_path):
     """Return whether an output file has any rows.
 
@@ -2386,6 +2427,101 @@ def has_results(txt_path):
         return False
     with Path(txt_path).open('r', encoding='utf-8') as file:
         return any(line.strip() and line[0] != '#' for line in file)
+
+
+def read_results(txt_path):
+    """Read an output file and calculate the other optical properties.
+
+    Args:
+        txt_path: Path to the generated ``.txt`` output file, which is next to its
+            ``.rxt`` file.
+
+    Returns:
+        Dictionary with an array for each quantity, and the marks in ``status``.  If the
+        output has errors then ``errors`` is a dictionary with an array for each of
+        ``mua``, ``musp``, ``g``, and ``mus``.  Unknown errors are NaN.
+
+    Raises:
+        ValueError: If the file is damaged.
+    """
+    table = np.loadtxt(txt_path, skiprows=44, usecols=range(8), delimiter='\t', ndmin=2)
+    results = dict(zip(['lam', 'mr', 'cr', 'mt', 'ct', 'mua', 'musp', 'g'], table.T))
+    results['status'] = read_marks(txt_path)
+
+    mua, g = results['mua'], results['g']
+    mus = results['musp']/(1-g)
+    thickness = np.broadcast_to(get_thickness(txt_path), mus.shape)
+    total = mua + mus
+    results.update(mus=mus, d=thickness, b=total*thickness,
+                   a=mus / np.where(total == 0, np.inf, total))
+
+    if has_errors(txt_path):
+        table = np.loadtxt(txt_path, skiprows=44, usecols=(9, 10, 11), delimiter='\t', ndmin=2)
+        errors = dict(zip(['mua', 'musp', 'g'], table.T))
+        errors['mus'] = np.where(errors['g'] == 0, errors['musp'] / (1-g), np.nan)
+        results['errors'] = errors
+    return results
+
+
+def has_errors(txt_path):
+    """Return whether the rows of an output file end with errors, which ``-U`` adds.
+
+    Args:
+        txt_path: Path to an existing output file.
+    """
+    with Path(txt_path).open('r', encoding='utf-8') as file:
+        for line in file:
+            if line.strip() and line[0] != '#':
+                return line.count('\t') >= 11
+    return False
+
+
+def error_note(errors, status, measured, size):
+    """Explain the error bars.
+
+    Args:
+        errors: Dictionary with errors from ``read_results()``.
+        status: Array of one-character status codes, one per row.
+        measured: Whether ``M_R`` and ``M_T`` were measured.
+        size: Error in each measurement.
+
+    Returns:
+        Sentences with formulas between dollar signs.
+    """
+    if all(measured):
+        what = '$M_R$ and $M_T$ are each'
+    else:
+        what = '%s is' % ('$M_R$' if measured[0] else '$M_T$')
+    note = ('The error bars show how much the results change when %s off by $\\pm$%s.  '
+            'Everything else is assumed to be exact.  ' % (what, size))
+    if np.any(errors['g'] > 0):
+        note += ('There are none for the scattering coefficient, albedo, and optical thickness '
+                 'because the errors in $\\mu_s\'$ and $g$ are related.')
+    else:
+        note += 'There are none for the albedo and optical thickness.'
+    missing = np.count_nonzero(np.isnan(errors['mua']) & (status == '*'))
+    if missing:
+        note += ('  They are also missing for %d of the fitted rows, usually because a measurement is '
+                 'smaller than its error.  The errors of these rows may be large.' % missing)
+    return note
+
+
+def positive_number(text):
+    """Return the number in a command-line argument.
+
+    Args:
+        text: Argument.
+
+    Raises:
+        argparse.ArgumentTypeError: If the number is not between 0 and 1.
+    """
+    try:
+        value = float(text)
+    except ValueError:
+        value = 0
+    if not 0 < value < 1:
+        raise argparse.ArgumentTypeError('must be a number between 0 and 1, and not %r' % text)
+    return value
 
 
 def txt_matches_iad_command(txt_path, command_str):
@@ -2430,7 +2566,7 @@ def split_iadplus_arguments(argv, parser):
     iadplus_argv = []
     iad_args = []
     input_files = []
-    iadplus_options_with_values = {'--dir', '--sdir', '--engine'}
+    iadplus_options_with_values = {'--dir', '--sdir', '--engine', '--error'}
     index = 0
 
     while index < len(argv):
@@ -2538,6 +2674,9 @@ Examples:
                              'iadp is part of iadpython (default: %(default)s)')
     parser.add_argument('--force', action='store_true',
                         help='Force reanalysis of files')
+    parser.add_argument('--error', metavar='SIZE', type=positive_number, default=None,
+                        help='add error bars for measurements of M_R and M_T that may each be '
+                             'off by SIZE, such as 0.01; this is the same as -U SIZE')
     parser.add_argument('--fit', action='store_true',
                         help='Fit scattering data to a*(λ/1000nm)**(-b)')
     output_group = parser.add_mutually_exclusive_group()
@@ -2555,6 +2694,8 @@ Examples:
     args.iad_args = direct_iad_args
     if not args.input_files:
         parser.error('at least one input file is required')
+    if args.error is not None:
+        args.iad_args.extend(['-U', '%g' % args.error])
     iadplus_command = iadplus_command_line()
 
     outputs = []
@@ -2578,10 +2719,7 @@ Examples:
         command.append(base_path + '.rxt')
         command_str = ' '.join(shlex.quote(item) for item in command)
         ran_iad = False
-        current_output = (txt_matches_iad_command(txt_path, command_str) and
-                          modified_time(txt_path) >= modified_time(base_path + '.rxt') and
-                          made_by_installed_version(txt_path, command[0]))
-        if args.force or not current_output:
+        if args.force or not is_current(txt_path, command):
             print('running:', command_str)
             if not run_iad(args.engine, command, txt_path):
                 complete = False
@@ -2596,7 +2734,7 @@ Examples:
             continue
 
         try:
-            result = np.loadtxt(txt_path, skiprows=44, usecols=range(8), delimiter='\t')
+            results = read_results(txt_path)
         except ValueError:
             if ran_iad:
                 raise
@@ -2604,42 +2742,39 @@ Examples:
             if not run_iad(args.engine, command, txt_path):
                 complete = False
                 continue
-            result = np.loadtxt(txt_path, skiprows=44, usecols=range(8), delimiter='\t')
-        lam, mr, cr, mt, ct, mua, musp, g = result.T
-        lam = np.atleast_1d(lam)
-        mr = np.atleast_1d(mr)
-        cr = np.atleast_1d(cr)
-        mt = np.atleast_1d(mt)
-        ct = np.atleast_1d(ct)
-        mua = np.atleast_1d(mua)
-        musp = np.atleast_1d(musp)
-        g = np.atleast_1d(g)
-
-        status = read_marks(txt_path)
+            results = read_results(txt_path)
+        lam, mr, cr, mt, ct, status = (results[name] for name in ('lam', 'mr', 'cr', 'mt', 'ct', 'status'))
         measured = measured_quantities(txt_path, mr, mt)
 
-        d = get_thickness(txt_path, base_path + '.rxt')
-        mus = musp/(1-g)
-        b = (mua + mus)*d
+        errors = results.get('errors')
+        note = ''
+        if errors:
+            size = args.iad_args[len(args.iad_args) - args.iad_args[::-1].index('-U')]
+            note = error_note(errors, status, measured, size)
+        bars = errors or dict.fromkeys(('mua', 'musp', 'g', 'mus'))
 
-        denominator = mua + mus
-        safe_denominator = np.where(denominator == 0, np.inf, denominator)
-        a = mus / safe_denominator
-
-        write_results(base_path, {
+        columns = {
             'wavelength [nm]' if has_wavelengths(lam) else 'row': lam,
             'M_R': mr if measured[0] else None,
             'M_R fit': cr if measured[0] else None,
             'M_T': mt if measured[1] else None,
             'M_T fit': ct if measured[1] else None,
-            'mu_a [1/mm]': mua,
-            "mu_s' [1/mm]": musp,
-            'g': g,
-            'mu_s [1/mm]': mus,
-            'albedo': a,
-            'optical thickness': b,
-            'sample thickness [mm]': np.broadcast_to(d, lam.shape),
-        }, status)
+            'mu_a [1/mm]': results['mua'],
+            "mu_s' [1/mm]": results['musp'],
+            'g': results['g'],
+            'mu_s [1/mm]': results['mus'],
+            'albedo': results['a'],
+            'optical thickness': results['b'],
+            'sample thickness [mm]': results['d'],
+        }
+        if errors:
+            columns.update({
+                'mu_a error [1/mm]': errors['mua'],
+                "mu_s' error [1/mm]": errors['musp'],
+                'g error': errors['g'],
+                'mu_s error [1/mm]': errors['mus'],
+            })
+        write_results(base_path, columns, status)
 
         if (args.output_mode == 'pdf' and artifact_base_path != base_path
                 and Path(base_path + '.grid').exists()):
@@ -2653,12 +2788,14 @@ Examples:
         if measured[1]:
             t_graph = plot_t(lam, mt, ct, status, artifact_base_path, figure_ext)
             fit_graphs.append(('Transmission', t_graph))
-        mua_graph = plot_mua(lam, mua, status, artifact_base_path, figure_ext)
-        musp_graph = plot_musp(lam, musp, status, artifact_base_path, figure_ext, fit=args.fit)
-        mus_graph = plot_mus(lam, mus, status, artifact_base_path, figure_ext, fit=args.fit)
-        a_graph = plot_a(lam, a, status, artifact_base_path, figure_ext)
-        b_graph = plot_b(lam, b, status, artifact_base_path, figure_ext)
-        g_graph = plot_g(lam, g, status, artifact_base_path, figure_ext)
+        mua_graph = plot_mua(lam, results['mua'], status, artifact_base_path, figure_ext, errors=bars['mua'])
+        musp_graph = plot_musp(lam, results['musp'], status, artifact_base_path, figure_ext,
+                               fit=args.fit, errors=bars['musp'])
+        mus_graph = plot_mus(lam, results['mus'], status, artifact_base_path, figure_ext,
+                               fit=args.fit, errors=bars['mus'])
+        a_graph = plot_a(lam, results['a'], status, artifact_base_path, figure_ext)
+        b_graph = plot_b(lam, results['b'], status, artifact_base_path, figure_ext)
+        g_graph = plot_g(lam, results['g'], status, artifact_base_path, figure_ext, errors=bars['g'])
         grid_graph = plot_grid(mr, cr, mt, ct, status, artifact_base_path, figure_ext, measured)
 
         graph_groups = [
@@ -2679,7 +2816,7 @@ Examples:
         if args.output_mode == 'pdf':
             tex_path = artifact_base_path + '.tex'
             write_latex_report(tex_path, base_path + '.rxt', txt_path, graph_groups,
-                               iadplus_command, iad_command)
+                               iadplus_command, iad_command, note)
             try:
                 outputs.append(run_pdflatex(tex_path))
             except FileNotFoundError:
@@ -2690,7 +2827,7 @@ Examples:
                 complete = False
         elif args.output_mode == 'notebook':
             nb = create_report_notebook(base_path + '.rxt', txt_path, graph_groups,
-                                        iadplus_command, iad_command)
+                                        iadplus_command, iad_command, note)
             ipynb_path = base_path + '.ipynb'
             with Path(ipynb_path).open("w", encoding="utf-8") as f:
                 nbformat.write(nb, f)
@@ -2699,7 +2836,7 @@ Examples:
         else:
             html_path = base_path + '.html'
             write_html_report(html_path, base_path + '.rxt', txt_path, graph_groups,
-                              iadplus_command, iad_command)
+                              iadplus_command, iad_command, note)
             outputs.append(html_path)
 
     for output in outputs:

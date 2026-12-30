@@ -188,8 +188,10 @@ can be given directly.
     ./iadplus -i 8 -X file.rxt
 
 This creates ``file_pdf/file.pdf``, which needs ``pdflatex``. Use ``--notebook`` or
-``--html`` for a Jupyter notebook or a web page instead. The companion ``iadsum``
-script summarizes the reports in a directory.
+``--html`` for a Jupyter notebook or a web page instead. All results are also written
+to ``file_results.csv``. With ``--error 0.01`` the graphs have error bars that show how
+much the results change when M_R and M_T are each off by 0.01, which come from
+``iad -U 0.01``. The companion ``iadsum`` script summarizes the reports in a directory.
 
 Both scripts also work with ``iadp``, the Python version of ``iad`` in the
 `iadpython <https://github.com/scottprahl/iadpython>`_ package. Use

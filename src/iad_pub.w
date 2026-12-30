@@ -31,6 +31,7 @@ Note, it really doesn't help to change the method from
     @<Definition for |find_properties|@>@;
     @<Definition for |Inverse_RT|@>@;
     @<Definition for |Correct_For_Lost_Light|@>@;
+    @<Definition for |Estimate_Errors|@>@;
     @<Definition for |exceeds|@>@;
     @<Definition for |measure_OK|@>@;
     @<Definition for |Initialize_Result|@>@;
@@ -47,6 +48,7 @@ header files as well.
 @(iad_pub.h@>=
     @<Prototype for |Inverse_RT|@>;
     @<Prototype for |Correct_For_Lost_Light|@>;
+    @<Prototype for |Estimate_Errors|@>;
     @<Prototype for |measure_OK|@>;
     @<Prototype for |determine_search|@>;
     @<Prototype for |Initialize_Result|@>;
@@ -662,6 +664,262 @@ static double solve_for_b_from_mt(struct measure_type m, struct invert_type r,
             hi = mid;
     }
     return sqrt(lo * hi);
+}
+
+@*1 Errors in the optical properties.
+|Estimate_Errors| finds how far the optical properties move when |M_R| and |M_T| are each wrong by
+|size|.  The two errors are assumed to be independent and so they are added in quadrature.
+
+Nothing is searched again.  Each unknown is moved a little from the answer to find how $M_R$, $M_T$,
+$\mu_a$, $\mu_s'$, and $g$ respond.  If $J$ holds the changes in the measurements
+and $Q$ those in the properties, then $Q J^{-1}$ tells how the properties follow the measurements.
+Values that were given, or assumed, do not move and therefore have no error.
+
+The light that is lost depends on the sample.  If |n_photons| is not zero then the lost light
+is found again for each of the samples, because half of the error can come from this.  The
+Monte Carlo program always starts with the same random numbers, and therefore most of the noise cancels in the differences.
+
+This only works for small errors.  The result is |FALSE|, and the errors should be ignored, when the
+measurements were not matched or when a measurement is smaller than its error.  For example,
+$M_T=0.005\pm0.01$ is what an infinitely thick sample might give.
+
+The error in |M_U| is ignored.
+
+@<Prototype for |Estimate_Errors|@>=
+    int Estimate_Errors(struct measure_type m, struct invert_type r, double size, long n_photons,
+                        double *mu_a_error, double *mu_sp_error, double *g_error)
+
+@ With one unknown and two measurements the search minimizes the sum of
+$(\Delta M/M)^2$, and the same weights are used here.  |follows[k][i]| is the change in unknown |k|
+for a change in measurement |i|.
+
+@<Definition for |Estimate_Errors|@>=
+    @<Unknowns that can be moved@>@;
+    @<Definition for |unknowns_in_search|@>@;
+    @<Definition for |move_unknown|@>@;
+    @<Definition for |sample_response|@>@;
+
+    @<Prototype for |Estimate_Errors|@>
+{
+    int unknown[2];
+    double here[5], there[5], slope[2][5], follows[2][2], error[3];
+    double measured[2];
+    int used[2];
+    int given = Measurements_Given(m);
+    int n = unknowns_in_search(r, unknown);
+    int i, j, k;
+
+    *mu_a_error = 0;
+    *mu_sp_error = 0;
+    *g_error = 0;
+
+    if (!r.found || r.error != IAD_NO_ERROR)
+        return FALSE;
+
+    if (n == 0)
+        return TRUE;
+
+    @<Decide which measurements matter@>@;
+
+    sample_response(m, r, n_photons, here);
+    for (k = 0; k < n; k++) {
+        struct invert_type moved = r;
+        double step = move_unknown(&moved, unknown[k], n_photons != 0);
+        sample_response(m, moved, n_photons, there);
+        for (j = 0; j < 5; j++)
+            slope[k][j] = (there[j] - here[j]) / step;
+    }
+
+    @<Find how the unknowns follow the measurements@>@;
+
+    for (j = 0; j < 3; j++) {
+        double sum = 0;
+        for (i = 0; i < 2; i++) {
+            double change = 0;
+            for (k = 0; k < n; k++)
+                change += slope[k][2 + j] * follows[k][i];
+            sum += change * change;
+        }
+        error[j] = size * sqrt(sum);
+        if (!isfinite(error[j]))
+            return FALSE;
+    }
+
+    *mu_a_error = error[0];
+    *mu_sp_error = error[1];
+    *g_error = error[2];
+    return TRUE;
+}
+
+@ Transmission says nothing about a sample that is infinitely thick.  Such a sample that
+absorbs almost nothing has the same problem as one that transmits almost nothing.
+
+@<Decide which measurements matter@>=
+    measured[0] = m.m_r;
+    measured[1] = m.m_t;
+    used[0] = (given & GIVEN_M_R) != 0;
+    used[1] = (given & GIVEN_M_T) != 0 && !isinf(r.b);
+
+    if (used[0] + used[1] < n)
+        return FALSE;
+
+    for (i = 0; i < 2; i++)
+        if (used[i] && measured[i] < size)
+            return FALSE;
+
+    if (isinf(r.b) && (1 - m.m_r < size || (unknown[0] != MOVE_A && unknown[0] != MOVE_G)))
+        return FALSE;
+
+@ @<Find how the unknowns follow the measurements@>=
+    if (n == 2) {
+        double det = slope[0][0] * slope[1][1] - slope[0][1] * slope[1][0];
+        follows[0][0] = slope[1][1] / det;
+        follows[0][1] = -slope[1][0] / det;
+        follows[1][0] = -slope[0][1] / det;
+        follows[1][1] = slope[0][0] / det;
+    } else {
+        double sum = 0;
+        for (i = 0; i < 2; i++) {
+            double scale = (measured[i] < 0.01) ? 0.01 : measured[i];
+            follows[0][i] = used[i] ? slope[0][i] / (scale * scale) : 0;
+            sum += follows[0][i] * slope[0][i];
+        }
+        for (i = 0; i < 2; i++)
+            follows[0][i] /= sum;
+    }
+
+@ The product $\mu_a d$ is |MOVE_BA| and $\mu_s d$ is |MOVE_BS|.
+
+@<Unknowns that can be moved@>=
+enum { MOVE_A, MOVE_B, MOVE_G, MOVE_BA, MOVE_BS };
+
+@ These are the unknowns of each search.  The number of them is returned.
+
+@<Definition for |unknowns_in_search|@>=
+static int unknowns_in_search(struct invert_type r, int *unknown)
+{
+    unknown[0] = MOVE_A;
+    unknown[1] = MOVE_G;
+
+    switch (r.search) {
+    case FIND_A:
+        return 1;
+    case FIND_B:
+        unknown[0] = MOVE_B;
+        return 1;
+    case FIND_G:
+        unknown[0] = MOVE_G;
+        return 1;
+    case FIND_Ba:
+        unknown[0] = MOVE_BA;
+        return 1;
+    case FIND_Bs:
+        unknown[0] = MOVE_BS;
+        return 1;
+    case FIND_AB:
+        unknown[0] = MOVE_BA;
+        unknown[1] = MOVE_BS;
+        return 2;
+    case FIND_AG:
+        return 2;
+    case FIND_BG:
+        unknown[0] = MOVE_B;
+        return 2;
+    case FIND_BaG:
+        unknown[0] = MOVE_BA;
+        return 2;
+    case FIND_BsG:
+        unknown[0] = MOVE_BS;
+        return 2;
+    }
+    return 0;
+}
+
+@ The step cannot be tiny because the calculated values jump by about $10^{-5}$ wherever the
+number of doublings changes.  It is larger with lost light because of the noise.  The albedo and the anisotropy move away from
+their limits.  When only $\mu_s'$ is known the other properties follow the
+anisotropy, as they did in the search.  The size of the step is returned.
+
+@<Definition for |move_unknown|@>=
+static double move_unknown(struct invert_type *r, int which, int noisy)
+{
+    double fraction = noisy ? 0.05 : 0.01;
+    double smallest = noisy ? 2e-3 : 3e-4;
+    double ba = (1 - r->a) * r->b;
+    double bs = r->a * r->b;
+    double step, size;
+
+    if (which == MOVE_A)
+        size = (r->a > 0.5) ? 1 - r->a : r->a;
+    else if (which == MOVE_B)
+        size = r->b;
+    else if (which == MOVE_G)
+        size = 1 - fabs(r->g);
+    else if (which == MOVE_BA)
+        size = 2 * ba;
+    else
+        size = bs;
+
+    step = (fraction * size > smallest) ? fraction * size : smallest;
+    if ((which == MOVE_A && r->a > 0.5) || (which == MOVE_G && r->g > 0))
+        step = -step;
+
+    if (which == MOVE_A)
+        r->a += step;
+    else if (which == MOVE_B)
+        r->b += step;
+    else if (which == MOVE_G) {
+        r->g += step;
+        @<Let the scattering follow the anisotropy@>@;
+    } else {
+        if (which == MOVE_BA)
+            ba += step;
+        else
+            bs += step;
+        r->b = ba + bs;
+        r->a = bs / r->b;
+    }
+
+    r->slab.a = r->a;
+    r->slab.b = r->b;
+    r->slab.g = r->g;
+    return step;
+}
+
+@ |Hold_Musp| needs to know what else is fixed.  If neither the albedo nor the absorption was given then
+it is the optical thickness, perhaps found from |M_U|.
+
+@<Let the scattering follow the anisotropy@>=
+    if (r->default_bs == UNINITIALIZED && r->default_bsp != UNINITIALIZED) {
+        if (r->search == FIND_BaG) {
+            bs = r->default_bsp / (1 - r->g);
+            r->b = ba + bs;
+            r->a = bs / r->b;
+        } else if (r->search == FIND_G) {
+            struct invert_type held = *r;
+            if (held.default_a == UNINITIALIZED && held.default_ba == UNINITIALIZED)
+                held.default_b = r->b;
+            if (Hold_Musp(&held, r->g)) {
+                r->a = held.slab.a;
+                r->b = held.slab.b;
+            }
+        }
+    }
+
+@ This finds |M_R|, |M_T|, $\mu_a$, $\mu_s'$, and |g| for one sample.
+
+@<Definition for |sample_response|@>=
+static void sample_response(struct measure_type m, struct invert_type r, long n_photons, double *response)
+{
+    double mu_s;
+
+    if (n_photons != 0) {
+        double ur1, ut1, uru, utu;
+        MC_Lost(m, r, n_photons, &ur1, &ut1, &uru, &utu, &m.lost_r, &m.lost_t, &m.utu_lost);
+    }
+    Calculate_MR_MT(m, r, MC_USE_EXISTING, TRUE, &response[0], &response[1]);
+    Calculate_Mua_Musp(m, r, &mu_s, &response[3], &response[2]);
+    response[4] = r.g;
 }
 
 @*1 Validation.

@@ -37,6 +37,7 @@
 static int rt_total = 0;
 static int mc_total = 0;
 static int cl_verbosity = 2;
+static double cl_uncertainty = 0;
 static clock_t start_time;
 
 static void print_version(int verbosity)
@@ -111,6 +112,8 @@ static void print_usage(void)
     fprintf(stdout, "  -T #             reflectance of the standard in the exit port (only for M_T,\n");
     fprintf(stdout, "                       and unused when that port is closed)\n");
     fprintf(stdout, "  -u #             unscattered transmission measurement\n");
+    fprintf(stdout, "  -U #             add columns with the errors in mu_a, mu_s', and g that come from\n");
+    fprintf(stdout, "                       an error of # in M_R and M_T\n");
     fprintf(stdout, "  -v               version information\n");
     fprintf(stdout, "  -V 0             verbosity low --- print only the results\n");
     fprintf(stdout, "  -V 1             verbosity moderate \n");
@@ -560,18 +563,25 @@ static void print_results_header(FILE *fp)
     }
     else {
         fprintf(fp, "#     \t Meas \t Fit  \t Meas \t Fit  \t      \t      \t      \t");
+        if (cl_uncertainty > 0)
+            fprintf(fp, "   \t Error \t Error \t Error");
         fprintf(fp, "\n");
 
         fprintf(fp, "##wave\t M_R  \t M_R  \t M_T  \t M_T  \t mu_a \t mu_s'\t   g  \t");
+        if (cl_uncertainty > 0)
+            fprintf(fp, "   \t  mu_a \t  mu_s'\t    g");
         fprintf(fp, "\n");
 
         fprintf(fp, "# [nm]\t[---] \t[---] \t[---] \t[---] \t[1/mm]\t[1/mm]\t[---] \t");
+        if (cl_uncertainty > 0)
+            fprintf(fp, "   \t [1/mm]\t [1/mm]\t [---]");
         fprintf(fp, "\n");
     }
 }
 
 void print_optical_property_result(FILE *fp,
-    struct measure_type m, struct invert_type r, double LR, double LT, double mu_a, double mu_sp, int line)
+    struct measure_type m,
+    struct invert_type r, double LR, double LT, double mu_a, double mu_sp, int line, const char *errors)
 {
     int display_error = (!r.found && r.error == IAD_NO_ERROR) ? IAD_SEARCH_STALLED : r.error;
 
@@ -615,7 +625,7 @@ void print_optical_property_result(FILE *fp,
         fprintf(fp, "%6.4f\t", mu_a);
         fprintf(fp, "%6.4f\t", mu_sp);
         fprintf(fp, "%6.4f\t", r.g);
-        fprintf(fp, " %c \n", what_char(display_error));
+        fprintf(fp, " %c %s\n", what_char(display_error), errors);
     }
     fflush(fp);
 }
@@ -631,7 +641,7 @@ static void report_lost_light(struct measure_type m, struct invert_type r)
         if (r.MC_iterations == 0)
             print_results_header(stderr);
         calculate_coefficients(m, r, &LR, &LT, &mu_sp, &mu_a);
-        print_optical_property_result(stderr, m, r, LR, LT, mu_a, mu_sp, rt_total);
+        print_optical_property_result(stderr, m, r, LR, LT, mu_a, mu_sp, rt_total, "");
     }
     else if (r.MC_iterations > 0)
         print_dot(start_time, r.error, mc_total, FALSE, cl_verbosity);
@@ -716,7 +726,7 @@ int main(int argc, char **argv)
     double cl_wave_limit[2] = { UNINITIALIZED, UNINITIALIZED };
 
     char command_line_options[] =
-        "1:2:a:A:b:B:c:C:d:D:e:E:f:F:g:G:hH:i:j:JK:l:L:M:n:N:o:p:q:r:R:s:S:t:T:u:vV:w:W:x:Xy:Y:z";
+        "1:2:a:A:b:B:c:C:d:D:e:E:f:F:g:G:hH:i:j:JK:l:L:M:n:N:o:p:q:r:R:s:S:t:T:u:U:vV:w:W:x:Xy:Y:z";
     char *command_line = NULL;
 
     start_time = clock();
@@ -1115,6 +1125,16 @@ int main(int argc, char **argv)
             process_command_line = 1;
             break;
 
+        case 'U':
+            cl_uncertainty = my_strtod(optarg);
+            if (!(cl_uncertainty > 0 && cl_uncertainty < 1)) {
+                fprintf(stderr, "Error in the command line\n");
+                fprintf(stderr, "    error in M_R and M_T '-U %s'\n", optarg);
+                fprintf(stderr, "    must be more than 0 and less than 1\n");
+                exit(EXIT_FAILURE);
+            }
+            break;
+
         case 'v':
             print_version(cl_verbosity);
             exit(EXIT_SUCCESS);
@@ -1471,6 +1491,12 @@ int main(int argc, char **argv)
         if (cl_search != UNINITIALIZED)
             r.search = cl_search;
 
+        if (cl_uncertainty > 0) {
+            fprintf(stderr, "Error in the command line\n");
+            fprintf(stderr, "    -U cannot be used with -z because nothing is measured\n");
+            exit(EXIT_FAILURE);
+        }
+
         double temp_mus = 1;
         double temp_mua = 0;
         r.g = 0;
@@ -1777,6 +1803,7 @@ int main(int argc, char **argv)
             double LT = 0;
             int skip = FALSE;
             int unsettled = FALSE;
+            char errors[100] = "";
 
             if (cl_wave_limit[0] != UNINITIALIZED) {
                 if (m.lambda != 0) {
@@ -1971,7 +1998,18 @@ int main(int argc, char **argv)
                     mc_unsettled++;
 
                 calculate_coefficients(m, r, &LR, &LT, &mu_sp, &mu_a);
-                print_optical_property_result(stdout, m, r, LR, LT, mu_a, mu_sp, rt_total);
+
+                if (cl_uncertainty > 0) {
+                    double mu_a_error, mu_sp_error, g_error;
+                    long photons = (r.MC_iterations > 0) ? 4 * n_photons : 0;
+
+                    if (Estimate_Errors(m, r, cl_uncertainty, photons, &mu_a_error, &mu_sp_error, &g_error))
+                        snprintf(errors, sizeof(errors), "\t%7.5f\t%7.5f\t%7.5f", mu_a_error, mu_sp_error, g_error);
+                    else
+                        snprintf(errors, sizeof(errors), "\t    nan\t    nan\t    nan");
+                }
+
+                print_optical_property_result(stdout, m, r, LR, LT, mu_a, mu_sp, rt_total, errors);
 
                 if (r.error != IAD_NO_ERROR) {
                     any_error = 1;
@@ -2475,6 +2513,7 @@ int main(int argc, char **argv)
             double LT = 0;
             int skip = FALSE;
             int unsettled = FALSE;
+            char errors[100] = "";
 
             if (cl_wave_limit[0] != UNINITIALIZED) {
                 if (m.lambda != 0) {
@@ -2669,7 +2708,18 @@ int main(int argc, char **argv)
                     mc_unsettled++;
 
                 calculate_coefficients(m, r, &LR, &LT, &mu_sp, &mu_a);
-                print_optical_property_result(stdout, m, r, LR, LT, mu_a, mu_sp, rt_total);
+
+                if (cl_uncertainty > 0) {
+                    double mu_a_error, mu_sp_error, g_error;
+                    long photons = (r.MC_iterations > 0) ? 4 * n_photons : 0;
+
+                    if (Estimate_Errors(m, r, cl_uncertainty, photons, &mu_a_error, &mu_sp_error, &g_error))
+                        snprintf(errors, sizeof(errors), "\t%7.5f\t%7.5f\t%7.5f", mu_a_error, mu_sp_error, g_error);
+                    else
+                        snprintf(errors, sizeof(errors), "\t    nan\t    nan\t    nan");
+                }
+
+                print_optical_property_result(stdout, m, r, LR, LT, mu_a, mu_sp, rt_total, errors);
 
                 if (r.error != IAD_NO_ERROR) {
                     any_error = 1;

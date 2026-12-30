@@ -187,6 +187,9 @@ Library
 
 Command line and output
 ~~~~~~~~~~~~~~~~~~~~~~~
+*   add ``-U 0.01``, which shows the errors in ``mu_a``, ``mu_s'``, and ``g`` after each row when ``M_R``
+    and ``M_T`` may each be wrong by 0.01.  Lost light is included.  ``Estimate_Errors`` does
+    the same in ``libiad``
 *   warn when ``-M`` stops the lost-light calculation while the lost light is still changing.  Such
     rows are still marked ``*``
 *   stop with an error when a line in a ``.rxt`` file has a missing or extra value.  The values
@@ -316,6 +319,8 @@ Python helpers
     Greek letters or are not UTF-8
 *   ``iadplus`` returns an error code when it cannot make a report, and refuses ``-o`` and ``-v``
 *   ``iadsum`` leaves out quantities that were not measured, and accepts report names with Greek letters
+*   ``iadplus --error 0.01`` adds error bars, which show how much ``mu_a``, ``mu_s'``, and ``g`` change
+    when M_R and M_T are each off by 0.01
 *   HTML reports show formulas instead of LaTeX
 *   reports by ``iadplus`` start with how many rows were fitted, and what to check for the others
 *   ``iadplus`` writes all results to a ``.csv`` file, including the scattering coefficient, albedo, and

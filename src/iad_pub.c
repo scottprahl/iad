@@ -810,6 +810,205 @@ int Correct_For_Lost_Light(struct measure_type *measure, struct invert_type *res
     return unsettled;
 }
 
+enum { MOVE_A, MOVE_B, MOVE_G, MOVE_BA, MOVE_BS };
+
+static int unknowns_in_search(struct invert_type r, int *unknown)
+{
+    unknown[0] = MOVE_A;
+    unknown[1] = MOVE_G;
+
+    switch (r.search) {
+    case FIND_A:
+        return 1;
+    case FIND_B:
+        unknown[0] = MOVE_B;
+        return 1;
+    case FIND_G:
+        unknown[0] = MOVE_G;
+        return 1;
+    case FIND_Ba:
+        unknown[0] = MOVE_BA;
+        return 1;
+    case FIND_Bs:
+        unknown[0] = MOVE_BS;
+        return 1;
+    case FIND_AB:
+        unknown[0] = MOVE_BA;
+        unknown[1] = MOVE_BS;
+        return 2;
+    case FIND_AG:
+        return 2;
+    case FIND_BG:
+        unknown[0] = MOVE_B;
+        return 2;
+    case FIND_BaG:
+        unknown[0] = MOVE_BA;
+        return 2;
+    case FIND_BsG:
+        unknown[0] = MOVE_BS;
+        return 2;
+    }
+    return 0;
+}
+
+static double move_unknown(struct invert_type *r, int which, int noisy)
+{
+    double fraction = noisy ? 0.05 : 0.01;
+    double smallest = noisy ? 2e-3 : 3e-4;
+    double ba = (1 - r->a) * r->b;
+    double bs = r->a * r->b;
+    double step, size;
+
+    if (which == MOVE_A)
+        size = (r->a > 0.5) ? 1 - r->a : r->a;
+    else if (which == MOVE_B)
+        size = r->b;
+    else if (which == MOVE_G)
+        size = 1 - fabs(r->g);
+    else if (which == MOVE_BA)
+        size = 2 * ba;
+    else
+        size = bs;
+
+    step = (fraction * size > smallest) ? fraction * size : smallest;
+    if ((which == MOVE_A && r->a > 0.5) || (which == MOVE_G && r->g > 0))
+        step = -step;
+
+    if (which == MOVE_A)
+        r->a += step;
+    else if (which == MOVE_B)
+        r->b += step;
+    else if (which == MOVE_G) {
+        r->g += step;
+
+        if (r->default_bs == UNINITIALIZED && r->default_bsp != UNINITIALIZED) {
+            if (r->search == FIND_BaG) {
+                bs = r->default_bsp / (1 - r->g);
+                r->b = ba + bs;
+                r->a = bs / r->b;
+            }
+            else if (r->search == FIND_G) {
+                struct invert_type held = *r;
+                if (held.default_a == UNINITIALIZED && held.default_ba == UNINITIALIZED)
+                    held.default_b = r->b;
+                if (Hold_Musp(&held, r->g)) {
+                    r->a = held.slab.a;
+                    r->b = held.slab.b;
+                }
+            }
+        }
+
+    }
+    else {
+        if (which == MOVE_BA)
+            ba += step;
+        else
+            bs += step;
+        r->b = ba + bs;
+        r->a = bs / r->b;
+    }
+
+    r->slab.a = r->a;
+    r->slab.b = r->b;
+    r->slab.g = r->g;
+    return step;
+}
+
+static void sample_response(struct measure_type m, struct invert_type r, long n_photons, double *response)
+{
+    double mu_s;
+
+    if (n_photons != 0) {
+        double ur1, ut1, uru, utu;
+        MC_Lost(m, r, n_photons, &ur1, &ut1, &uru, &utu, &m.lost_r, &m.lost_t, &m.utu_lost);
+    }
+    Calculate_MR_MT(m, r, MC_USE_EXISTING, TRUE, &response[0], &response[1]);
+    Calculate_Mua_Musp(m, r, &mu_s, &response[3], &response[2]);
+    response[4] = r.g;
+}
+
+int Estimate_Errors(struct measure_type m, struct invert_type r, double size, long n_photons,
+    double *mu_a_error, double *mu_sp_error, double *g_error)
+{
+    int unknown[2];
+    double here[5], there[5], slope[2][5], follows[2][2], error[3];
+    double measured[2];
+    int used[2];
+    int given = Measurements_Given(m);
+    int n = unknowns_in_search(r, unknown);
+    int i, j, k;
+
+    *mu_a_error = 0;
+    *mu_sp_error = 0;
+    *g_error = 0;
+
+    if (!r.found || r.error != IAD_NO_ERROR)
+        return FALSE;
+
+    if (n == 0)
+        return TRUE;
+
+    measured[0] = m.m_r;
+    measured[1] = m.m_t;
+    used[0] = (given & GIVEN_M_R) != 0;
+    used[1] = (given & GIVEN_M_T) != 0 && !isinf(r.b);
+
+    if (used[0] + used[1] < n)
+        return FALSE;
+
+    for (i = 0; i < 2; i++)
+        if (used[i] && measured[i] < size)
+            return FALSE;
+
+    if (isinf(r.b) && (1 - m.m_r < size || (unknown[0] != MOVE_A && unknown[0] != MOVE_G)))
+        return FALSE;
+
+    sample_response(m, r, n_photons, here);
+    for (k = 0; k < n; k++) {
+        struct invert_type moved = r;
+        double step = move_unknown(&moved, unknown[k], n_photons != 0);
+        sample_response(m, moved, n_photons, there);
+        for (j = 0; j < 5; j++)
+            slope[k][j] = (there[j] - here[j]) / step;
+    }
+
+    if (n == 2) {
+        double det = slope[0][0] * slope[1][1] - slope[0][1] * slope[1][0];
+        follows[0][0] = slope[1][1] / det;
+        follows[0][1] = -slope[1][0] / det;
+        follows[1][0] = -slope[0][1] / det;
+        follows[1][1] = slope[0][0] / det;
+    }
+    else {
+        double sum = 0;
+        for (i = 0; i < 2; i++) {
+            double scale = (measured[i] < 0.01) ? 0.01 : measured[i];
+            follows[0][i] = used[i] ? slope[0][i] / (scale * scale) : 0;
+            sum += follows[0][i] * slope[0][i];
+        }
+        for (i = 0; i < 2; i++)
+            follows[0][i] /= sum;
+    }
+
+    for (j = 0; j < 3; j++) {
+        double sum = 0;
+        for (i = 0; i < 2; i++) {
+            double change = 0;
+            for (k = 0; k < n; k++)
+                change += slope[k][2 + j] * follows[k][i];
+            sum += change * change;
+        }
+        error[j] = size * sqrt(sum);
+        if (!isfinite(error[j]))
+            return FALSE;
+    }
+
+    *mu_a_error = error[0];
+    *mu_sp_error = error[1];
+    *g_error = error[2];
+    return TRUE;
+}
+
 static int exceeds(double x, double limit, double tolerance)
 {
     double scale = (limit < 0.01) ? 0.01 : limit;

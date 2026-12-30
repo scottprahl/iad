@@ -29,6 +29,7 @@ case "${1:-full}" in
         "$(dirname "$0")/test_ez_rt_callers.sh"
         "$(dirname "$0")/test_ad_basic.sh"
         "$(dirname "$0")/test_exit_codes.sh"
+        "$(dirname "$0")/test_iad_uncertainty.sh"
         "$(dirname "$0")/test_iad_limit.sh"
         "$(dirname "$0")/test_iad_thick_search.sh"
         "$(dirname "$0")/test_iad_one_parameter.sh"

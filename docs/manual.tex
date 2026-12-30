@@ -1059,6 +1059,9 @@ Check files that give the number of measurements instead of column labels, and t
 \item[\texttt{test\_exit\_codes.sh}]
 Checks that the programs return a non-zero exit code when they cannot run.
 
+\item[\texttt{test\_iad\_uncertainty.sh}]
+Checks that the errors from \texttt{-U} match those from repeating the search with changed measurements.
+
 \item[\texttt{test\_iad\_ray\_trace.sh}]
 Compares $M_R$ and $M_T$ with values from the ray tracer in \texttt{tests/ray\_trace}.
 It covers one and two spheres, slides on either or both sides, and absorbing slides.
@@ -3194,6 +3197,9 @@ The Python program \texttt{iadp} has the same options.
                  (section~\ref{calstandards}).
     \item[-u \#] Unscattered transmission measurement, $M_U$.\\[1mm]
                  This enables command-line inversion and must be between \texttt{0} and \texttt{1}.
+    \item[-U \#] Add the errors in the optical properties to the output.\\[1mm]
+                 The value is the error in $M_R$ and $M_T$, and must be more than \texttt{0} and less than \texttt{1}
+                 (section~\ref{uncertainty}).
     \item[-v] version information
     \item[-V 0 | 1 | 2] verbosity level.\\[1mm]
                  Use \texttt{-V 0} for quiet output, \texttt{-V 1} for progress
@@ -3262,6 +3268,7 @@ constraint option before using it in an inversion.
 \texttt{ -M \#               }& maximum number of Monte Carlo lost-light iterations \\
 \texttt{ -s \#               }& expert override for the inverse search type \\
 \texttt{ -J                  }& write a grid after the inverse calculation \\
+\texttt{ -U \#               }& error in $M_R$ and $M_T$, to find the errors in the results \\
 \texttt{ -l '\# \#'          }& restrict input-file processing to a wavelength range \\
 \texttt{ -p \#               }& \# of Monte Carlo photons (default 100000),
                               (negative number is max time in milliseconds)\\[3mm]
@@ -3401,6 +3408,30 @@ $(M_R, M_T)$ caused by $\mu_a$ and by $\mu_s'$.  Values near zero mean that the
 two measurements separate absorption from scattering well; values near $\pm1$
 mean that they cannot.  It is written as \texttt{nan} where it is undefined,
 such as at $b'=0$.  \texttt{iadplus} uses this column to shade its grid graph.
+
+\subsubsection{Errors in the Optical Properties}\label{uncertainty}
+
+The \texttt{-U \#} option shows how much the optical properties would change if $M_R$ and $M_T$ were
+each wrong by this amount.  For example,
+\begin{verbatim}
+     prompt> iad -V 0 -U 0.01 -r 0.3 -t 0.3
+     1 0.3000 ... 0.3307 1.7190 0.0000 * 0.01834 0.06236 0.00000
+\end{verbatim}
+means that $\mu_a=0.331\pm0.018$ and $\mu_s'=1.72\pm0.06$ per mm.  The three numbers after the mark are the errors in
+$\mu_a$, $\mu_s'$, and $g$.  The anisotropy was assumed to be zero, and values that are given or assumed have no error.
+
+The errors in $M_R$ and $M_T$ are assumed to be independent and are added in quadrature.  They do not include errors in
+anything else, such as the thickness, the index of refraction, a value that was given, or $M_U$.
+
+The search is not repeated.  Instead, $M_R$ and $M_T$ are calculated for one or two samples that are slightly different from the answer.
+When lost light is included it is found again for these samples, because it can account for half of
+the error in $\mu_a$.  This adds up to three Monte Carlo simulations for each row.
+
+The errors are \texttt{nan} when the measurements could not be matched and when a measurement
+is smaller than its error.  For instance, $M_T=0.005\pm0.01$ might come from a sample that is infinitely thick.  The errors
+are too small when a measurement is not much larger than its error, because then
+the optical properties are not proportional to the measurements.  In one set of samples the errors were 10\% too small when $M_T$ was
+1.5 times its error, and less than half of what they should be when the two were nearly equal.
 
 \subsubsection{Overriding the Search Type}
 
@@ -4204,6 +4235,8 @@ reasonable, even when the fixed value is wrong.  With $M_R$, $M_T$, and $g$ ther
 the measurements and the fixed values do not describe the same sample.
 
 \subsection{What can be measured}
+
+Use \texttt{-U} to find the errors for your own sample (section~\ref{uncertainty}).
 
 These limits come from the measurements and not from \iadprog{}.  They were calculated for $\mu_a=0.02$ and
 $\mu_s'=1$ per mm, $g=0.62$, and $n=1.4$ without slides, using a 50\,mm sphere with 11.5\,mm ports.  Both $M_R$ and $M_T$ were

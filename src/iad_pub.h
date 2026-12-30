@@ -5,6 +5,9 @@ void Inverse_RT(struct measure_type m, struct invert_type *r);
 int Correct_For_Lost_Light(struct measure_type *measure, struct invert_type *result, long n_photons,
     int max_iterations, void (*progress)(struct measure_type, struct invert_type));
 
+int Estimate_Errors(struct measure_type m, struct invert_type r, double size, long n_photons,
+    double *mu_a_error, double *mu_sp_error, double *g_error);
+
 int measure_OK(struct measure_type m, struct invert_type r);
 
 int determine_search(struct measure_type m, struct invert_type *r);
