@@ -153,13 +153,17 @@ The numerator is the light on the detector that did not just leave the detector.
 Before version 4, $s$ was assumed to be 1.  With a baffle neither the sample nor the
 detector can illuminate itself or the other, and the gain is
 $$
-G_{\rm baffle}(\rdiffuse, r_t) = {1 \over 1- a_w \hat r_w - \hat r_w (1-a_t) (a_d r_d + a_s \rdiffuse)}
+G_{\rm baffle}(\rdiffuse, r_t) = {1 \over 1- a_w r_w - a_t r_t - r_\first (a_d r_d + a_s \rdiffuse)}
 $$
 where
 $$
-\hat r_w = r_w + (a_t/a_w) r_t
+r_\first = (1-a_t) r_w + a_t r_t
 $$
-When nothing in the sphere reflects light the gain is one.  With a baffle, $\hat r_w=0$ is enough
+is the part of the light from the sample or detector that is reflected by the wall or the third port.
+Before version 4, $r_\first$ was $(1-a_t)[r_w+(a_t/a_w)r_t]$ here, which is slightly too large when the third
+port reflects light.
+
+When nothing in the sphere reflects light the gain is one.  With a baffle, $r_w=r_t=0$ is enough
 to make $G(\rdiffuse) = 1$ because light from the sample must be reflected by the wall
 before it can reach the detector.
 
@@ -186,13 +190,13 @@ double Gain(int sphere, struct measure_type m, double uru_sample, double uru_thi
 @ @<Definition for |Gain|@>=
     @<Prototype for |Gain|@>
 {
-double inv_gain, s_d;
+double inv_gain, s_d, r_first;
 
 if (sphere == REFLECTION_SPHERE) {
     if (m.baffle_r) {
-        inv_gain = m.rw_r + (m.at_r / m.aw_r) * uru_third;
-        inv_gain *= m.aw_r + (1 - m.at_r) * (m.ad_r * m.rd_r + m.as_r * uru_sample);
-        inv_gain = 1.0 - inv_gain;
+        r_first = (1 - m.at_r) * m.rw_r + m.at_r * uru_third;
+        inv_gain = 1.0 - m.aw_r * m.rw_r - m.at_r * uru_third;
+        inv_gain -= r_first * (m.ad_r * m.rd_r + m.as_r * uru_sample);
     } else {
         s_d = Leaves_Flat_Port(m.ad_r, m.rd_r);
         inv_gain = 1.0 - m.aw_r * m.rw_r - m.ad_r * m.rd_r * s_d - m.at_r * uru_third;
@@ -201,9 +205,9 @@ if (sphere == REFLECTION_SPHERE) {
     }
 } else
     if (m.baffle_t) {
-        inv_gain = m.rw_t + (m.at_t / m.aw_t) * uru_third;
-        inv_gain *= m.aw_t + (1 - m.at_t) * (m.ad_t * m.rd_t + m.as_t * uru_sample);
-        inv_gain = 1.0 - inv_gain;
+        r_first = (1 - m.at_t) * m.rw_t + m.at_t * uru_third;
+        inv_gain = 1.0 - m.aw_t * m.rw_t - m.at_t * uru_third;
+        inv_gain -= r_first * (m.ad_t * m.rd_t + m.as_t * uru_sample);
     } else {
         s_d = Leaves_Flat_Port(m.ad_t, m.rd_t);
         inv_gain = 1.0 - m.aw_t * m.rw_t - m.ad_t * m.rd_t * s_d - m.at_t * uru_third;

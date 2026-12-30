@@ -90,13 +90,13 @@ static double Leaves_Flat_Port(double area, double uru)
 
 double Gain(int sphere, struct measure_type m, double uru_sample, double uru_third)
 {
-    double inv_gain, s_d;
+    double inv_gain, s_d, r_first;
 
     if (sphere == REFLECTION_SPHERE) {
         if (m.baffle_r) {
-            inv_gain = m.rw_r + (m.at_r / m.aw_r) * uru_third;
-            inv_gain *= m.aw_r + (1 - m.at_r) * (m.ad_r * m.rd_r + m.as_r * uru_sample);
-            inv_gain = 1.0 - inv_gain;
+            r_first = (1 - m.at_r) * m.rw_r + m.at_r * uru_third;
+            inv_gain = 1.0 - m.aw_r * m.rw_r - m.at_r * uru_third;
+            inv_gain -= r_first * (m.ad_r * m.rd_r + m.as_r * uru_sample);
         }
         else {
             s_d = Leaves_Flat_Port(m.ad_r, m.rd_r);
@@ -106,9 +106,9 @@ double Gain(int sphere, struct measure_type m, double uru_sample, double uru_thi
         }
     }
     else if (m.baffle_t) {
-        inv_gain = m.rw_t + (m.at_t / m.aw_t) * uru_third;
-        inv_gain *= m.aw_t + (1 - m.at_t) * (m.ad_t * m.rd_t + m.as_t * uru_sample);
-        inv_gain = 1.0 - inv_gain;
+        r_first = (1 - m.at_t) * m.rw_t + m.at_t * uru_third;
+        inv_gain = 1.0 - m.aw_t * m.rw_t - m.at_t * uru_third;
+        inv_gain -= r_first * (m.ad_t * m.rd_t + m.as_t * uru_sample);
     }
     else {
         s_d = Leaves_Flat_Port(m.ad_t, m.rd_t);

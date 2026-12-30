@@ -1912,7 +1912,7 @@ The \textit{gain} $G$ is how many times brighter the sphere makes the light on t
 and each time some is absorbed by the wall or leaves through a port.  A brighter sample raises the gain, and that is why $M_R$
 is not the reflectance of the sample.  If the sample reflects $\rdiffuse$ and the third port reflects $r_e$, then with a baffle,
 \begin{equation}
-{1\over G(\rdiffuse,r_e)} = 1 - \left(r_w+{a_e\over a_w} r_e\right)\left[a_w + (1-a_e)(a_d r_d+a_s\rdiffuse)\right].
+{1\over G(\rdiffuse,r_e)} = 1 - a_w r_w - a_e r_e - \left[(1-a_e)r_w + a_e r_e\right](a_d r_d+a_s\rdiffuse).
 \label{gainbaffle}
 \end{equation}
 The areas $a_s$, $a_d$, $a_e$, and $a_w$ and the reflectance of the detector $r_d$ are the same as in section~\ref{rwmeasurement},
