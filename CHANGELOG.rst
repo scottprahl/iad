@@ -277,6 +277,8 @@ Documentation
 
 Build, source, and tests
 ~~~~~~~~~~~~~~~~~~~~~~~~
+*   compile with ``-O2``.  ``iad``, ``ad``, ``mc_lost``, and ``libiad`` are more than twice as fast,
+    with the same results
 *   fix all compiler warnings
 *   ``make install`` also installs ``mc_lost``, which ``iadp`` uses
 *   ``make mc_lost`` always checks whether ``mc_lost`` is out of date

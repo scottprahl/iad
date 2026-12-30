@@ -14,7 +14,7 @@ SHARED_LIB_OPT = -lm -shared
 DYNAMIC_LIB_OPT = -dynamiclib -install_name /usr/local/lib/libiad.dylib \
                   -compatibility_version 2.0 -current_version 2.0.0 \
 
-CFLAGS = -fno-common -Wall $(ASSERT) -pedantic -g -fPIC -fsigned-char
+CFLAGS = -O2 -fno-common -Wall $(ASSERT) -pedantic -g -fPIC -fsigned-char
 
 IAD_OBJ = iad_util.o  iad_calc.o iad_find.o iad_pub.o  iad_io.o   mc_lost.o iad_agrid.o
 
