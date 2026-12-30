@@ -41,7 +41,7 @@ a boundary.
  If |boundary==TOP_BOUNDARY|, then the arrays returned are for the top surface and the  
  labels are as expected, i.e., |T01| is the transmission for light from air passing to the slab. 
  Otherwise, the calculations are made for the bottom surface and 
- the labels are backwards, i.e., |T01 == T32| and |T10 == T23|, where 0 is the first air/slide 
+ the labels are backwards, i.e., |T01 == T23| and |T10 == T32|, where 0 is the first air/slide 
  surface, 1 is the slide/slab surface, 2 is the second slide/slab surface, and 3 is the 
  bottom slide/air surface.
 
