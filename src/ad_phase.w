@@ -29,7 +29,7 @@ of the unit vectors $\shat_i$ and $\shat_j$
 $$
 \nu=\shat_i\cdot\shat_j=\nu_i\nu_j+\sqrt{1-\nu_i^2}\sqrt{1-\nu_j^2}\cos\phi
 $$
-where $\shat_i$ is the incident and $\shat_j$ is the scattered light directions
+where $\shat_i$ is the incident and $\shat_j$ is the scattered light direction.
 
 The redistribution function ${\bf h}_{ij}$ determines the fraction of light
 scattered from an incidence cone with angle $\nu_i$ into a cone with angle
@@ -41,8 +41,8 @@ h(\nu_i,\nu_j) = {1\over2\pi}
   \int_0^{2\pi} p(\nu_i\nu_j+\sqrt{1-\nu_i^2}\sqrt{1-\nu_j^2}\cos\phi)\,d\phi
 $$
 Note that the angles $\nu_i$ and $\nu_j$ may also be negative (light
-travelling in the opposite direction).  The full redistribution matrix may be
-expressed in terms a $2\times2$ matrix of |n|$\times$|n| matrices
+traveling in the opposite direction).  The full redistribution matrix may be
+expressed in terms of a $2\times2$ matrix of |n|$\times$|n| matrices
 $$
 \bfh=\left[\matrix{\bfh^{--}&\bfh^{-+}\cr
                    \bfh^{+-}&\bfh^{++}\cr}
@@ -72,13 +72,13 @@ $$
 \qandq
 \gamma=2 g \sqrt{1-\nu_i^2}\sqrt{1-\nu_j^2} 
 $$
-The function $E(x)$ may be calculated using algorithms found in Press {\it et al.\/}
+The function $E(x)$ may be calculated using algorithms found in Press {\it et al.}
 This method of calculating the phase function is slower than the method
 that is used in this program.
 
 Other phase functions require numerical integration of the phase
 function.  If the phase function is highly anisotropic, then the
-integration over the azimuthal angle is  particularly difficult and care
+integration over the azimuthal angle is particularly difficult and care
 must be taken to ensure that the integration is accurate.   This is
 important because errors in the redistribution function enter directly
 into the reflection and transmission matrices for thin layers.  Any
@@ -89,7 +89,7 @@ errors will rapidly increase.
 $\delta$--$M$ method of Wiscombe.  This method works especially
 well for highly anisotropic phase functions.  The number of quadrature
 points is specified by $M$.  The $\delta$--$M$ method approximates the
-true phase function  by a phase function consisting of a Dirac delta
+true phase function by a phase function consisting of a Dirac delta
 function and $M-1$ Legendre polynomials
 $$
 p^*(\nu)= 2 g^M\delta(1-\nu) + (1-g^M) \sum_{k=0}^{M-1} (2k+1)\chi_k^* P_k(\nu)
@@ -111,7 +111,7 @@ $$
 \tau^*=(1-ag^M)\tau  \qandq
 a^* = a {1-g^M\over1-ag^M}
 $$
-This is equivalent transforming the scattering coefficient as
+This is equivalent to transforming the scattering coefficient as
 $\mu_s^* = \mu_s(1-g^M)$. The redistribution function can now be written
 as
 $$
@@ -122,7 +122,7 @@ $$
 \chi_k^*={g^k-g^M\over1-g^M}.
 $$
 
-@ Calculate the renormalization matrix for a Henyey-Greenstein phase
+@ Calculate the redistribution matrix for a Henyey-Greenstein phase
 function using the delta-M method.  This version has been optimized 
 for isotropic and Henyey-Greenstein phase functions.  
 
@@ -179,7 +179,7 @@ column are not physical quadrature directions and should not contribute.
 $$
 \hbox{|chi[k]|}\,\equiv (2k+1)\chi_k^*
 $$
-This will slighly simplify things later on
+This will slightly simplify things later on.
 
 @<Calculate the quadrature coefficients@>=
     chi = dvector(1, n);
@@ -190,8 +190,8 @@ This will slighly simplify things later on
         chi[k] = (2 * k + 1) * (gk - g2M) / (1 - g2M);
     }
 
-@ Allocate the matrix for the Legendre values 
-this is {\it much\/} more efficient than calculating them
+@ Allocate the matrix for the Legendre values.
+This is {\it much\/} more efficient than calculating them
 as they are needed.  Since the Legendre polynomial
 $P_n(x)$ is generated using recurrence relations, 
 all Legendre polynomials $P_k(x)$, where $0\le k\le n$
@@ -239,7 +239,7 @@ phase function matrix.  This eliminates half
 the calculation.  I do two at a time.  This way
 there does not need to be a flag.  Since I know that
 the dimension of the matrix will be even, this should
-not be a problem.  If the matrix is not then you have
+not be a problem.  If the matrix is not, then you have
 problems.
 
 @<Fill in the symmetric values@>=
@@ -272,7 +272,7 @@ entries.  We only need to calculate those.  Oh yeah, recall that
         }
     }
 
-@ Several symmetries in the redistribution matrix are used.
+@ Several symmetries in the redistribution matrix are used
 to fill in some entries that begin with a negative angle
 $$
 h(-\nu_i,\nu_j) = h(\nu_j,-\nu_i)

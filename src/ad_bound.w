@@ -38,12 +38,12 @@ boundary conditions into the adding-doubling algorithm.
 
 @ |Init_Boundary| creates reflection and transmission matrices to simulate
 a boundary.
- If |boundary==TOP_BOUNDARY| then the arrays returned are for the top surface and the  
- labels are as expected i.e. |T01| is the reflection for light from air passing to the slab. 
- Otherwise the calculations are made for the bottom surface and 
- the labels are backwards i.e. |T01 == T32| and |T10 == T23|, where 0 is the first air slide 
+ If |boundary==TOP_BOUNDARY|, then the arrays returned are for the top surface and the  
+ labels are as expected, i.e., |T01| is the transmission for light from air passing to the slab. 
+ Otherwise, the calculations are made for the bottom surface and 
+ the labels are backwards, i.e., |T01 == T32| and |T10 == T23|, where 0 is the first air/slide 
  surface, 1 is the slide/slab surface, 2 is the second slide/slab surface, and 3 is the 
- bottom slide/air surface 
+ bottom slide/air surface.
 
 @d TOP_BOUNDARY 0 
 @d BOTTOM_BOUNDARY 1
@@ -69,16 +69,16 @@ double *R01, double *R10, double *T01, double *T10, @|
 @ |Boundary_RT| computes the diagonal matrix (represented as an array) 
    that characterizes reflection and transmission at an air (0), absorbing glass (1), 
    slab (2) boundary.  The reflection matrix is the same entering or exiting the slab.  
-   The transmission matrices should differ by a factor of ($n_{\rm slab}/n_{\rm outside})^4$, 
-   due to $n^2$ law of radiance, but there is some inconsistency in the program and
-   if I use this principle then regular calculations for $R$ and $T$ don't work and
-   the fluence calculations still don't work.  So punted and took all that code out.
+   The transmission matrices should differ by a factor of $(n_{\rm slab}/n_{\rm outside})^4$, 
+   due to the $n^2$ law of radiance, but there is some inconsistency in the program and
+   if I use this principle, then regular calculations for $R$ and $T$ don't work and
+   the fluence calculations still don't work.  So I punted and took all that code out.
    
-   The important point that must be remembered is that all the angles in this
-   program assume that the angles are those actually in the sample.  This allows
-   angles greater that the critical angle to be used.  Everything is fine as long
+   The important point that must be remembered is that the angles in this
+   program are those actually in the sample.  This allows
+   angles greater than the critical angle to be used.  Everything is fine as long
    as the index of refraction of the incident medium is 1.0.  If this is not the
-   case then the angle inside the medium must be figured out.
+   case, then the angle inside the medium must be figured out.
    
 @ @<Prototype for |Boundary_RT|@>=
 void Boundary_RT(double n_i, double n_g, double n_t, int n, double b, @|
@@ -115,10 +115,10 @@ two algorithms below to facilitate adding slides below and above the sample.
 on top of an inhomogeneous layer characterized by |R12|, |R21|, |T12|, |T21|.
 It is ok if |R21==R12| and |T12==T21|.  But I do not think that it is required
 by this routine.
-The result matrices |R20| and |T02| should be independent of the input matrices
-None of the input matrices are changed
+The result matrices |R20| and |T02| should be independent of the input matrices.
+None of the input matrices are changed.
  
-The critical quantites are
+The critical quantities are
 $$
 T_{02}=T_{12} (E-R_{10}R_{12} )^{-1} T_{01} 
 $$
@@ -151,8 +151,8 @@ double **atemp, double **btemp)
 on top of an inhomogeneous layer characterized by |R12|, |R21|, |T12|, |T21|.
 It is ok if |R21==R12| and |T12==T21|.  But I do not think that it is required
 by this routine.
-The result matrices |R02| and |T20| should be independent of the input matrices
-None of the input matrices are changed
+The result matrices |R02| and |T20| should be independent of the input matrices.
+None of the input matrices are changed.
  
 The critical equations are
 $$
@@ -216,7 +216,7 @@ void Add_Top(int n, double *R01, double *R10, double *T01, double *T10, @|
 }
 
 @ |Add_Bottom| calculates the reflection and transmission matrices for a 
-slab with a boundary placed beneath it
+slab with a boundary placed beneath it.
 $$\vbox{
 \settabs\+|R01|, |R10|, |T01|, |T10| \qquad &R, T for slab assuming 0=? and 1=slab bottom\cr
 \+|n|                  &size of matrix\cr
@@ -245,10 +245,10 @@ void Add_Bottom(int n, double **R01, double **R10, double **T01, double **T10, @
 |Add_Slides| calculates the reflection and transmission matrices for 
 a slab with the same boundary placed
 above and below it.  It is assumed that the slab is homogeneous. 
-in this case the resulting |R| and |T|
+In this case, the resulting |R| and |T|
 matrices are independent of direction.  There are no constraints 
 on |R01|, |R10|, |T01|, and |T10|.  The 
-handles for |R| and |T|cannot be equal to those for |R_total| and |T_total|.
+handles for |R| and |T| cannot be equal to those for |R_total| and |T_total|.
 
 $$\vbox{
 \settabs\+|R01|, |R10|, |T01|, |T10| \qquad &R, T for slide assuming 0=air and 1=slab\cr
@@ -260,14 +260,14 @@ $$\vbox{
 }$$
 
 If equal boundary conditions exist on both sides of the slab then, by 
-symmetry, the transmission and reflection operator for light travelling from the top to 
-the bottom are equal to those for light propagating from the bottom to the top.  
+symmetry, the transmission and reflection operator for light traveling from the top to 
+the bottom is equal to that for light propagating from the bottom to the top.  
 Consequently only one set need be calculated.  This leads to a faster method for 
 calculating the reflection and transmission for a slab with equal boundary conditions 
 on each side.  Let the top boundary be layer 01, the medium layer 12, and the bottom 
 layer 23.  The boundary conditions on each side are equal:  $R_{01}=R_{32}$, 
 $R_{10}=R_{23}$, $T_{01}=T_{32}$, and $T_{10}=T_{23}$.  
-For example the light reflected from layer 01 (travelling 
+For example the light reflected from layer 01 (traveling 
 from boundary 0 to boundary 1) will equal the amount of light reflected from layer 
 32, since there is no physical difference between the two cases.  The switch in the 
 numbering arises from the fact that light passes from the medium to the outside at the 
@@ -341,16 +341,16 @@ record |slab|.  The total unscattered reflection and transmission for oblique ir
 (|urx| and |utx|) together with their companions |uru| and |utu| for diffuse irradiance.
 The cosine of the incident angle is specified by |slab.cos_angle|.
 
-The way that this routine calculates the diffuse unscattered quantities based on the global
-quadrature angles previously set-up.  Consequently, these estimates are not exact.  In fact
-if |n=4| then only two quadrature points will actually be used to figure out the diffuse
+This routine calculates the diffuse unscattered quantities from the global
+quadrature angles previously set up.  Consequently, these estimates are not exact.  In fact,
+if |n=4|, then only two quadrature points will actually be used to figure out the diffuse
 reflection and transmission (assuming mismatched boundaries).  
 
 This algorithm is pretty simple.  Since the quadrature angles are all chosen assuming
 points {\bf inside} the medium, I must calculate the corresponding angle for light
-entering from the outside.  If the the cosine of this angle is greater than zero then the
+entering from the outside.  If the cosine of this angle is greater than zero, then the
 angle does not correspond to a direction in which light is totally internally reflected.
-For this ray, I find the unscattered that would be reflected or transmitted from the
+For this ray, I find the unscattered light that would be reflected or transmitted from the
 slab.  I multiply this by the quadrature angle and weight |twoaw[i]| to get the
 total diffuse reflectance and transmittance.
 

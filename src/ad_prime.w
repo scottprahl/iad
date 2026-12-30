@@ -91,11 +91,11 @@ adequate.
 @*1 Total reflection and transmission.
 
 |RT| is the top level routine for accessing the adding-doubling algorithm.
-By passing the optical paramters characteristic of the slab, this routine will
+By passing the optical parameters characteristic of the slab, this routine will
 do what it must to return the total reflection and transmission for collimated
 and diffuse irradiance.
 
-This routine has three different components based on if zero, one, or two boundary
+This routine has three different components depending on whether zero, one, or two boundary
 layers must be included.  If the index of refraction of the slab and the top and bottom
 slides are all one, then no boundaries need to be included.  If the top and bottom slides
 are identical, then some simplifications can be made and some time saved as a consequence.
@@ -169,7 +169,7 @@ void RT(int n, struct AD_slab_type * slab, double *UR1, double *UT1, double *URU
     if (slab->g<-1 || slab->g>1) return;
     if (slab->b<0) return;
 
-@ Find the R and T for a homogeneous slab without boundaries
+@ Find the R and T for a homogeneous slab without boundaries.
 @<Allocate and calculate R and T for homogeneous slab@>=
     R = dmatrix(1, n, 1, n);
     T = dmatrix(1, n, 1, n);
@@ -262,7 +262,7 @@ void RT(int n, struct AD_slab_type * slab, double *UR1, double *UT1, double *URU
 Every routine in this section takes indices of refraction but no slide
 optical depths, and each one sets |b_top_slide| and |b_bottom_slide| to zero.
 {\it The slides refract but never absorb.} That is deliberate --- these are
-deliberately small interfaces for callers that cannot pass a structure --- but
+meant to be small interfaces for callers that cannot pass a structure --- but
 it means the answers are wrong for a sample whose slides absorb, and nothing
 in the signature warns you.  Use |RT| with a filled-in |AD_slab_type|, or
 |Sp_mu_RT| for the unscattered part, whenever the slides may absorb.
@@ -447,10 +447,10 @@ void RTabs(int n, struct AD_slab_type * slab, double *UR1, double *UT1, double *
 
 Calculates the flux and fluence at various depths between the
 optical depths |zmin| and |zmax| for a slab.  The number of values
-is |intervals+1| times...i.e. it calculates at |zmin|, |zmin +(zmax-zmin)/intervals|, ... , |zmax|
+is |intervals+1| times, i.e., it calculates at |zmin|, |zmin +(zmax-zmin)/intervals|, \dots, |zmax|.
 
 The fluence and fluxes
-at |0| and |slab.b| are calculated just inside the boundary, i.e. beneath any
+at |0| and |slab.b| are calculated just inside the boundary, i.e., beneath any
 existing glass slide or just below a mismatched boundary.
 
 This routine could be improved dramatically.  I just have not had the need so far.

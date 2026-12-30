@@ -5,7 +5,7 @@ the iad and ad subroutines might be called.  It suffers because
 it is written in \.{CWEB} and I used the macro expansion feature
 instead of creating separate functions.  Oh well.
 
-@ All the actual output for this web file goes into \.{iad\_main.c}
+@ All the actual output for this web file goes into \.{iad\_main.c}.
 
 @(iad_main.c@>=
 
@@ -98,7 +98,7 @@ irrelevant.  |last_error| is therefore the only error there was.
     if (cl_verbosity>0) fprintf(stderr,"\n\n");
     if (any_error && cl_verbosity>1) print_long_error(last_error);
 
-@ The first two defines are to stop Visual C++ from silly complaints
+@ The first two defines are to stop Visual C++ from silly complaints.
 @<Include files for |main|@>=
 #define _CRT_SECURE_NO_WARNINGS
 #define _CRT_NONSTDC_NO_WARNINGS
@@ -212,7 +212,7 @@ irrelevant.  |last_error| is therefore the only error there was.
              "1:2:a:A:b:B:c:C:d:D:e:E:f:F:g:G:hH:i:j:JK:l:L:M:n:N:o:p:q:r:R:s:S:t:T:u:vV:w:W:x:Xy:Y:z";
     char *command_line = NULL;
 
-@ I want to include the command line to the output file.  To do this, we need to save
+@ I want to include the command line in the output file.  To do this, we need to save
 the entire thing before the options get processed.  The extra |+1| in the total length
 calculation is for the space character between options. Finally, we need to reset
 |optind| to 1 to start |getopt()| processing from the beginning.  It should be noted
@@ -721,14 +721,14 @@ is 1/mm, absorption is 0/mm, and anisotropy is 0.0).
         temp_mus = cl_default_musp / (1 - r.g);
 
 @ We still need to set the albedo and optical depth appropriately.
-Obviously when the |-a| switch is used then the albedo must be set
+Obviously when the |-a| switch is used, then the albedo must be set
 to equal to |cl_default_a|.  It is also important to adjust the scattering
 and absorption coefficients in this case so that they match the albedo.
 
 This is easy when both the optical thickness and the physical thickness of
-the sample are both given.  If this not the case, then we just assume the
+the sample are given.  If this is not the case, then we just assume the
 scattering coefficient is correct and adjust the absorption coefficient to
-be whatever it needs to be.  However in the case of |a=0| then we set the
+be whatever it needs to be.  However, in the case of |a=0|, we set the
 scattering coefficient to zero and the absorption coefficient to 1/mm.
 
 @<Calculate and Print the Forward Calculation@>=
@@ -748,7 +748,7 @@ scattering coefficient to zero and the absorption coefficient to 1/mm.
     } else
         r.a = temp_mus/(temp_mus+temp_mua);
 
-@ By this point the scattering coefficient and scattering coefficient are
+@ By this point the scattering coefficient and absorption coefficient are
 set correctly.  These values will be used unless |-b| has been used to set
 the optical thickness --- |cl_default_b|.  If the sample thickness is not
 specified, then the thickness is assumed infinite.
@@ -970,7 +970,7 @@ if (cl_grid_calc != UNINITIALIZED) {
     for (i=0; i<na; i++) {
         for (j=0; j<nb; j++) {
             double ap[3], bp[3], m_r[3], m_t[3];
-            @<Choose the grid point and its two neighbours@>@;
+            @<Choose the grid point and its two neighbors@>@;
             @<Find lost light at this grid point@>@;
             for (k=0; k<3; k++) {
                 @<Calculate |M_R| and |M_T| at grid point |k|@>@;
@@ -996,7 +996,7 @@ turns backwards at $a'=1$ so that the albedo never exceeds one.  The $b'$
 step is relative, and at $b'=0$ it is zero, which later marks the correlation
 as undefined.
 
-@<Choose the grid point and its two neighbours@>=
+@<Choose the grid point and its two neighbors@>=
 ap[0] = aa[i];
 bp[0] = bb[j];
 ap[1] = (aa[i] + grid_step <= 1) ? aa[i] + grid_step : aa[i] - grid_step;
@@ -1005,7 +1005,7 @@ ap[2] = aa[i];
 bp[2] = bb[j] * (1 + grid_step);
 
 @ Light lost out the sides is found once, by Monte Carlo, at the grid point
-itself and then held fixed for the two neighbours.  This takes a third of the
+itself and then held fixed for the two neighbors.  This takes a third of the
 time and keeps Monte Carlo noise out of the finite differences.
 
 @<Find lost light at this grid point@>=
@@ -1081,7 +1081,7 @@ the correlation is written as \.{nan}.
 @ Make sure that the file is not named '-' and warn about too many files.
 On macOS/BSD, POSIX |getopt| stops at the first non-option argument, so
 |-o outfile| placed after the filename is left in the remaining |argv|.
-We scan for it explicitly before the "too many files" check.
+We scan for it explicitly before the ``too many files'' check.
 
 @<prepare file for reading@>=
 {
@@ -1202,12 +1202,12 @@ We scan for it explicitly before the "too many files" check.
         exit(EXIT_FAILURE);
     }
 
-@ Need to explicitly reset |r.search| each time through the loop,
+@ We need to explicitly reset |r.search| each time through the loop,
 because it will get altered by the calculation process.  This also allows the
 command line to overwrite the reflection or transmission value from the command line
 with something like {\tt -r 0} or {\tt -t 0}.
 
-We also want to be able to let different lines have different constraints.  In particular
+We also want to be able to let different lines have different constraints.  In particular,
 consider the file \.{newton.tst}.  In that file the first two rows contain
 three real measurements and the last two have the collimated transmission
 explicitly set to zero --- in other words there are really only two
@@ -1429,7 +1429,7 @@ static int cl_verbosity = 2;
 static clock_t start_time;
 
 @ Stuff the command-line arguments that should be constant over the entire
-inversion process into the measurement record  and
+inversion process into the measurement record and
 set up the result record to handle the arguments properly so that the optical
 properties can be determined.
 
@@ -1942,7 +1942,7 @@ fprintf(stdout, "  iad x.rxt y.rxt           Process multiple files\n\n");
 fprintf(stdout, "Report bugs to <scott.prahl@@oit.edu>\n\n");
 }
 
-@ This can only be called immediately after |Inverse_RT|
+@ This can only be called immediately after |Inverse_RT|.
 You have been warned!  Notice that |Calculate_Distance|
 does not pass any slab properties.
 
@@ -1994,7 +1994,7 @@ static void print_results_header(FILE *fp)
 
 @ When debugging lost light, it is handy to see how each iteration changes
 the calculated values for the optical properties.  We do that here if we are
-debugging, otherwise we just print a number or something to keep the user from
+debugging; otherwise we just print a number or something to keep the user from
 wondering what is going on.
 
 @s line x @q unreserve preprocessor identifier @>
@@ -2076,7 +2076,7 @@ static void print_error_legend(void)
 }
 
 
-@ returns a new string consisting of s+t
+@ Return a new string consisting of |s+t|.
 @<stringdup together function@>=
 static char *  strdup_together(char *s, char *t)
 {
@@ -2099,7 +2099,7 @@ static char *  strdup_together(char *s, char *t)
     return both;
 }
 
-@ returns true when a filename has the standard \.{.rxt} extension
+@ Return true when a filename has the standard \.{.rxt} extension.
 @<rxt filename test function@>=
 static int has_rxt_extension(char *s)
 {
@@ -2117,7 +2117,7 @@ static int has_rxt_extension(char *s)
     return strcmp(s + len - extension_len, extension) == 0;
 }
 
-@ catch parsing errors in strtod
+@ Catch parsing errors in |strtod|.
 @<mystrtod function@>=
 
 static double my_strtod(const char *str)
@@ -2154,7 +2154,7 @@ static double my_strtod(const char *str)
     return val;
 }
 
-@ assume that start time has already been set
+@ Assume that the start time has already been set.
 @<seconds elapsed function@>=
 
 static double seconds_elapsed(clock_t start_time)
@@ -2163,10 +2163,10 @@ static double seconds_elapsed(clock_t start_time)
     return (double)(finish_time-start_time)/CLOCKS_PER_SEC;
 }
 
-@ given a string and an array, this fills the array with numbers
+@ Given a string and an array, this fills the array with numbers
 from the string.  The numbers should be separated by spaces.
 
-Returns 0 upon successfully filling |n| entries, returns
+Returns 0 upon successfully filling |n| entries and
 1 for any error.
 
 @<parse string into array function@>=

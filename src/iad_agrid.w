@@ -8,7 +8,7 @@ seeds the Nelder-Mead simplex with a good warm start.
 
 The adaptive grid works by recursively subdividing a
 $[u_0,u_1]\times[v_0,v_1]$ rectangle in a nonlinear coordinate space
-until the bilinear interpolation error at the cell centre falls below a
+until the bilinear interpolation error at the cell center falls below a
 tolerance |AGRID_TOL|.  Subdivision is always performed to at least
 |AGRID_MIN_DEPTH| and never beyond |AGRID_MAX_DEPTH|.
 
@@ -16,7 +16,8 @@ The coordinate transforms match those used by the dense grid:
 $$a(u) = 1-(1-u)^2(1+2u), \qquad u\in[0,1]$$
 $$g(v) = \bigl(1-2(1-v)^2(1+2v)\bigr)\cdot G_{\max}, \qquad v\in[0,1]$$
 $$b = e^\ell,\quad b_a=e^\ell,\quad b_s=e^\ell,
-  \qquad \ell\in[-8,\,\pm10]$$
+  \qquad \ell\in[-8,\,\ell_{\max}]$$
+where $\ell_{\max}$ is 8 for |FIND_AB| and 10 for the searches that vary |g|.
 
 Two helper functions, |abg_eval| and |abg_stored_distance|, live in
 \.{iad\_calc.c} (where the global |MM|/|RR| state is accessible) and
@@ -83,7 +84,7 @@ and |g| get a wider range.
 @*1 Cache.
 
 Each entry stores the physical parameters and the raw adding-doubling
-results.  The distance is NOT cached---it is recomputed at query time
+results.  The distance is {\it not\/} cached---it is recomputed at query time
 from the stored RT values so that sphere-parameter changes (which happen
 between Monte Carlo iterations) are reflected without rebuilding the RT
 table.
@@ -105,7 +106,7 @@ static int AGrid_Search = -1;
 static double AGrid_target_mr = 0.0;
 static double AGrid_target_mt = 0.0;
 
-@*1 Stale-context.
+@*1 Stale context.
 
 We store the key fields that determine whether a rebuild is needed:
 boundary conditions, sphere configuration, unscattered measurement, and the
@@ -154,7 +155,7 @@ static double agrid_nonlinear_g(double v)
 }
 
 @ Convert the 2D adaptive coordinates $(u,v)$ to physical $(a,b,g)$.
-The mapping depends on which axis is held fixed (i.e.\ which search is
+The mapping depends on which axis is held fixed (i.e., which search is
 active).
 For |FIND_AB|, |u| is albedo and |v| is logarithmic |b|.  For |FIND_AG|,
 |u| is albedo and |v| is anisotropy.  For |FIND_BG|, |u| is logarithmic
@@ -244,7 +245,7 @@ static int agrid_find_entry(double a, double b, double g)
 }
 
 @ Evaluate the adding-doubling RT at $(a,b,g)$ if not already cached,
-then return the index.  Uses |abg_eval| from \.{iad\_calc.c} which has
+then return the index.  Uses |abg_eval| from \.{iad\_calc.c}, which has
 access to the global |MM|/|RR| state.
 
 @<Definition for |agrid_add_or_get|@>=

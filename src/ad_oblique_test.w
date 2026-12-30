@@ -1,5 +1,5 @@
-@** AD Cone Test.
-This file provides tests for |RT_Cone| when .  There is no way to completely
+@** AD Oblique Test.
+This file provides tests for |RT_Cone| with oblique irradiance.  There is no way to completely
 verify this code, but many tests of self-consistency are possible.  
 That is what this code does and it should turn up any mistakes in the
 implementation.  This data will ultimately be used to verify a layered
@@ -113,37 +113,35 @@ RT_Cone(N, &slab, OBLIQUE, &bUR1, &bUT1, &bURU, &bUTU);
 PrintTestResults(1,6,&slab,aUR1,aUT1,aURU,aUTU,bUR1,bUT1,bURU,bUTU);
 
 @ Now for the first time I let the cosine of the cone angle be something
-other than zero or one.  Now figuring out the proper values for the 
-reflection and transmission for an absorbing only medium requires a
+other than zero or one.  Figuring out the proper values for the 
+reflection and transmission for an absorbing-only medium requires a
 little bit of math.
 
-Let us assume uniform illumination on an absorbing only slab.  Furthermore,
+Let us assume uniform illumination on an absorbing-only slab.  Furthermore,
 assume that the index of refraction of the slab is the same as its
-environment.  In this case, the transmission through the sample is
-given by
- 
+environment.
 For diffuse irradiance at the surface, the transmitted light is
 $$
-T = 2\int_{0}^{\pi\over2} \exp\left[-{\mu_a z\over\cos\theta}\right]
+T = 2\int_{0}^{\pi\over2} \exp\left[-{\mu_a d\over\cos\theta}\right]
                  \, \sin\theta\cos\theta d\theta
 $$
 or
 $$
-T = 2\int_0^1 \exp\left[-{\mu_a d\over\nu'}\right]\nu\, d\nu'
+T = 2\int_0^1 \exp\left[-{\mu_a d\over\nu'}\right]\nu'\, d\nu'
 $$
 Now if the illumination is only uniform over a cone with an angle
 whose cosine is $\nu$, then the
 transmission is
 $$
-T = 2\int_\nu^1 \exp\left[-{\mu_a d\over\nu'}\right]\nu\, d\nu'
+T = 2\int_\nu^1 \exp\left[-{\mu_a d\over\nu'}\right]\nu'\, d\nu'
 $$
 or 
 $$
-T = (\nu'-\mu_a d)\nu'\exp(-\mu_a d/\nu') + (\mu_a d)^2 \Ei(-\mu_a d/\nu')\right|_{\nu'=\nu}^1
+T = \left.(\nu'-\mu_a d)\nu'\exp(-\mu_a d/\nu') - (\mu_a d)^2 \mathop{\rm Ei}\nolimits(-\mu_a d/\nu')\right\vert_{\nu'=\nu}^1
 $$
-one might also be interested that when $d=0$ then 
+It is also interesting that when $d=0$, then 
 $$
-T= 1 - \nu^2
+T = 1 - \nu^2
 $$
 
 @<Tests with no scattering@>=
@@ -173,7 +171,7 @@ RT_Cone(N, &slab, slab.cos_angle, OBLIQUE, &bUR1, &bUT1, &bURU, &bUTU);
 PrintTestResults(2,2,&slab,aUR1,aUT1,aURU,aUTU,bUR1,bUT1,bURU,bUTU);
 
 @ The tests for no absorption are just to ensure that the total
-reflection and transmission is unity for a whole set of cases.
+reflection and transmission are unity for a whole set of cases.
 
 @<Tests with no absorption@>=
 
@@ -239,7 +237,7 @@ slab.a = 1.0;
 RT_Cone(N, &slab, slab.cos_angle, OBLIQUE, &bUR1, &bUT1, &bURU, &bUTU);
 PrintUnityResults(3,1,&slab,slab.cos_angle,bUR1,bUT1,bURU,bUTU,aUR1,aUT1,aURU,aUTU);
 
-@ Tests with scattering and absorption
+@ Tests with scattering and absorption.
 
 @<Tests with absorption and isotropic scattering@>=
 

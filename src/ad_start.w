@@ -35,7 +35,7 @@ Added printing of intermediate results for Martin Hammer.
 
 @*1 Basic routines.
 
-This file contains the three procedures which must be called before any doubling
+This file contains the three procedures that must be called before any doubling
 may take place.  They should be called in the following order:
 
     |Choose_Method|         ---  to fill the method record
@@ -49,9 +49,9 @@ may take place.  They should be called in the following order:
     |Double_Until| --- to obtain |R| and |T| for the desired thickness
 
 
-@  |Get_Start_Depth| selects the best minimum starting thickness
+@ |Get_Start_Depth| selects the best minimum starting thickness
 to start the doubling process.
-The criterion is based on an assessment of the (1) round-off error,
+The criterion is based on an assessment of (1) the round-off error,
 (2) the angular initialization error, and (3) the thickness
 initialization error.  Wiscombe concluded that an optimal
 starting thickness depends on the smallest quadrature angle, and
@@ -69,7 +69,7 @@ about 14 significant digits of accuracy.
 Since the final thickness is determined by repeated doubling, the
 starting thickness is found by dividing by 2 until the starting thickness is
 less than $\mu$.  Also we make checks for a layer with zero thickness
-and one that infinitely thick.
+and one that is infinitely thick.
 
 @<Prototype for |Get_Start_Depth|@>=
     double Get_Start_Depth(double mu, double d)
@@ -130,17 +130,17 @@ quadrature points over the interval $\mu_c$ to 1.
 @ |Choose_Method| fills the method structure with correct values for
 |a_calc|, |b_calc|, |g_calc|, and |b_thinnest| based on the delta-M
 method.  Furthermore, the quadrature angles and weights are also calculated.
-Before calling this routines |method.quad_pts| must be set to some
-multiple of 2.  If this routine is not called then it is up to you
-to
+Before calling this routine, |method.quad_pts| must be set to some
+multiple of 2.  If this routine is not called, then it is up to you
+to:
 
-1. to fill the method record appropriately
+1. fill the method record appropriately,
 
-2. call |Quadrature|
+2. call |Quadrature|,
 
-3. fill global arrays |angle|, |weight|, and |twoaw|
+3. fill global arrays |angle|, |weight|, and |twoaw|, and
 
-4. determine the thickness of the thinnest layer
+4. determine the thickness of the thinnest layer.
 
 
 @<Prototype for |Choose_Method|@>=
@@ -181,8 +181,8 @@ to
 
 @ |Choose_Cone_Method| adds the ability to specify a specific quadrature angle
 so that accurate estimates of the reflection and transmission might be made
-for when the light returning in a particular cone is of interest.  This code
-mimicks the usual |Choose_Method| above, and in fact explicitly uses it for
+when the light returning in a particular cone is of interest.  This code
+mimics the usual |Choose_Method| above, and in fact explicitly uses it for
 a couple of special cases.
 
 @<Prototype for |Choose_Cone_Method|@>=
@@ -344,15 +344,15 @@ in a discrete form as
 $$
 \pm\nu_i{\partial L(\tau,\pm\nu_i)\over\partial \tau} + L(\tau,\pm\nu_i)
 = {a\over2}\sum_{j=1}^M w_j \left[
-   h(\nu_i,\nu_j) L(\tau,\pm\nu_i) + h(\nu_i,-\nu_j) L(\tau,\mp\nu_i)\right]
+   h(\nu_i,\nu_j) L(\tau,\pm\nu_j) + h(\nu_i,-\nu_j) L(\tau,\mp\nu_j)\right]
 $$
 When this equation is integrated over a thin layer from $\tau^*_0$ to $\tau^*_1$
-then get
+we get
 $$\displaylines{\quad
 \pm\nu_i[L(\tau^*_1,\pm\nu_i)-L(\tau^*_0,\pm\nu_i)]+d L_{1/2}(\pm\nu_i)
 \hfill\cr
 \hfill{} = {a\over2}\sum_{j=1}^M w_j d\left[
-   h(\nu_i,\nu_j) L_{1/2}(\pm\nu_i) + h(\nu_i,-\nu_j) L_{1/2}(\mp\nu_i)\right]
+   h(\nu_i,\nu_j) L_{1/2}(\pm\nu_j) + h(\nu_i,-\nu_j) L_{1/2}(\mp\nu_j)\right]
 \quad\cr}
 $$
 where $d=\tau^*_1-\tau^*_0$.
@@ -364,7 +364,7 @@ $$
 Exactly how this integral is approximated determines the type of initialization.
 Wiscombe evaluated a number of initialization methods and found two that were
 useful.  These are the infinitesimal generator and the diamond methods.  The
-infinitesmal generator initialization makes the approximation
+infinitesimal generator initialization makes the approximation
 $$
 L_{1/2}(-\nu)=L(\tau^*_1,-\nu)
 \qquad\qquad
@@ -380,17 +380,17 @@ $$
 
 It should be noted up front that the implementation contained herein is
 somewhat cryptic.  Much of the complexity comes from using the tricks
-in the appendix A of Wiscombe's paper (``On initialization, error and flux
-conservation in the doubling method.'')  After spending a whole day tracking
+in appendix A of Wiscombe's paper (``On initialization, error and flux
+conservation in the doubling method'').  After spending a whole day tracking
 down a small error in the calculation of the reflection matrix, I will spend a
 few moments trying to improve the documentation for this whole section.
 It should be apparent that this is no substitute for reading the paper.
 
 The advantage of the diamond initialization method is that its accuracy is
 of the order of the square of the optical thickness $O(d^2)$.  This means that
-much thicker starting layers and retain good starting accuracy.  This reduces
+much thicker starting layers can be used and retain good starting accuracy.  This reduces
 the number of doubling steps that are required.  However, if the layer thickness
-is too thin then the accuracy gets much worse because errors in the numerical
+is too thin, then the accuracy gets much worse because errors in the numerical
 precision start to affect the results.
 
 |Get_Diamond_Layer| generates the starting matrix with the diamond method.
@@ -414,8 +414,8 @@ static void Get_Diamond_Layer(struct AD_method_type method, double **h, double *
 
 
 @ This diamond initialization
-method uses the same $\hat R$ and $\hat T$ as was used for infinitesimal
-generator method.  However, we want to form the |r| and |t|
+method uses the same $\hat R$ and $\hat T$ as were used for the infinitesimal
+generator method.  However, we want to form |r| and |t|
 $$
 r = {d\over2}\hat R \qquad\qquad t = {d\over 2} \hat T
 $$
@@ -431,7 +431,7 @@ t_{ij} = \delta_{ij}{d\over2\mu_i}-{adw_j\over4\mu_i} h^{++}_{ij}
 $$
 If you happen to be wondering why right multiplication by
 $1/(2\mu_j w_j)$ is not needed, you would be a thinking sort
-of person.  Division by $1/(2\mu_j w_j)$ is not needed until the
+of person.  Multiplication by $1/(2\mu_j w_j)$ is not needed until the
 final values for |R| and |T| are formed.
 
 @<Find |r| and |t|@>=
@@ -447,7 +447,7 @@ final values for |R| and |T| are formed.
     }
 
 
-@  Wiscombe points out (in Appendix A), that the matrix inversions can be avoided
+@ Wiscombe points out (in Appendix A) that the matrix inversions can be avoided
 by noting that if we want $C$ from the combination
 $$
 C= r(I+t)^{-1}
@@ -457,15 +457,15 @@ $$
 (I+t)^T C^T = r^T
 $$
 for $C$.  This is done in the routine |Left_Inverse_Multiply|.
-We just need to create $A=I+T$ and fire it off to
-|Left_Inverse_Multiply|.  Actually, Wiscome goes on to suggest
+We just need to create $A=I+t$ and fire it off to
+|Left_Inverse_Multiply|.  Actually, Wiscombe goes on to suggest
 a faster method that takes advantage of the column
 oriented structure of storage on the computer.  Since
 we are using the Numerical Recipes scheme, I don't think
 that his refinement will prove faster because it involves
 more multiplications and divisions.  (Actually, that improvement
 was exactly what the bug in the program was.  I included
-the required multiplications and voil\'a! It  worked.)
+the required multiplications and voil\`a! It worked.)
 
 @<Find |C=r/(1+t)|@>=
 
@@ -493,11 +493,11 @@ is formed.
 
 
 @ To print intermediate results for Chapter 4 of AJ's book,
-then it is necessary to print things from within |Get_Diamond_Layer|.
+it is necessary to print things from within |Get_Diamond_Layer|.
 Martin Hammer requested that I provide these results.  Since
 this is the only time that they are of interest, they are only
-printed when both the compiler define |MARTIN_HAMMER| is defined,
-and when the variable |Martin_Hammer!=0|.
+printed when both the macro |MARTIN_HAMMER| is defined
+and the variable |Martin_Hammer!=0|.
 
 @<print |r|, |t|, and |g| for Martin Hammer@>=
 
@@ -594,14 +594,14 @@ if (Martin_Hammer==5) {
 #endif
 
 @ We use the decomposed form of |G| to find |R|.  Since |G| is
-now the LU decomposition of $G^T$, we must pass rows of the
-|C| to |Solve| and get rows back.  Note the finess with
+now the LU decomposition of $G^T$, we must pass rows of
+|C| to |Solve| and get rows back.  Note the finesse of using
 $$
 \hbox{work}_j = C_{ji}{a_jw_j\over a_iw_i}
 $$
-To get everything in the right place.  This is discussed in
+to get everything in the right place.  This is discussed in
 Wiscombe's appendix.  Finally, we dutifully
-put these values back in |R| and divide by $1/(2\mu_j w_j)$
+put these values back in |R| and multiply by $1/(2\mu_j w_j)$
 so that |R| will be symmetric and have the proper form.
 
 @<Solve for row of |R|@>=
@@ -613,8 +613,8 @@ so that |R| will be symmetric and have the proper form.
 
 @ We again use the decomposed form of |G| to find |T|.  This is much
 simpler since we only need to pass rows of the identity matrix
-back and forth.  We again carefully
-put these values back in |T| and divide by $1/(2\mu_j w_j)$
+back and forth.  Again, we carefully
+put these values back in |T| and multiply by $1/(2\mu_j w_j)$
 so that |T| is properly formed.  Oh yes, we can't forget to subtract
 the identity matrix!
 
@@ -660,7 +660,7 @@ print a warning if the thickness is too small.
 @*1 Layer Initialization.
 
 @ |Init_Layer| returns reflection and transmission matrices for a thin layer.
-Space must previously been allocated for |R| and |T|.
+Space must have previously been allocated for |R| and |T|.
 
 @<Prototype for |Init_Layer|@>=
     void Init_Layer(struct AD_slab_type slab, struct AD_method_type method, double **R, double **T)

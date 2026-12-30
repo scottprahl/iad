@@ -61,7 +61,7 @@ unsigned long g_util_debugging = 0;
 
 @*1 Finding optical thickness.
 
-This routine figures out what the optical thickness of a slab
+This routine figures out what the optical thickness of a slab is
 based on the index of refraction of the slab and the amount
 of collimated light that gets through it.
 
@@ -89,8 +89,8 @@ double What_Is_B(struct AD_slab_type slab, double Tu)
 
 @ The first thing to do is to find the specular reflection for light
 interacting with the top and bottom air-glass-sample interfaces.  I make
-a simple check to ensure that the the indices are different before
-calculating the bottom reflection.  Most of the time the |r1==r2|,
+a simple check to ensure that the indices are different before
+calculating the bottom reflection.  Most of the time |r1==r2|,
 but there are always those annoying special cases.
 
 Both reflections are for light that is inside the sample, because they
@@ -109,7 +109,7 @@ differs from the reflection of light arriving from the air.
 
 @ Bad values for the unscattered transmission are those that
 are non-positive, those greater than one, and those greater than
-are possible in a non-absorbing medium, i.e.,
+is possible in a non-absorbing medium, i.e.,
 $$
 T_c > {t_1 t_2 \over1-r_1r_2}
 $$
@@ -123,7 +123,7 @@ optical thickness to the natural values in these cases.
     if (Tu >= t1 * t2 / (1 - r1 * r2))
         return (0.001);
 
-@ If either |r1| or |r2==0| then things are very simple
+@ If either |r1==0| or |r2==0|, then things are very simple
 because the sample does not sustain multiple internal reflections
 and the unscattered transmission is
 $$
@@ -140,8 +140,8 @@ $$
         return (-mu_in_slab*log(Tu / t1 / t2));
 
 
-@ Well I kept putting it off, but now comes the time to solve
-the following equation for |b|
+@ Well, I kept putting it off, but now comes the time to solve
+the following equation for |b|:
 $$
 T_c = {t_1 t_2\exp(-b/\nu)\over 1-r_1r_2 \exp(-2b/\nu)}
 $$
@@ -152,9 +152,9 @@ r_1r_2T_c x^2 + t_1 t_2 x -T_c =0
 $$
 Sufficient tests
 have been made above to ensure that none of the coefficients
-are exactly zero. However, it is clear that the leading quadratic term has
+are exactly zero.  However, it is clear that the leading quadratic term has
 a much smaller coefficient than the other two.  Since
-$r_1$ and $r_2$ are typically about four percent the product is
+$r_1$ and $r_2$ are typically about four percent, the product is
 roughly $10^{-3}$.  The collimated transmission can be very small
 and this makes things even worse.  A further complication is that
 we need to choose the only positive root.
@@ -232,14 +232,14 @@ int Measurements_Given(struct measure_type m)
 
 In several places, it is useful to know an {\it estimate\/} for the values of the
 reflection and transmission of the sample based on the measurements.  This
-routine provides such an estimate, but it currently ignores anything
+routine provides such an estimate, but it currently ignores any
 corrections that might be made for the integrating spheres.
 
 Good values are only really obtainable when |num_measures==3|, otherwise
 we need to make pretty strong assumptions about the reflection and transmission
 values.  If |num_measures<3|, then we will assume that no collimated light makes it all
 the way through the sample.  The specular reflection is then just that for a
-semi-infinite sample and $Tu=0$. If |num_measures==1|, then |Td| is also set
+semi-infinite sample and |tc=0|. If |num_measures==1|, then |td| is also set
 to zero.
 
 {\settabs\+\qquad\qquad&variable&\qquad description of variable&\cr%sample line
@@ -247,7 +247,7 @@ to zero.
 \+&|rc|  & primary or specular reflection\cr
 \+&|rd|  & diffuse or scattered reflection\cr
 \+&|tt|  & total transmission\cr
-\+&|tp|  & primary or unscattered transmission\cr
+\+&|tc|  & primary or unscattered transmission\cr
 \+&|td|  & diffuse or scattered transmission\cr}
 
 @<Prototype for |Estimate_RT|@>=
@@ -265,16 +265,16 @@ double *rd, double *rc, double *td, double *tc)
 }
 
 @ If there are three measurements then the specular reflection can
-be calculated pretty well.  If there are fewer then
+be calculated pretty well.  If there are fewer, then
 the unscattered transmission is assumed to be zero.  This is not
 necessarily the case, but after all, this routine only makes estimates
 of the various reflection and transmission quantities.
 
 If there are three measurements, the optical thickness of the sample
-is required.  Of course if there are three measurements then the
+is required.  Of course, if there are three measurements, then the
 illumination must be collimated and we can call |What_Is_B| to
 find out the optical thickness.  We pass this value to a routine
-in the \.{fresnel.h} unit and sit back and wait.
+in \.{ad\_frsnl.w} and sit back and wait.
 
 All the above is true if sphere corrections are not needed.
 Now, we just fob this off on another function.
@@ -285,7 +285,7 @@ Now, we just fob this off on another function.
 
 
 @ Finding the diffuse reflection is now just a matter of checking
-whether V1\% contains the specular reflection from the sample or
+whether |m_r| contains the specular reflection from the sample or
 not and then just adding or subtracting the specular reflection as
 appropriate.
 
@@ -313,7 +313,7 @@ transmission from the total transmission.
     *td = m.m_t - m.fraction_of_tu_in_mt * (*tc);
     *tt = *td + *tc;
 
-@ Collect debugging info here
+@ Collect debugging info here.
 
 @<Debug info for estimate RT@>=
     if (0 && Debug(DEBUG_SEARCH)) {
@@ -417,7 +417,7 @@ double gcalc2g(double gcalc)
     return g;
 }
 
-@ |b2bcalc| is used for the optical depth transformations
+@ |b2bcalc| is used for the optical depth transformations;
 it is the inverse of |bcalc2b|.  The relation is
 $$
 b_{calc} = \ln(b)
@@ -436,7 +436,7 @@ double b2bcalc(double b)
     return (log(b));
 }
 
-@ |bcalc2b| is used for the anisotropy transformations
+@ |bcalc2b| is used for the optical depth transformations;
 it is the inverse of |b2bcalc|.  The relation is
 $$
 b = \exp(b_{calc})
@@ -445,15 +445,15 @@ The only tricky part is to ensure that I don't exponentiate
 something big and get an overflow error.  In ANSI \Cee\
 the maximum value for $x$ such that $10^x$ is in the range
 of representable finite floating point numbers (for doubles)
-is given by |DBL_MAX_10_EXP|.  Thus if we want to know if
+is given by |DBL_MAX_10_EXP|.  Thus, to find out whether
 $$
 e^{b_{calc}} > 10^x
 $$
-or
+I test whether
 $$
 b_{calc}> x\ln(10) \approx 2.3 x
 $$
-and this is the criterion that I use.
+which is equivalent.
 
 @<Prototype for |bcalc2b|@>=
 double bcalc2b(double bcalc)

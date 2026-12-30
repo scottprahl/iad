@@ -24,12 +24,12 @@ normal illumination of several multiple scattering and absorbing layers.
 @*1 RT Layers.
 Sometimes you just need to know the total reflection and transmission from a
 target consisting of multiple layers.  This is the routine for you.  It adds
-a bunch of scattering and absorbing layers together which have the same index
-of refraction together.  The top and bottom are possibly bounded by glass slides.
+together a bunch of scattering and absorbing layers that have the same index
+of refraction.  The top and bottom are possibly bounded by glass slides.
 This is not particularly fast, but it should get the job done.
 
 |nlayers| specifies the number of different layers (not including possible glass
-slides above and below the composite sample.  The optical properties are passed in
+slides above and below the composite sample).  The optical properties are passed in
 three zero-based arrays of doubles.  For example |a[1]| is the albedo of the
 second layer.
 
@@ -146,7 +146,7 @@ that the quadrature angles will be chosen correctly.
     slab.cos_angle = 1.0;
 
 @ The composite layer initially has 0\% reflection and 100\% transmission.
-We fob the details on how this layer is created to the |RT_Matrices| which
+We fob the details of how this layer is created to |RT_Matrices|, which
 goes to the trouble to initialize |method| and call |Zero_Layer| for us.
 Finally, since this optical problem is not reversible (illumination from
 below gives a different answer), we need to initialize the upward matrices
@@ -182,8 +182,8 @@ gets all messed up.  The composite layer is in the 23 matrices.  This gets added
 to the top 01 boundary and should be labeled the 03 matrix.  Instead I use the
 already allocated 13 matrices.  This layer is then added to the bottom 34
 matrices and should result in 04 matrices, but once again I use the 23 matrices.
-Finally, the total reflectances and transmittances are calculated, so that all
-the remains is to free the allocated memory!  Not so hard after all.
+Finally, the total reflectances and transmittances are calculated, so all
+that remains is to free the allocated memory!  Not so hard after all.
 
 @<Add top and bottom boundaries@>=
 
@@ -225,7 +225,7 @@ the remains is to free the allocated memory!  Not so hard after all.
     free_dvector(T34, 1, n);
     free_dvector(T43, 1, n);
 
-@ This just returns the reflection and transmission for light travelling
+@ This just returns the reflection and transmission for light traveling
 downwards.  This is most often what is desired.
 
 @<Prototype for |RT_Layers|@>=

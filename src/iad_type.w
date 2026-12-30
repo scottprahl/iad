@@ -39,7 +39,7 @@ the header file \.{iad\_type.h} and nothing else.
 @d SMALL_A_CALC_VALUE            0.00001
 @d MAX_ABS_G                     0.999999
 
-@ Need error codes for this silly program
+@ We need error codes for this silly program.
 
 @d IAD_NO_ERROR                  0
 
@@ -230,9 +230,9 @@ typedef struct lost_history_type {
     double change[5];
 } IAD_lost_history_type;
 
-@ The idea of the structure |measure_type| is collect
+@ The idea of the structure |measure_type| is to collect
 all the information regarding a single measurement together
-in one spot.    No information regarding how the inversion
+in one spot.  No information regarding how the inversion
 procedure is supposed to be done is contained in this
 structure, unlike in previous incarnations of this program.
 
@@ -339,7 +339,7 @@ typedef struct invert_type {
 
     } IAD_invert_type;
 
-@ A few types that used to be enum's are now int's.
+@ A few types that used to be enums are now ints.
 
 @<Structs to export from IAD Types@>=
 

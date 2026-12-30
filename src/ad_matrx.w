@@ -3,7 +3,7 @@
 This is a part of the core suite of files for the adding-doubling
 program.  Not surprisingly, this program includes routines to
 manipulate matrices.  These routines require that the matrices
-be stored using the allocation scheme outline in {\it Numerical Recipes\/}
+be stored using the allocation scheme outlined in {\it Numerical Recipes\/}
 by Press {\it et al.}  I have spent some time optimizing the matrix
 multiplication routine |Matrix_Multiply| because roughly half the time
 in any adding-doubling calculation is spent doing matrix multiplication.
@@ -39,7 +39,7 @@ of size |n| by |n|.
 
 @ In this module I collect up information that needs to be written to
 the header file \.{ad\_matrx.h} so that other source files that want to
-make use of the function defined here will have the necessary declarations
+make use of the functions defined here will have the necessary declarations
 available.
 
 @(ad_matrx.h@>=
@@ -59,7 +59,7 @@ available.
 
 @*1 Simple Matrix Routines.
 
-@ |Copy_Matrix| replaces the matrix |B| by |A| 
+@ |Copy_Matrix| replaces the matrix |B| by |A|.
 
 @<Prototype for |Copy_Matrix|@>=
 void Copy_Matrix(int n, double **A, double **B)
@@ -77,7 +77,7 @@ void Copy_Matrix(int n, double **A, double **B)
   	*b_ptr++ = *a_ptr++;
 }
 
-@ |One_Minus| replaces the matrix A by 1-A 
+@ |One_Minus| replaces the matrix |A| by |1-A|. 
 @<Prototype for |One_Minus|@>=
 void One_Minus(int n, double **A)
 
@@ -113,7 +113,7 @@ void Transpose_Matrix(int n, double **a)
 	}
 }
 
-@ |Diagonal_To_Matrix| converts a diagonal array to a matrix
+@ |Diagonal_To_Matrix| converts a diagonal array to a matrix.
 @<Prototype for |Diagonal_To_Matrix|@>=
 void Diagonal_To_Matrix(int n, double *Diag, double **Mat)
 
@@ -151,8 +151,8 @@ void Right_Diagonal_Multiply(int n, double **A, double *B, double **C)
 			C[i][j] = A[i][j]*B[j];
 }
 
-@ |Left_Diagonal_Multiply| multiplies the diagonal matrix a by the matrix B, puts the
-  result in C. B and C can be the same matrix
+@ |Left_Diagonal_Multiply| multiplies the diagonal matrix |a| by the matrix |B| and puts the
+  result in |C|.  |B| and |C| can be the same matrix.
   
 @<Prototype for |Left_Diagonal_Multiply|@>=
 void Left_Diagonal_Multiply(int n, double *A, double **B, double **C)
@@ -167,8 +167,8 @@ void Left_Diagonal_Multiply(int n, double *A, double **B, double **C)
 			C[i][j] = A[i] * B[i][j];
 }
 
-@ |Matrix_Sum| adds the two matrices A and B, puts the result in C
-  The matrices need not be distinct
+@ |Matrix_Sum| adds the two matrices |A| and |B| and puts the result in |C|.
+  The matrices need not be distinct.
   
 @<Prototype for |Matrix_Sum|@>=
 void Matrix_Sum(int n, double **A, double **B, double **C)
@@ -195,7 +195,7 @@ void Matrix_Sum(int n, double **A, double **B, double **C)
 	the adding-doubling method are square and I did not want to pass three 
 	separate dimensions to this routine.
 	
-	The usual way matrix multiplication uses an algorithm something
+	Matrix multiplication usually uses an algorithm something
 	similar to looping over |i|, then |j|, then |k|, while accumulating
 	|C[i][j] += A[i][k] * B[k][j]|.
 
@@ -211,14 +211,14 @@ void Matrix_Sum(int n, double **A, double **B, double **C)
 	The innermost loop of the matrix multiplication routine
 	now only requires unit increments of the matrix pointers |C| and |B|.
 	
-	Explictly using pointers to the entries in the salient matrices makes
+	Explicitly using pointers to the entries in the salient matrices makes
 	this routine roughly 20\% faster than when the above implementation is
 	used.  Profiling of the code indicates that roughly 45\% of the time spent in an
  	adding-doubling calculation is spent in this one routine.  Therefore even a 
-	modest 20\% increase will translate to a ten percent improvement in performance.
+	modest 20\% increase will translate to a 10\% improvement in performance.
 
 	Finally, the algorithm can be improved to allow the pointers to
-	|A| and |C| to be the same.    This is sufficient to allow us to avoid 
+	|A| and |C| to be the same.  This is sufficient to allow us to avoid 
 	allocating an extra matrix here and there.  It can easily be adapted
 	to work with ``star'' multiplication by premultiplying using 
 	|Right_Diagonal_Multiply|.  The drawbacks are that a vector |D| must
@@ -281,7 +281,7 @@ void Matrix_Multiply(int n, double **A, double **B, double **C)
 	d_last =&D[n];
 	
 	@ There may be a better way of doing this, but I bet it would depend on specific
-	knowlege about how zero is stored in the computer.
+	knowledge about how zero is stored in the computer.
 	
 	@<Zero |D|@>=
 	d_ptr=d_start;
@@ -332,19 +332,19 @@ void Decomp(int n, double **A, double *condition, int *ipvt)
 @ |Decomp| decomposes a double matrix by Gaussian elimination and estimates the condition
  of the matrix.
   
-Use solve to compute solutions to linear systems
+Use |Solve| to compute solutions to linear systems.
  
 On input |n| is the order of the matrix and |A| is the matrix to be 
 triangularized. 
  
 On output |A| contains an upper triangular matrix $U$ and a permuted 
 version of a lower triangular matrix ${\bf I}-{\bf L}$ so that (permutation 
-matrix)*A=L*U.  |condition| is an estimate of the condition of |A|.  For the 
+matrix)$\cdot\bf A=L\cdot U$.  |condition| is an estimate of the condition of |A|.  For the 
 linear system $\bf A X=B$, changes in |A| and |B| may cause changes 
-condition times as large in $X$.  If |condition+1.0 = condition|, |A| is 
+|condition| times as large in $X$.  If |condition+1.0 = condition|, |A| is 
 singular to working precision.  |condition| is set to |1.0e32| if exact 
-singularity is detected.  |ipvt| is the pivot vector |ipvt(k)| is the index 
-of the kth pivot row |ipvt(n) = (-1)|$^{\rm (number of interchanges)}$
+singularity is detected.  |ipvt| is the pivot vector: |ipvt(k)| is the index 
+of the $k$th pivot row and |ipvt(n) = (-1)|$^{\rm (number of interchanges)}$.
 
 @<Definition for |Decomp|@>=
 	@<Prototype for |Decomp|@>
@@ -359,7 +359,7 @@ of the kth pivot row |ipvt(n) = (-1)|$^{\rm (number of interchanges)}$
 }
 
 @ This should probably be fixed to compute the inverse of a non-zero
-1by 1 matrix.
+1 by 1 matrix.
 
 @<Do |n==1| case @>=
 	ipvt[n] = 1;
@@ -435,11 +435,11 @@ void Solve(int n, double **A, double *B, int *ipvt)
 
 @
 This procedure finds the solution of the linear system $A X=B$
-Don't use if |Decomp| has found a singularity
+Don't use if |Decomp| has found a singularity.
 
-On input |n| is the order of matrix, |A| is the triangularized matrix 
-obtained form |Decomp|.  |B| is the right hand side vector and |ipvt| is
-the pivot vector obtained from |Decomp|
+On input |n| is the order of the matrix, |A| is the triangularized matrix 
+obtained from |Decomp|, |B| is the right-hand-side vector, and |ipvt| is
+the pivot vector obtained from |Decomp|.
   
 On output |B| is the solution vector $X$.
 
@@ -513,8 +513,8 @@ void Matrix_Inverse(int n, double **A, double **Ainv)
 void Left_Inverse_Multiply(int n, double **D, double **C, double **A)
 
 @ |Left_Inverse_Multiply| computes $\bfA=\bfC\cdot\bfD^{-1}$ where |A|, |C| 
-and |D| are all |n| by |n| matrices.  This is faster than inverting and 
-then multiplying by a factor of six.  Space for |A| should be allocated 
+and |D| are all |n| by |n| matrices.  This is six times faster than 
+inverting and then multiplying.  Space for |A| should be allocated 
 before calling this routine.
 The decomposition result is checked for singularity before any solve is
 attempted.  Each row of |C| is copied into the work vector, solved, and then
@@ -556,8 +556,8 @@ transpose.
 void Right_Inverse_Multiply(int n, double **D, double **C, double **A)
 
 @ |Right_Inverse_Multiply| computes $\bfA=\bfD^{-1}\cdot\bfC$ where |A|, |C| 
-and |D| are all |n| by |n| matrices.  This is faster than inverting and 
-then multiplying by a factor of six.  Space for |A| should be allocated 
+and |D| are all |n| by |n| matrices.  This is six times faster than 
+inverting and then multiplying.  Space for |A| should be allocated 
 before calling this routine.
 The decomposition result is checked for singularity before any solve is
 attempted.  Each column of |C| is copied into the work vector, solved, and

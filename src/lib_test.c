@@ -215,7 +215,7 @@ static void port_size_follows_the_diameter(void)
    bit-identical answers, since then the second Monte Carlo run is skipped and
    the reflection value is simply copied.
 
-   Handing the transmission sphere the reflection loss was the old behaviour,
+   Handing the transmission sphere the reflection loss was the old behavior,
    and it under-corrected by the full ratio below whenever the ports differed. */
 
 static void each_sphere_loses_through_its_own_port(void)

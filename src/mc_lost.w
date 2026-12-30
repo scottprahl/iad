@@ -607,7 +607,7 @@ static int cross_wall(double *x, double *y, double *u, double *v, double *w,
 }
 
 @ |leave_sample| decides what becomes of a photon that has just come out of the
-slide.  If it is further from the axis than the edge of the port, then it is under
+slide.  If it is farther from the axis than the edge of the port, then it is under
 the wall and is lost.  Otherwise it crosses the cylinder.
 One that comes back must get through the slide again.  It may
 reflect from the slide, and then it is leaving once more.

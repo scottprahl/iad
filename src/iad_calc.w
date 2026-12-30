@@ -558,28 +558,19 @@ double Two_Sphere_T(struct measure_type m,
 }
 
 @*1 Grid Routines.
-There is a long story associated with these routines.  I spent a lot of time
-trying to find an empirical function to allow a guess at a starting value for
-the inversion routine.  Basically nothing worked very well.  There were
-too many special cases and what not.  So I decided to calculate a whole bunch
-of reflection and transmission values and keep their associated optical
-properties linked nearby.
+There is a long story associated with finding a starting value for the inversion
+routine.  I spent a lot of time trying to find an empirical function that would allow
+a guess.  Basically nothing worked very well because there were too many special cases.
+So I decided to calculate a whole bunch of reflection and transmission values and keep
+their associated optical properties linked nearby.  The adaptive grid in
+\.{iad\_agrid.w} now does this.  The routines here save and restore the state of a
+calculation and find how far one set of optical properties is from the measurements.
 
-I did the very simplest thing.  I just allocate a matrix that is five columns wide.
-Then I fill every row with a calculated set of optical properties and observables.
-The distribution of values that I use could certainly use some work, but
-they currently work.
-
-SO... how does this thing work anyway?   There are two possible grids one for
-calculations requiring the program to find the albedo and the optical depth ($a$
-and $b$) and one to find the albedo and anisotropy ($a$ and $g$).  These grids
-must be allocated and initialized before use.
-
-@  This is a pretty important routine that should have some explanation.  The
-reason that it exists, is that we need some `out-of-band' information during
+@ This is a pretty important routine that should have some explanation.  The
+reason that it exists is that we need some ``out-of-band'' information during
 the minimization process.  Since the light transport calculation depends on
 all sorts of stuff (e.g., the sphere parameters) and the minimization routines
-just vary one or two parameters this information needs to be put somewhere.
+just vary one or two parameters, this information needs to be put somewhere.
 
 I chose the global variables |MM| and |RR| to save things in.
 
@@ -609,7 +600,7 @@ void Get_Calc_State(struct measure_type *m, struct invert_type *r)
     memcpy(r, &RR, sizeof(struct invert_type));
 }
 
-@ Routine to just figure out the distance to a particular a, b, g point
+@ Routine to just figure out the distance to a particular $(a,b,g)$ point.
 
 @<Prototype for |abg_distance|@>=
 void abg_distance(double a, double b, double g, guess_type *guess)
@@ -743,7 +734,7 @@ the usual call to |RT()| will result in the correct values for the
 reflectances.  The transmission values can then be calculated by
 swapping the top and bottom slides.
 
-Technically, the value of slab should be |const| but it is not so that
+Technically, the value of slab should be |const|, but it is not so that
 we don't pay a copying overhead whenever |flip| is false (the usual case).
 
 @<Prototype for |RT_Flip|@>=
@@ -774,7 +765,7 @@ void RT_Flip(int flip, int n, struct AD_slab_type * slab, double *UR1, double *U
 |Calculate_Distance| returns the distance between the measured
 values in |MM| and the calculated values for the current
 guess at the optical properties.  It
-assumes that the everything in the local variables |MM| and |RR| have
+assumes that everything in the local variables |MM| and |RR| has
 been set appropriately.
 
 @<Prototype for |Calculate_Distance|@>=
@@ -808,7 +799,7 @@ and the adaptive-grid ranking helpers.
 
 |Ru| and |Tu| refer to the unscattered (collimated) reflection and transmission.
 
-The only tricky part is to remember that the we are trying to match the
+The only tricky part is to remember that we are trying to match the
 measured values.  The measured values are affected by sphere parameters
 and light loss.  Since the values |UR1| and |UT1| are for an infinite slab
 sample with no light loss, the light loss out the edges must be subtracted.
@@ -908,13 +899,13 @@ properly account for the presence or absence of unscattered light.
 The total reflection from a slab may be broken down into light that has and has
 not been scattered.  The total reflectance for normal incidence on an infinite slab is
 denoted by van de Hulst by {\tt UR1}.  To track integrating sphere corrections, this
-is separated into scattered and  unscattered parts.
+is separated into scattered and unscattered parts.
 $$
 {\tt UR1} = R_\unscat + R_\scat
 $$
 {\tt UR1} is calculated from the current guess of optical properties, but we can also
-calculate $R_\unscat$ by setting $\mu_s=0$ which means that the albedo is zero. Assuming
-the incident power is $P_i$ then the scattered light in the sphere $P_{ss}$ and the
+calculate $R_\unscat$ by setting $\mu_s=0$, which means that the albedo is zero. Assuming
+the incident power is $P_i$, then the scattered light in the sphere $P_{ss}$ and the
 unscattered light in the sphere $P_{su}$ start as
 $$
 P_{ss} = ({\tt UR1} - R_\unscat) P_i
@@ -925,19 +916,19 @@ $$
 @ Light that is lost.
 
 In an experiment, the scattered light in the sphere will be reduced by any light that
-leaks out.  This is determined by doing a Monte Carlo simulation to determine ${\tt UR1}_\lost$
-or how much light is scattered within the sample and escapes outside the sphere. Since
+leaks out.  This is found with a Monte Carlo simulation that determines $R_\lost$, which is
+how much light is scattered within the sample and escapes outside the sphere. Since
 the only way that light may be lost is through scattering, this does not affect the
 unscattered fraction.
 
 The fraction of unscattered light collected by the sphere $f_\unscat$ is
-determined by the experimentalist. The unscattered reflected light can aligned so that
+determined by the experimentalist. The unscattered reflected light can be aligned so that
 it bounces off the sample and exits completely through the entrance port so that
 $f_\unscat=0$.  Alternatively, the beam may be incident on the sample at an
 angle so that the unscattered light will bounce and remain completely within
 the sphere so that $f_\unscat=1$.
 $$
-P_{ss} = ({\tt UR1} - {\tt UR1}_\unscat-R_\lost) P_i
+P_{ss} = ({\tt UR1} - R_\unscat-R_\lost) P_i
     \qquad\hbox{\it and}\qquad
 P_{su} =  f_\unscat R_\unscat P_i
 $$
@@ -945,22 +936,22 @@ $$
 @ Incident light that misses the sample.
 
 In an experiment, a fraction $f_\miss$ of the incident beam might miss the sample
-and hit the sphere wall instead.  In this case, both $R_{ss}$ and $R_{su}$ are affected.
-Typically the beam is much smaller than the sample and $f_\miss=0$, however sometimes
+and hit the sphere wall instead.  In this case, both $P_{ss}$ and $P_{su}$ are affected.
+Typically the beam is much smaller than the sample and $f_\miss=0$.  However, sometimes
 the beam diverges too much and some of the beam hits the wall. After hitting the sphere
-wall then $f_\miss r_w$ will be added to the scattered light in the sphere. However,
-now only $(1-f_\miss)$ hits the sample directly, both the scattered and
+wall, $f_\miss r_w P_i$ will be added to the scattered light in the sphere. However,
+now only $(1-f_\miss)$ hits the sample directly, so both the scattered and
 unscattered light in the sphere must be adjusted accordingly.  So in the
 unusual case of non-zero $f_\miss$, we have
 $$
-R_{ss} = (1-f_\miss) ({\tt UR1} - R_\unscat - {\tt UR1}_\lost)P_i + f_\miss r_w P_i
+P_{ss} = (1-f_\miss) ({\tt UR1} - R_\unscat - R_\lost)P_i + f_\miss r_w P_i
     \qquad\hbox{\it and}\qquad
-R_{su} = (1-f_\miss) f_\unscat R_\unscat P_i
+P_{su} = (1-f_\miss) f_\unscat R_\unscat P_i
 $$
 
 @ Reflectance with baffle.
 
-When a baffle blocks light from passing directly between the sample to the detector then
+When a baffle blocks light from passing directly from the sample to the detector,
 the light reflected by the sample must bounce once.  Some of the light will be
 reflected by the sphere walls, but some may be reflected by the third port. The
 weighted reflectance of the first bounce is
@@ -977,14 +968,14 @@ $$
 All unscattered reflectance that is collected must hit the sphere wall (otherwise it
 would exit through the entrance port and not be collected!).  This means
 that the correction in $r_\first$ for the entrance port is not needed and the
-unreflected light can just be multiplied by $r_w$
+unscattered light can just be multiplied by $r_w$
 $$
 P_{su} =  r_w (1-f_\miss) f_\unscat R_\unscat P_i
 $$
 The last step is to account for the sphere gain. The sample is held in the sample port
 and the entrance port is empty.  The total reflection for diffuse illumination of the
 sample is {\tt URU}.  This quantity must also be corrected for light that is not
-collected by the sphere ${\tt UR1}_\lost$.  The gain for such a sphere is
+collected by the sphere ${\tt URU}_\lost$.  The gain for such a sphere is
 $G({\tt URU}-{\tt URU}_\lost,0)$.  Finally,
 $$
 P_s = [a_d (1-r_d)] \cdot G({\tt URU}-{\tt URU}_\lost,0)\left[P_{ss}+P_{su}\right]
@@ -1012,7 +1003,7 @@ For a sphere without a baffle, light from the sample can reach the detector
 directly.  The first bounce is not needed, and $r_\first=s(a_s,\rdiffuse)$ for whatever is
 in the sample port.  Light that hits the wall first reaches everything in the sphere,
 so $r_\first$ is replaced by $r_\wall=1$ for $f_\miss r_w$ in all three equations above.
-We, of course, assume that the gain is calculated assuming that no baffle is present.
+Of course, the gain must be calculated assuming that no baffle is present.
 
 The incident power $P_i$ and the quantities in square brackets are identical for
 $P_s$, $P_\std$, and $P_0$ and cancel in the normalized reflection fraction
@@ -1020,7 +1011,7 @@ $$
 M_R = r_\std\cdot{P_s-P_0 \over P_\std - P_0}
 $$
 In addition, the entrance port is empty and therefore $r_t=0$ and can be omitted
-from the $r_\first$ calculation.  This leads to the following code for |M_R|
+from the $r_\first$ calculation.  This leads to the following code for |M_R|.
 
 @<Calc |M_R| for single beam sphere@>=
     double P_std, P, P_0, G, G_0, G_std, P_w, P_ss, P_su;
@@ -1071,7 +1062,7 @@ from the $r_\first$ calculation.  This leads to the following code for |M_R|
 Like in the reflection case, the total transmission can be split into unscattered transmission and
 scattered transmission,
 $$
-UT1=T_u + T_s
+{\tt UT1}=T_u + T_s
 $$
 We define $P_{ss}$ as the scattered light in the sphere and $P_{su}$ as the unscattered
 light in the sphere for an incident power $P_i$
@@ -1087,7 +1078,7 @@ in the sphere) is typically filled with a known standard. However, the third por
 might also be left open so that all the unscattered light exits and only scattered
 light is collected.  If the port is closed $f_\unscat=1$ and if it is open $f_\unscat=0$.
 
-The scattered light will be reduced by {\tt UT1}$_\lost$, including this lost light gives
+The scattered light will be reduced by $T_\lost$.  Including this lost light gives
 $$
 P_{ss} = ({\tt UT1} - T_u - T_\lost)P_i
     \qquad\hbox{\it and}\qquad
@@ -1112,7 +1103,7 @@ $$
 The last step is to account for the sphere gain. The sample is held in the sample port
 and the third port reflects $r_t$.  The total reflection for diffuse illumination of the
 sample is {\tt URU}.  This quantity must also be corrected for light that is not
-collected by the sphere ${\tt UR1}_\lost$.  The gain for such a sphere is
+collected by the sphere ${\tt URU}_\lost$.  The gain for such a sphere is
 $G({\tt URU}-{\tt URU}_\lost,r_t)$.  Finally,
 $$
 P_s = G({\tt URU} - {\tt URU}_\lost, r_t) (P_{ss}+P_{su})
@@ -1200,14 +1191,14 @@ hitting the reference standard first.  The dual beam measurement
 should report the ratio of these two reflectance measurements, thereby
 eliminating the need to calculate the sphere gain.
 
-The only correction that needs to be made have already been made, namely
+The only corrections that need to be made have already been made, namely
 subtracting the |UR1| or |UT1| lost light and also accounting for whether
 or not unscattered light is collected.
 
 Originally, I had a bunch of calculations trying to account for light
 that hits the sphere wall first.  Since the exact details of how a
-dual beam spectrometer reports its measurements is unknown, it makes
-no sense to try and account for it.
+dual beam spectrometer reports its measurements are unknown, it makes
+no sense to try to account for it.
 
 If the ports have walls, then the beam that hits the standard loses some light too.  This assumes that the
 sample and the standard are in ports with the same wall.
@@ -1222,7 +1213,7 @@ sample and the standard are in ports with the same wall.
 
 @*2 Double integrating spheres.
 
-@ When two integrating spheres are present then the
+@ When two integrating spheres are present, then the
 double integrating sphere formulas are slightly more complicated.
 
 The normalized sphere measurements for two spheres are
@@ -1420,7 +1411,7 @@ double Find_B_fn(double x)
     return deviation;
 }
 
-@ The scattering coefficient is either known, or it follows from a known
+@ The scattering coefficient is either known or follows from a known
 reduced scattering coefficient and the anisotropy, $\mu_s=\mu_s'/(1-g)$.
 
 @<Prototype for |Scattering_Depth|@>=
@@ -1493,11 +1484,11 @@ double Find_BG_fn(double x[])
     return deviation;
 }
 
-@ For this function the first term |x[1]| will contain the value of
-$\mu_s d$, the second term will contain the anisotropy.  Of course the
+@ For this function, the first term |x[1]| will contain the value of
+$\mu_s d$, and the second term will contain the anisotropy.  Of course the
 first term is in the bizarre calculation space and needs to be
-translated back into normal terms before use.  We just at the scattering
-back on and voil{\'a} we have a useable value for the optical depth.
+translated back into normal terms before use.  We just add the scattering
+back on and voil\`a we have a usable value for the optical depth.
 
 @<Prototype for |Find_BaG_fn|@>=
 double Find_BaG_fn(double x[])
@@ -1540,8 +1531,8 @@ double Find_BsG_fn(double x[])
 }
 
 @ Routine to figure out if the light loss exceeds what is
-physically possible.  Returns the descrepancy betweent the
-current values and the maximum possible values for the the
+physically possible.  Returns the discrepancy between the
+current values and the maximum possible values for the
 measurements |m_r| and |m_t|.
 
 @<Prototype for |maxloss|@>=

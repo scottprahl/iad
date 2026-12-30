@@ -36,13 +36,13 @@ a Monte Carlo implementation of fiber illumination.  The way that this works is
 to divide the integration over angles into two or three pieces.  A separate 
 quadrature is done over each integration range.  For example if $\nu_{\hbox{cone}}$
 is the cosine of the cone angle and there are no index of refraction changes that
-need to accounted for, then 
+need to be accounted for, then
 $$
 \int_0^1A(\nu,\nu') B(\nu',\nu'')\,d\nu'  =
           \int_0^{\nu_{\rm cone}}A(\nu,\nu') B(\nu',\nu'')\,d\nu' +
              \int_{\nu_{\rm cone}}^1 A(\nu,\nu') B(\nu',\nu'')\,d\nu' .
 $$
-otherwise one needs to include the critical angle as a special point in the
+Otherwise, one needs to include the critical angle as a special point in the
 integration and the integration becomes
 $$
 \eqalign{\int_0^1A(\nu,\nu') B(\nu',\nu'')\,d\nu'  &=
@@ -226,7 +226,7 @@ and the sum reduces term by term to |Sp_RT| --- so the full cone agrees with
         return;
     }
 
-@ Create the matrices needed for the top and bottom
+@ Create the matrices needed for the top and bottom.
 @<|RT_Cone| Allocate and generate top and bottom boundaries@>=
     R01 = dvector(1, n);
     R10 = dvector(1, n);
@@ -243,11 +243,11 @@ and the sum reduces term by term to |Sp_RT| --- so the full cone agrees with
 
 @ Here the layer numbering is pretty consistent.  The top slide is 01, the
 scattering layer is 12, and the bottom slide is 23.  Light going from the top
-of the slide to the bottom of the scattering layer is 02 and similarly light
+of the slide to the bottom of the scattering layer is 02, and similarly, light
 going all the way through is 03.
 
 The only tricky part is that the definitions of |UR1| and |URU| have changed
-from their usual definitions.  When |use_cone==OBLIQUE| then |UR1| refers to 
+from their usual definitions.  When |use_cone==CONE|, then |UR1| refers to 
 the light reflected back
 into the specified cone for normal irradiance and |URU| is for light reflected
 back into the cone for light incident uniformly at all angles within that cone.
@@ -305,7 +305,7 @@ total amount of light reflected back for light incident only at the cone angle.
     free_dvector(T23, 1, n);
 
 @ Simple wrapper that avoids data structures.  As with the other |ez_RT|
-routines the slides refract but do not absorb: no slide optical depth can be
+routines, the slides refract but do not absorb: no slide optical depth can be
 passed and both are set to zero below.  Call |RT_Cone| with a filled-in
 |AD_slab_type| when the slides absorb.
 

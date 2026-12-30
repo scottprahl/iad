@@ -5,15 +5,15 @@ in reflection and transmission when a small change in the absorption
 coefficient is made.  Specifically, the absorption coefficient will
 change from $\mu_a$ to $\mu_a+\mu_a\Delta$.  
 
-The program reads and input file that contains the optical properties
-of the slab.  The output file will have the same name, but appended
-by ``.out'' and contain the change in the reflection and transmission 
+The program reads an input file that contains the optical properties
+of the slab.  The output file will have the same name, but with
+``.out'' appended, and contain the change in the reflection and transmission
 calculated for normal irradiance using 8 quadrature points.
 
 Note that the streams get redirected so that I can use the standard
 streams for reading, writing, and error messages.
 
-@ The program begins here  
+@ The program begins here.
 
 @(ad_main.c@>=
 
@@ -134,7 +134,7 @@ of the bottom slide.  The slides are assumed to have no absorption.
         printf("%9.5f \t%9.5f \t%9.5f \t%9.5f\n", R1,T1,URU,UTU);
     }
 
-@ use the |getopt| to process options.
+@ Use |getopt| to process options.
 
 @<Handle options@>=
 {
@@ -210,7 +210,7 @@ of the bottom slide.  The slides are assumed to have no absorption.
 }
 
 
-@ Make sure that the file is not named '-' and warn about too many files
+@ Make sure that the file is not named '-' and warn about too many files.
 
 @<Prepare file for reading@>=
     if (argc > 1) {
@@ -230,7 +230,7 @@ of the bottom slide.  The slides are assumed to have no absorption.
             g_out_name=strdup_together(argv[0],".rt");
     }
     
-@ Take care of all the output files
+@ Take care of all the output files.
 
 @<Prepare file for writing@>=
 
@@ -295,7 +295,7 @@ static void print_usage(void)
     fprintf(stdout, "Report bugs to <scott.prahl@@oit.edu>\n\n");
 }
 
-@ returns a new string consisting of s+t
+@ Return a new string consisting of |s+t|.
 @<stringdup together function@>=
 static char *  strdup_together(char *s, char *t)
 {
@@ -348,7 +348,7 @@ static double my_strtod(const char *str)
     return val;
 }
 
-@ Make sure that the input values are correct
+@ Make sure that the input values are correct.
 @<validate slab function@>=
 static void validate_slab(struct AD_slab_type slab, int nstreams, int machine)
 {

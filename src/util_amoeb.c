@@ -1,4 +1,4 @@
-/* Nelder-Mead simplex optimiser — scipy-compatible implementation.
+/* Nelder-Mead simplex optimizer — scipy-compatible implementation.
  *
  * Replaces the Numerical Recipes amoeba() with the algorithm used by
  * scipy.optimize.minimize(..., method='Nelder-Mead').  Key differences

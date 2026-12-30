@@ -143,7 +143,7 @@ static void find_properties(struct measure_type m, struct invert_type *r)
 
 @ The measurements were checked before the search, so |r->error| is |IAD_NO_ERROR| or, if the search
 hit the iteration limit, |IAD_TOO_MANY_ITERATIONS|.
-A search that stops early without a match is labelled |IAD_SEARCH_STALLED|
+A search that stops early without a match is labeled |IAD_SEARCH_STALLED|
 by the caller, since only the caller knows whether the Monte Carlo
 lost-light loop was involved.
 
@@ -162,7 +162,7 @@ single routine |measure_OK| to do just this.
 
 @ Now I fob the real work off to the unconstrained minimization
 routines.  Ultimately, I would like to replace all these by constrained
-minimization routines.  Actually the first five already are constrained.
+minimization routines.  Actually, the first five already are constrained.
 The real work will be improving the last five because these are 2-D
 minimization routines.
 
@@ -224,7 +224,7 @@ if (!r->found && r->final_distance < r->tolerance) {
 @ The boundary clamp, for example |a=1| pure scattering, may have set a
 valid |final_distance| even after the amoeba hit its iteration limit.
 
-@ This is to support -x 1
+@ This is to support \.{-x 1}.
 
 @<Print basic sphere and MC effects@>=
 if (Debug(DEBUG_A_LITTLE)) {
@@ -262,7 +262,7 @@ if (Debug(DEBUG_A_LITTLE)) {
 
 @*1 Monte Carlo light loss.
 Use Monte Carlo to figure out how much light leaks out.  We use
-the sphere corrected values as the starting values and only do try
+the sphere corrected values as the starting values and only try
 Monte Carlo when spheres are used and the first inverse calculation
 converged without error.  The sphere parameters must be known because
 otherwise the beam size and the port size are unknown.
@@ -487,7 +487,7 @@ accounted for --- and the gap between that and the measurements is the
 failure, in numbers.
 
 The error code is not restored either.  The row still says why the loop
-failed --- the status letter is unchanged --- so the numbers are labelled as
+failed --- the status letter is unchanged --- so the numbers are labeled as
 the last good estimate rather than passed off as a converged answer.
 
 @<Fall back on the last fit that worked@>=
@@ -571,7 +571,7 @@ sample it dips first, running 0.0426, 0.0426, 0.0423, 0.0411 before turning
 and climbing to 0.19 --- because the specular reflection that dominates a
 nearly clear sample fades faster than scattering replaces it.  Bisecting on
 |M_R| would land anywhere in that dip.  So the thickness comes from |M_T|
-alone and |M_R| is merely evaluated there, with neighbours either side checked
+alone and |M_R| is merely evaluated there, with neighbors either side checked
 to confirm |M_R| really is climbing at that thickness before any conclusion is
 drawn from it.
 
@@ -1057,7 +1057,7 @@ $\mu_s$ give both |a| and |b|.
 \item{2.} The unscattered transmission gives |b|, and so does a sample that transmits nothing.
 
 \item{3.} Count what is left.  If there are too many unknowns then assume that the
-scattering is isotropic, and after that that the sample is infinitely thick.
+scattering is isotropic, and after that, that the sample is infinitely thick.
 
 The file \.{docs/search\_cases.md} has a table with every case.
 
@@ -1422,7 +1422,7 @@ void Initialize_Result(struct measure_type m, struct invert_type *r, int overwri
     r->mc_simplex_b_step = 0.0;
     r->mc_simplex_g_step = 0.0;
 
-@ The defaults might be handy
+@ The defaults might be handy.
 
 @<Fill |r| with reasonable values@>=
     if (overwrite_defaults) {
@@ -1438,7 +1438,7 @@ void Initialize_Result(struct measure_type m, struct invert_type *r, int overwri
     }
 
 
-@ It is necessary to set up the slab correctly so, I stuff reasonable
+@ It is necessary to set up the slab correctly, so I stuff reasonable
 values into this record as well.
 
 A slide of zero thickness is no slide at all, whatever index it was given, so
@@ -1481,7 +1481,7 @@ that the reflection and transmission include specular reflection and that
 the transmission also include unscattered transmission.
 
 Other assumptions are that the top and bottom slides have the same
-index of refraction, that the illumination is collimated.  Of course
+index of refraction and that the illumination is collimated.  Of course
 no sphere parameters are included.
 
 @<Prototype for |ez_Inverse_RT|@>=
@@ -1599,7 +1599,7 @@ void Initialize_Measure(struct measure_type *m)
 and |M_T| without doing the whole inversion process.  It
 seems odd that this does not exist yet.
 
-The values for the lost light |m.lost_r.diffuse| etc., should be
+The values for the lost light |m.lost_r.diffuse|, etc., should be
 calculated before calling this routine.
 
 @<Prototype for |Calculate_MR_MT|@>=
@@ -1650,7 +1650,7 @@ the sphere efficiency is much worse for the glass than for
 the white standard.
 
 If a |default_b| is specified then that determines the collimated
-transmission even when a |m_u| measurement is available.
+transmission even when an |m_u| measurement is available.
 
 @<Prototype for |Calculate_Minimum_MR|@>=
 void Calculate_Minimum_MR(struct measure_type m,

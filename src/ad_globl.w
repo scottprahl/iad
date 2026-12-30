@@ -5,7 +5,7 @@ Changed version to reflect bug fix in the Fresnel routine section.
 Revised in May 1995 to allow slides to absorb and various modifications
 to improve the way that the file looks.
 
-Revision May 1996 to remove uninitialized tfluence
+Revision May 1996 to remove uninitialized tfluence.
 
 Revision May 1998 to improve |wrarray|.
 
@@ -41,8 +41,8 @@ Revision May 1998 to improve |wrarray|.
 
 @*1 Constants.
 
-This is Version 2.0.0 of the adding-doubling code.  (The inverse adding-doubling
-code may have a different version number.)
+The adding-doubling and inverse adding-doubling programs share one version
+number.  It is in \.{version.h}.
 
 @ The number of quadrature points determines how accurately the integrals
 are performed.  Larger numbers of quadrature points lead to more accurate
@@ -51,7 +51,7 @@ time is proportional to $n^3$ or $n^2\ln n$ because an $n\times n$ matrix
 must be inverted.
 
 For most practical
-purposes four quadrature points is plenty.  However, if you need very accurate reflection and
+purposes four quadrature points are plenty.  However, if you need very accurate reflection and
 transmission values, then increase the number of quadrature points.  For example,
 if you want to verify a Monte Carlo implementation, then just crank the number
 up to 16 or 32 and you are almost certain to get 5 significant digits in your
@@ -87,7 +87,7 @@ after Martin Hammer who requested it.
 
 @d MARTIN_HAMMER 1
 
-@ And finally something for whether the light is conical or oblique
+@ And finally something for whether the light is conical or oblique.
 
 @d CONE      1
 @d OBLIQUE   0
@@ -96,7 +96,7 @@ after Martin Hammer who requested it.
 
 The fundamental structure for an adding-doubling calculation keeps all the
 details of the optical properties of the sample together.  The sample is
-bounded by a glass slide above and below.  The glass slides have indicies
+bounded by a glass slide above and below.  The glass slides have indices
 of refraction |n_top_slide| and |n_bottom_slide|.  The glass slides may
 absorb light, in which case |b_top_slide| or |b_bottom_slide| may be non-zero.
 
@@ -130,8 +130,8 @@ typedef struct AD_method_type {
 } method_type;
 
 @ The |Martin_Hammer| variable only exists to print internal
-results when testing.  Its only a integer and doesn't take
-up much space so here it is.
+results when testing.  It's only an integer and it doesn't take
+up much space, so here it is.
 
 @<Global variables for adding-doubling@>=
     #define AD_GLOBAL_SOURCE
@@ -153,7 +153,7 @@ up much space so here it is.
     #endif
 
 @*1 Global routines.
-My standard error handler
+My standard error handler.
 @<Prototype for |AD_error|@>=
     void AD_error(char error_text[])
 
@@ -191,13 +191,13 @@ on the air side of the slab,
 $$
 \hbox{UR1} \equiv \int_\mu^1 R(\nu',1) \,2\nu'd\nu'
 $$
-Similarly for irradiance characterized by diffuse light within a cone
-one can calculate the amount of reflectance returing within that cone
+Similarly, for irradiance characterized by diffuse light within a cone
+one can calculate the amount of reflectance returning within that cone
 as
 $$
 \hbox{URU} \equiv n^2 \int_\mu^1 \int_0^1 R(\nu',\nu'') 2\nu'd\nu'\, 2\nu''\,d\nu''
 $$
-where, $n^2$ term is to account for the $n^2$ law of radiance.
+where the $n^2$ term is to account for the $n^2$ law of radiance.
 
 @<Prototype for |URU_and_UR1_Cone|@>=
 void URU_and_UR1_Cone(int n, double n_slab, double mu, double **R, double *URU, double *UR1)
@@ -229,20 +229,19 @@ void URU_and_UR1_Cone(int n, double n_slab, double mu, double **R, double *URU, 
     *URU *= n_slab * n_slab / (1 - mu * mu);
 }
 
-@ Figure out the reflection for oblique irradiance returning from a layer
+@ Figure out the reflection for oblique irradiance returning from a layer.
 Note that |mu| is the cosine of the angle that the cone makes
 with the normal to the slab in air,
 $$
 \hbox{URx} = \int_\mu^1 R(\nu',\mu) 2\nu'\,d\nu'
 $$
 For diffuse irradiance over the cone, the total flux back |URU| is somewhat
-arbitrarily chosen as the that flux returning in the same cone.  Specifically
-as
+arbitrarily chosen as the flux returning in the same cone.  Specifically,
 $$
 \hbox{URU} = n^2 \int_\mu^1 \int_\mu^1 R(\nu',\nu'') 2\nu'\,d\nu' 2\nu''\,d\nu''
 $$
-where, $n^2$ term is to account for the $n^2$ law of radiance. (If you want
-the total flux returning within a cone for uniform diffuse illumination then
+where the $n^2$ term is to account for the $n^2$ law of radiance. (If you want
+the total flux returning within a cone for uniform diffuse illumination, then
 use |URU_and_UR1_Cone|.)
 
 @<Prototype for |URU_and_URx_Cone|@>=

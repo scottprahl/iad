@@ -2,14 +2,14 @@
 
 @** Main Program.
 
-Here is a quick program that I put together on the 22 May 1998 to 
+Here is a quick program that I put together on 22 May 1998 to 
 calculate the matrices for my chapter in AJ's book.
 
 To generate intermediate matrices in the calculation of the 
 initial layer thickness, one must uncomment the |define| for
 |MARTIN_HAMMER| in \.{ad\_globl.w}.
 
-This cweb file generates the C source file named \.{ad\_chapter.c}
+This cweb file generates the C source file named \.{ad\_chapter.c}.
 @(ad_chapter.c@>=
 
 #include <stdio.h>

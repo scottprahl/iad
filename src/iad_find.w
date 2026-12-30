@@ -219,7 +219,7 @@ This is the most common case.
     @<Put final values in result@>@;
 }
 
-@ To use the simplex algorithm, we need to vectors and a matrix.
+@ To use the simplex algorithm, we need two vectors and a matrix.
 @<Allocate local simplex variables@>=
     int i;
     double *x, *y, **p;
@@ -304,7 +304,7 @@ This is the most common case.
     r->found = (r->tolerance > r->final_distance);
     Set_Calc_State(m, *r);
 
-@ Since we allocated these puppies, we got to get rid of them.
+@ Since we allocated these puppies, we have to get rid of them.
 @<Free simplex data structures@>=
     free_dvector(x,1,2);
     free_dvector(y,1,3);
@@ -411,7 +411,7 @@ static double best_optical_depth(double (*f)(double), struct invert_type *r)
 @*1 Searching along the anisotropy.
 Four searches vary the anisotropy together with one other value: |a|, |b|, $\mu_a d$, or $\mu_s d$.
 The simplex usually finds the answer, but there are two problems.  It can get stuck
-where $g$ is close to $\pm1$.  And often two samples match the measurements exactly, one that scatters forward
+where $g$ is close to $\pm1$.  Often two samples match the measurements exactly, one that scatters forward
 and one that scatters backward.  Samples that scatter backward are rare, and yet the simplex finds whichever is closer
 to its first guess.
 
@@ -615,7 +615,7 @@ static double known_error_in_mr(double g)
 @*1 Fixed Absorption and Anisotropy.
 Typically, this routine is called when the absorption coefficient is
 known, the anisotropy is known, and the physical thickness of the sample
-is known.  This routine calculates the varies the scattering coefficient
+is known.  This routine varies the scattering coefficient
 until the measurements are matched.
 
 This was written for Ted Moffitt to analyze some intralipid data.  We
@@ -625,7 +625,7 @@ thickness.  We did not make reflection measurements because the light source
 diverged too much, and we could not make reflection measurements easily.
 
 In retrospect, we could have made URU measurements by illuminating the wall
-of the integrating sphere.  However, these diffuse type of measurements are
+of the integrating sphere.  However, these diffuse types of measurements are
 very difficult to make accurately.
 
 This is tricky only because the value in |slab.b| is used to hold the
@@ -672,7 +672,7 @@ value of |ba| or $d \cdot \mu_a$ when the |Find_Bs_fn| is used.
 @*1 Fixed Absorption and Scattering.
 Typically, this routine is called when the scattering coefficient is
 known, the anisotropy is known, and the physical thickness of the sample
-is known.  This routine calculates the varies the absorption coefficient
+is known.  This routine varies the absorption coefficient
 until the measurements are matched.
 
 This is tricky only because the value in |slab.b| is used to hold the
@@ -721,7 +721,7 @@ Typically, this routine is called when the optical thickness is assumed
 infinite.  However, it may also be called when the optical thickness is
 assumed to be fixed at a particular value.  Typically the only reasonable
 situation for this to occur is when the diffuse transmission is non-zero
-but the collimated transmission is zero.  If this is the case then there is
+but the collimated transmission is zero.  If this is the case, then there is
 no information in the collimated transmission measurement and there
 is no sense even using it because the slab is not infinitely thick.
 
@@ -908,7 +908,7 @@ completely.  Then the only question is how well they match the other measurement
 
 We can get here a couple of different ways.
 
-First there can be three real measurements, i.e., $t_c$ is not zero,
+First, there can be three real measurements, i.e., $t_c$ is not zero;
 in this case we want to fix $b$ based on the $t_c$ measurement.
 
 Second, we can get here if a default value for $b$ has been set.
@@ -1139,12 +1139,12 @@ simplex for later use if needed.
     }
 
 @*1 Fixed Scattering.
-Here I assume that a constant $b_s$,
+Here I assume that we have a constant $b_s$,
 $$
 b_s = \mu_s d
 $$
 where $d$ is the physical thickness of the sample and $\mu_s$ is
-of course the absorption coefficient.  This is just like
+of course the scattering coefficient.  This is just like
 |U_Find_BG| except that $b_a=\mu_a d$ is varied instead of
 $b$.
 

@@ -35,7 +35,7 @@ calculate Fresnel reflection.
 
  |Cos_Critical_Angle| calculates the cosine of the critical angle.
 If there is no critical angle then 0.0 is returned (i.e., $\cos(\pi/2)$).
-Note that no trigonmetric functions are required.
+Note that no trigonometric functions are required.
 Recalling Snell's law
 $$
 n_i \sin\theta_i = n_t\sin\theta_t
@@ -75,15 +75,15 @@ where $n=n_t/n_i$.
 
 |Cos_Snell| returns the cosine of the angle that the light propagates through
 a medium given the cosine of the angle of incidence and the indices of refraction.
-Let the cosine of the angle of incidence be $\mu_t$, the transmitted cosine as $\mu_t$,
-the index of refraction of the incident material $n_i$ and that of the transmitted material
+Let the cosine of the angle of incidence be $\mu_i$, the transmitted cosine be $\mu_t$,
+the index of refraction of the incident material be $n_i$ and that of the transmitted material
 be $n_t$.
 
 Snell's law states
 $$
 n_i \sin\theta_i= n_t \sin\theta_t
 $$
-but if the angles are expressed as cosines, $\mu_i=\cos\theta_i$ then
+but if the angles are expressed as cosines, $\mu_i=\cos\theta_i$, then
 $$
 n_i \sin(\cos^{-1}\mu_i)=n_t \sin(\cos^{-1}\mu_t)
 $$
@@ -96,14 +96,14 @@ and the above becomes
 $$
 \mu_t = \sqrt{1-(n_i/n_t)^2 (1-\mu_i^2)}
 $$
-and no trigonmetric calls are necessary.  Hooray!
+and no trigonometric calls are necessary.  Hooray!
 
-A few final notes.  I check to make sure that the index of refraction of
+A few final notes.  I check to make sure that the index of refraction
 changes before calculating a bunch of stuff.  This routine should
 not be passed incident angles greater
 than the critical angle, but I shall program defensively and test
 to make sure that the argument of the |sqrt| function is non-negative.
-If it is, then I return $\mu_t=0$ i.e., $\theta_t=90^\circ$.
+If it is, then I return $\mu_t=0$, i.e., $\theta_t=90^\circ$.
 
 I also pretest for the common but trivial case of normal incidence.
 
@@ -133,7 +133,7 @@ I also pretest for the common but trivial case of normal incidence.
 |Fresnel| calculates the specular reflection for light incident at
 an angle $\theta_i$ from the normal (having a cosine equal to $\mu_i$)
 in a medium with index of
-refraction |n_i| onto a medium with index of refraction |n_t| .
+refraction |n_i| onto a medium with index of refraction |n_t|.
 
 The usual way to calculate the total reflection for unpolarized light is
 to use the Fresnel formula
@@ -221,11 +221,11 @@ In many tissue optics problems, the sample is constrained by a piece of glass
 creating an air-glass-tissue sequence.
 The adding-doubling formalism can calculate the effect that the layer of glass will
 have on the radiative transport properties by including a layer for the glass-tissue
-interface and a layer for the air-glass interface.  However, it is simpler to find net
+interface and a layer for the air-glass interface.  However, it is simpler to find the net
 effect of the glass slide and include only one layer for the glass boundary.
 
 The first time I implemented this routine, I did not include multiple internal
-reflections.  After running test cases, it soon became apparent that  the
+reflections.  After running test cases, it soon became apparent that the
 percentage errors were way too
 big for media with little absorption and scattering.  It is not hard to find the
 result for the reflection from a non-absorbing glass layer (equation A2.21
@@ -237,13 +237,13 @@ Here $r_1$ is the reflection at the air-glass interface and $r_2$ is the
 reflection at the glass-sample interface.
 
 There is one pitfall in calculating $r_g$.  When the angle
-of incidence exceeds the critical angle then the formula above causes
-division by zero.  If this is the case then $r_1=1$ and can easily
+of incidence exceeds the critical angle, then the formula above causes
+division by zero.  If this is the case, then $r_1=1$, which can easily
 be tested for.
 
 To eliminate unnecessary computation, I check to make sure that
 it really is necessary to call the |Fresnel| routine twice.
-It is noteworthy that the formula for $r_g$ works correctly if the
+It is noteworthy that the formula for $r_g$ works correctly if
 the first boundary is not totally reflecting but the second one is.
 Note that $\mu_g$ gets calculated twice
 (once in the first call to |Fresnel| and once directly).
@@ -297,11 +297,11 @@ $$
 t = {(1-r_1) (1-r_2) \exp(-b/\mu_g)  \over 1 - r_1  r_2 \exp(-2b/\mu_g)}
 $$
 
-There are two potential pitfalls in the calculation.  The first is
-when the angle of incidence exceeds the critical angle then the formula above causes
+There are two potential pitfalls in the calculation.  First,
+when the angle of incidence exceeds the critical angle, the formula above causes
 division by zero.  If this is the case, |Fresnel| will return $r_1=1$ and
-this routine responds appropriately.  The second case is when the optical
-thickness of the slide is too large.
+this routine responds appropriately.  Second, the optical
+thickness of the slide may be too large.
 
 I don't worry too much about optimal coding, because this routine does
 not get called all that often and also because |Fresnel| is pretty good
@@ -342,7 +342,7 @@ I also check to make sure that the exponent is not too small.
 }
 
 
-@*1 Unscattered refl and trans for a sample.
+@*1 Unscattered reflection and transmission for a sample.
 
 @ |Sp_mu_RT_Flip| finds the reflectance to incorporate flipping of the sample.  This
 is needed when the sample is flipped between measurements.
@@ -359,7 +359,7 @@ unscattered transmittance through a stratified stack is reciprocal: it does
 not matter which face the light enters.
 Reflectance is not reciprocal, which is exactly why both routines keep it
 from the unflipped call.  The branch is therefore correct, and correctly a
-no-op.  It is left in place so that the modelling assumption stays visible.
+no-op.  It is left in place so that the modeling assumption stays visible.
 
 |RT_Flip| is different.  Total transmittance |UT1| does depend on which face the beam
 enters when the slides differ, although only by about 0.001.
@@ -419,7 +419,7 @@ division by zero.
 
 It turns out that I found a small error in this code fragment.  Basically
 I misunderstood what one of the values in \.{float.h} represented.  This
-version is now correct
+version is now correct.
 
 @<Calculate |beer|@>=
     mu_slab=Cos_Snell(1.0, mu, n_slab);
@@ -456,7 +456,7 @@ I can just plug into the formula after making sure that it is really necessary.
 The denominator cannot be zero since I know |r_top<1| and
 that |r_bottom| and |beer| are less than or equal to one.
 
-The bug that was fixed was in the calculated reflection.  I omitted a $r_{\rm bottom}$
+The bug that was fixed was in the calculated reflection.  I omitted an $r_{\rm bottom}$
 in the numerator of the fraction used to calculate the reflection.
 
 @<Calculate |r| and |t|@>=
@@ -474,7 +474,7 @@ in the numerator of the fraction used to calculate the reflection.
 |R1| calculates the first moment of the Fresnel reflectance using the analytic
  solution of Walsh.
 The integral of the first moment of the Fresnel reflection ($R_1$)
-has been found analytically by Walsh, [see Ryde 1931]
+has been found analytically by Walsh [see Ryde 1931]
 $$
 \eqalign{
 R_1 &= {1\over2} + {(m-1)(3m+1)\over 6(m+1)^2}
@@ -526,10 +526,10 @@ $$
         return (1 - (1 - r) / m2);
 }
 
-@*1 Diffusion reflection from a glass slide.
+@*1 Diffuse reflection from a glass slide.
 
 |Diffuse_Glass_R| returns the total diffuse specular reflection
-from the air-glass-tissue interface
+from the air-glass-tissue interface.
 
 @<Prototype for |Diffuse_Glass_R|@>=
 double Diffuse_Glass_R(double nair, double nslide, double nslab)

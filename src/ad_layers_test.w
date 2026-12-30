@@ -1,5 +1,5 @@
 @** AD Layers Test.
-This file provides tests |RT_Layers|.  There is no way to completely
+This file provides tests for |RT_Layers|.  There is no way to completely
 verify this code, but many tests of self-consistency are possible.
 That is what this code does and it should turn up any mistakes in the
 implementation.  This data will ultimately be used to verify a layered
@@ -56,7 +56,7 @@ int N=32;
     exit(EXIT_SUCCESS);
 }
 
-@ The first set of tests just call |RT_Layers| with a single slab
+@ The first set of tests just calls |RT_Layers| with a single slab
 instead of the usual call to |RT|.  We start with unscattering samples,
 then add boundaries to the unscattering samples.  Finally we add
 scattering back in and repeat the same set of tests.
@@ -123,10 +123,10 @@ ez_RT(N, 1.4, 1.5, 1.6, a[0], b[0], g[0], &aUR1, &aUT1, &aURU, &aUTU);
 RT_Layers(N, 1.4, 1.5, 1.6, 1, a, b, g, &bUR1, &bUT1, &bURU, &bUTU);
 PrintTestResults(1,8,aUR1,aUT1,aURU,aUTU,bUR1,bUT1,bURU,bUTU);
 
-@ The next set of tests just divide a slab with thickness $b$ into $m$
+@ The next set of tests just divides a slab with thickness $b$ into $m$
 individual slabs with thickness $\Delta b = b/m$.  By comparing the
 results of |RT_Layers| with the result for a simple homogeneous slab
-we can hope to catch obvious bugs.  This is done for  2 and 5
+we can hope to catch obvious bugs.  This is done for 2 and 5
 individual layers.  We then let the slab have an index of refraction
 greater than 1.0 and try again.  Then we add two identical slides,
 then two non-equal slides.
@@ -175,7 +175,7 @@ ez_RT(N, 1.4, 1.5, 1.6, a[0], 5*b[0], g[0], &aUR1, &aUT1, &aURU, &aUTU);
 RT_Layers(N, 1.4, 1.5, 1.6, 5, a, b, g, &bUR1, &bUT1, &bURU, &bUTU);
 PrintTestResults(2,8,aUR1,aUT1,aURU,aUTU,bUR1,bUT1,bURU,bUTU);
 
-@ This set of tests with incorporate perfectly clear layers included
+@ This set of tests has perfectly clear layers
 at various depths within the slab.  The clear layers should not
 affect the result.
 
@@ -243,7 +243,7 @@ RT_Layers(N, 1.4, 1.5, 1.6, 5, a, b, g, &bUR1, &bUT1, &bURU, &bUTU);
 PrintTestResults(3,8,aUR1,aUT1,aURU,aUTU,bUR1,bUT1,bURU,bUTU);
 
 @ For this set of tests, I leverage the code added for absorbing
-slides.  This way I can add a single absorbing layer above, below, both
+slides.  This way I can add a single absorbing layer above, below, and both
 above and below.  I cannot really do the case when the index of refraction
 of the slide differs from the slab, but I can certainly do the case
 when both the slide and the slab have equal non-unity indices of refraction.

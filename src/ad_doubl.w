@@ -129,7 +129,7 @@ $$
 $$
 and
 $$
-\bfJ^{20}_+ = \bfJ^{10}_- + 
+\bfJ^{20}_- = \bfJ^{10}_- + 
 \bft^{10}(\bfe-\bfr^{12}\bfr^{10})^{-1}( \bfJ^{21}_- +\bfr^{12} \bfJ^{01}_+)
 $$
 where the $+$ subscript indicates the downward direction and $-$ indicates the
@@ -144,8 +144,8 @@ $$
 \bft^{10}(\bfe-\bfr^{12}\bfr^{10})^{-1}( \bfJ^{21} +\bfr^{12} \bfJ^{01})
 $$
 
-Again, it is apparent that clever switching of the arguments requires that
-only one set of equations needs to be calculated.  
+Again, it is apparent that clever switching of the arguments means that
+only one set of equations need be calculated.  
 These equations assume some of the multiplications are 
 star multiplications. Explicitly,
 $$
@@ -266,10 +266,10 @@ void Double_Once(int n, double **R, double **T)
 
 @ |Double_Until| and |Double_Until_Infinite| are the only ones that really take advantage of
 the external allocation of memory from the routine.  I was kind of careful to 
-make sure that this routine terminates if bad |start| and |end| values are given
-i.e., |end!=start|$\cdot 2^k$.  Futhermore, it should work correctly
+make sure that this routine terminates if bad |start| and |end| values are given,
+i.e., |end!=start|$\cdot 2^k$.  Furthermore, it should work correctly
 if the target thickness is infinite.  I suppose that I could put some
-error warnings in...but right now I don't want to take the time.
+error warnings in \dots\ but right now I don't want to take the time.
 
 @<Prototype for |Double_Until|@>=
 void Double_Until(int n, double **r, double **t, double start, double end)
@@ -297,11 +297,11 @@ void Double_Until(int n, double **r, double **t, double start, double end)
 @ |Double_Until_Infinite| continues doubling until the thickness
 of the slab is essentially infinite.  Originally I had defined
 infinite as a diffuse transmission less than $10^{-6}$.  However,
- when the albedo is unity, then this is kind of impractical
+when the albedo is unity, this is kind of impractical
 and I changed the definition of infinity to be that the diffuse
-transmission changes by less than one part in $10^{-6}$
+transmission changes by less than one part in $10^6$
 after one doubling step.  The more I think about this, the
-less sense it makes....
+less sense it makes \dots.
 
 @<Prototype for |Double_Until_Infinite|@>=
 void Double_Until_Infinite(int n, double **r, double **t)
@@ -327,7 +327,7 @@ void Double_Until_Infinite(int n, double **r, double **t)
 @*1 Internal Radiance.
 
 |Between| finds the radiance between two slabs.
-This equation for the upward radiance at the interface between two layers 
+The equation for the upward radiance at the interface between two layers 
 is
 $$
 \bfL_- = (\bfe-\bfr^{12}\star\bfr^{10})^{-1} (\bfr^{12}\star\bft^{01}\star\bfL^0_+ 
@@ -344,11 +344,12 @@ Now assume that $\bfL^2_-$ is zero.  Then the matrix
 $$
 \bfL_- = (\bfe-\bfr^{12}\star\bfr^{10})^{-1} \bfr^{12}\star\bft^{01}
 $$
-can be used to find the downward fluence by simply star multiplying with
+can be used to find the upward radiance by simply star multiplying with
 the downward irradiance.  Similarly,
 $$
 \bfL_+ = (\bfe-\bfr^{10}\star\bfr^{12})^{-1} \bft^{01}
 $$
+gives the downward radiance.
 
 @<Prototype for |Between|@>=
 void Between(int n, 
@@ -382,7 +383,7 @@ void Between(int n,
 @*1 Utility routines.
 
 @ Star matrix multiplication $A \star B$ is defined to directly correspond to an 
-integration, i.e.
+integration, i.e.,
 $$
 A\star B = \int_0^1A(\mu,\mu')B(\mu',\mu'')\, 2\mu'\, d\mu'
 $$
@@ -392,7 +393,7 @@ A\star B = \sum_j A^{ij}2\mu_jw_j B^{jk}
 $$
 where $\mu_j$ is the $j$th quadrature angle and $w_j$ is its corresponding weight.  
 It is sometimes useful to consider these matrix ``star 
-multiplications'' as normal matrix multiplications which include a diagonal matrix $c$
+multiplications'' as normal matrix multiplications which include a diagonal matrix $\bfc$
 $$
 \bfc_{ij}=2\mu_i w_i \delta_{ij}
 $$
@@ -404,8 +405,8 @@ where the multiplications on the RHS of the above equation are usual matrix
 multiplications.  
 
 Since the routine |Matrix_Multiply| that multiplies the matrices |A| and 
-|B| to get |C|, allows |A| and |C| to be coincident.  I first find $C=A c$
-and then do $C=C\cdot B$.  This allows us to avoid allocating a temporary matrix. 
+|B| to get |C|, allows |A| and |C| to be coincident, I first find $C=A\, \bfc$
+and then $C=C\cdot B$.  This allows us to avoid allocating a temporary matrix. 
 |A| may occupy the same memory as |C|, but |B| and |C| must be distinct.
 
 @<Definition for |Star_Multiply|@>=

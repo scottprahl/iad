@@ -1,4 +1,4 @@
-@** IAD Input Output.
+@** IAD Input and Output.
 
 The special define below is to get Visual C to suppress silly warnings.
 
@@ -66,7 +66,7 @@ int Read_Header(FILE *fp, struct measure_type *m, int *params)
 @ Pretty straightforward stuff.  The only thing that needs to be commented
 on is that only one slide thickness/index is specified in the file.  This
 must be applied to both the top and bottom slides.  Finally, to specify no
-slide, then either setting the slide index to 1.0 or the thickness to 0.0
+slide, either setting the slide index to 1.0 or the thickness to 0.0
 should do the trick.
 
 @<Definition for |Read_Header|@>=
@@ -158,11 +158,10 @@ area of the spherical cap that the port removes from the sphere.
 
 This reads a line of data based on the value of |params|.
 
-If the first number is greater than one then it
-is assumed to be the wavelength and is ignored.
-test on the first value of the line.
+If the first number is greater than one, then it is assumed to be the
+wavelength, which is not used in the calculation.
 
-A non-zero value is returned upon a failure.
+A non-zero value is returned upon failure.
 
 @<Prototype for |Read_Data_Line|@>=
 int Read_Data_Line(FILE *fp, struct measure_type *m, struct invert_type *r, int params)
@@ -410,7 +409,7 @@ int Read_Data_Line_Per_Labels(FILE *fp, struct measure_type *m, struct invert_ty
 
 @ Skip over white space and comments.  It is assumed that \# starts all
 comments and continues to the end of a line.  This routine should work on
-files with nearly any line ending CR, LF, CRLF.
+files with nearly any line ending: CR, LF, or CRLF.
 
 Failure is indicated by a non-zero return value.
 
@@ -538,7 +537,7 @@ static int wrong_count(FILE *fp, int count, int needed)
 }
 
 @ Ensure that the data file is actually in the right form.  Return 0 if
-the file has the right starting characters.  Return 1 if on a failure.
+the file has the right starting characters.  Return 1 on failure.
 
 @<Prototype for |check_magic|@>=
 int check_magic(FILE *fp)
@@ -841,7 +840,7 @@ static void start_error(FILE *fp) {
         fprintf(stderr, "line %ld of the input file: ", get_current_line_number(fp));
 }
 
-@ Discard white space and dashes in the legend string
+@ Discard white space and dashes in the legend string.
 
 @<Definition for |remove_whitespace|@>=
 

@@ -1,7 +1,7 @@
 @** AD Radau Quadrature.
 
 This global variable is needed because the degree of the
-Legendre Polynomial must be known.  The routine |Radau| stores
+Legendre polynomial must be known.  The routine |Radau| stores
 the correct value in this.
 
 @d EPS        1e-16
@@ -79,7 +79,7 @@ $$
 P_{n-1}(x_i) + {x_i-1\over n} P_{n-1}'(x_i) =0
 $$
 Here $P_n(x)$ is the $n$th Legendre polynomial of order zero and
-$P_{n-1}'(x_i)$ is the first derivative of the $n-1$ Legendre polynomial.
+$P_{n-1}'(x_i)$ is the first derivative of the $(n-1)$st Legendre polynomial.
 These roots and $x_n=-1$ are the $n$ quadrature points for the integration range
 $-1$ to 1.  Scaling turns the points around, so that the $n$th integration angle
 is $\nu_n=1$ (normal incidence).  Since one point is fixed, the result is exact
@@ -187,7 +187,7 @@ Put them in backwards so that |x[n]=-1| is in the correct spot.
     free_dvector(gx,1,n);
     free_dvector(gw,1,n);
 
-@ |Pn_and_Pnm1| returns $P_n(x)$ and $P_{n-1}(x)$
+@ |Pn_and_Pnm1| returns $P_n(x)$ and $P_{n-1}(x)$.
 
 @<Prototype for |Pn_and_Pnm1|@>=
 static void Pn_and_Pnm1(int n, double x, double *Pnm1, double *Pn)
@@ -221,7 +221,7 @@ static void Pn_and_Pnm1(int n, double x, double *Pnm1, double *Pn)
 
 @ To calculate the weights for the quadrature points we
 need to evaluate the first derivative of the Legendre polynomial.
-To do this we use a recurrence relation given by  H. H. Michels,
+To do this we use a recurrence relation given by H. H. Michels,
 in ``Abscissas and weight coefficients for
 Lobatto quadrature,'' {\it Math Comp\/}, {\bf 17}, 237-244 (1963).
 
@@ -267,12 +267,12 @@ Now we can use our recurrence relation
 $$
 (1-x^2) P_{n-1}'(x) = nxP_{n-1}(x)-nP_n(x)
 $$
-To eliminate the derivative terms in the above equation
+to eliminate the derivative terms in the above equation
 to get
 $$
 \phi_{n-1}'= {(nx+x-1)P_{n-1}(x)+(nx+2x-n-1)P_n(x)-(n+1)P_{n+1}(x) \over (1-x)(1+x)^2}
 $$
-The higher order Legendre Polynomial can be eliminated using
+The higher order Legendre polynomial can be eliminated using
 $$
 (n+1)P_{n+1}(x) = (2n+1) x P_n(x) - n P_{n-1}(x)
 $$
@@ -280,7 +280,7 @@ to get
 $$
 \phi_{n-1}'(x) = {(nx+x+n-1)P_{n-1}(x)+(-nx+x-n-1)P_n(x)\over (1-x)(1+x)^2}
 $$
-And therefore we just call the routine that will return $P_n(x)$ and
+Therefore we just call the routine that will return $P_n(x)$ and
 $P_{n-1}(x)$ and multiply by the appropriate factors to obtain both
 terms.
 
@@ -342,8 +342,8 @@ $$
     }
 
 @ To evaluate $\phi(-1)$ we must return to the original
-definition, i.e.
-So $$
+definition
+$$
 \phi_{n-1}(x) = P_{n-1}(x)+{x-1\over n}P'_{n-1}(x)
 $$
 To evaluate this
@@ -399,7 +399,7 @@ Lobatto quadrature,'' {\it Math Comp\/}, {\bf 17}, 237-244 (1963).
 
 @*1 Radau Tables.
 
-Here is a selection of commonly used number of quadrature points.
+Here is a selection of commonly used numbers of quadrature points.
 
 @ @<Values for |n==2|@>=
     x[1]= 0.3333333333333334;

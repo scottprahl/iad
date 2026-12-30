@@ -216,7 +216,7 @@ static double stratified_unit(long photon_index, long total_photons, int dimensi
     return value;
 }
 
-/* Fresnel Reflectance
+/* Fresnel reflectance
    incident    medium has index n_i and angle nu_i on
    transmitted medium has index n_t and angle nu_t
 */
@@ -248,7 +248,7 @@ static double fresnel(double n_i, double n_t, double nu_i)
     return (temp1 * temp1 + temp * temp) / 2.0;
 }
 
-/* refract a photon into or out of the medium across a z-plane*/
+/* refract a photon into or out of the medium across a z-plane */
 static void refract(double n_i, double n_t, double *u, double *v, double *w)
 {
     double nu, c;
@@ -380,11 +380,11 @@ static void launch_point(double *x, double *y, double *z, double beam_radius,
 
 /*
  * Initializes the launch direction of a photon.
- * Right now only oblique collimated angles and diffuse angles are supported
+ * Right now only oblique collimated angles and diffuse angles are supported.
  * If cos_cone_angle=1, the "cone" is a collimated beam and the photon is launched
  * at an angle mu=cos(theta) from the z-axis.
  * If cos_cone_angle=0, the photon's direction is uniformly distributed over the hemisphere,
- * ensuring a diffuse isotropic emission.  The angle mu is irrelevant
+ * ensuring a diffuse isotropic emission.  The angle mu is irrelevant.
  * The cone angle should be added at some point.
  */
 static void launch_direction(double *u, double *v, double *w,
@@ -411,13 +411,13 @@ static void launch_direction(double *u, double *v, double *w,
 }
 
 /*
- * Implements the Russian roulette technique to unbiasedly terminate a photon's path.
+ * Implements the Russian roulette technique to terminate a photon's path without bias.
  * If the photon's weight is below MIN_WEIGHT (but not zero), it has a chance to be terminated
  * or to have its weight amplified and continue its path. This decision is made stochastically,
  * giving the photon a 10% chance to survive (weight multiplied by 10) and a 90% chance
  * to be terminated (weight set to 0). This approach ensures unbiased termination by
  * conserving energy: the residual weight is adjusted to account for the absorbed or
- * scattered light, to maintain an exact overall energy balance.
+ * scattered light to maintain an exact overall energy balance.
  */
 static void roulette(double *weight, double *residual_weight)
 {
@@ -450,7 +450,7 @@ static void move_in_sample(double mu_t, double *x, double *y, double *z, double 
 
 static void move_at_boundary(double *u, double *v, double *w, double n_i, double n_t)
 {
-    // does the photon bounce or get refracted
+    // does the photon bounce or get refracted?
     double r = fresnel(n_i, n_t, *w);
     if (rand_zero_one() < r) {
         *w = -(*w);
@@ -464,9 +464,9 @@ static void move_at_boundary(double *u, double *v, double *w, double n_i, double
  * On entry the photon is on one boundary of the slide and the direction is
  * into the slide.  The photon is moving from n1 to n2 to n3.  n2 should always
  * be the index of refraction of the slide (it may equal n1 or n3 in some cases).
- * On exit, x and y will be the location that the photon
+ * On exit, x and y will be the location where the photon
  * leaves the slide and the directions u,v,w should be correct.
- * On exit value of z will be on one of the faces of the glass slide.
+ * On exit, the value of z will be on one of the faces of the glass slide.
  *
  */
 
@@ -482,7 +482,7 @@ move_in_slide(double *x, double *y, double *z, double *u, double *v,
         return;
     }
 
-    // ensure photon is travelling the right direction
+    // ensure photon is traveling the right direction
     assert((z_end - z_start) * (*w) > 0);
 
     // reflectivity as we move from n1 to n2
@@ -783,8 +783,8 @@ double add_to_transmittance_array(double x, double y, double z, double w, double
  *        glass
  *    -------------  z = t_sample + t_slide
  *
- * Photons start and leave the sample from the top at z=-t_slide
- * the can leave the sample when z= t_sample + t_slide
+ * Photons start and leave the sample from the top at z = -t_slide;
+ * they can also leave from the bottom at z = t_sample + t_slide.
  */
 
 void
@@ -838,7 +838,7 @@ MC_Radial(long photons, double a, double b, double g, double n_sample,
     *t_total = 0;
     total_weight = 0.0;
 
-    // avoid divison by zero or infinity when finding mu_t
+    // avoid division by zero or infinity when finding mu_t
     if (b < 1e-5)
         b = 1e-5;
     if (b > 1000)
@@ -914,7 +914,7 @@ MC_Radial(long photons, double a, double b, double g, double n_sample,
 
                     assert(CLOSE(z, 0) || CLOSE(z, t_sample));
 
-                    // move photon for n_sample -> n_slide -> 1 */
+                    // move photon for n_sample -> n_slide -> 1
                     //fprintf(stderr," 3 x=%10.5f y=%10.5f z=%10.5f u=%10.5f v=%10.5f w=%10.5f\n", x, y, z, u, v, w);
                     if (w > 0)
                         move_in_slide(&x, &y, &z, &u, &v, &w, &weight, z, z + t_slide, b_slide, n_sample, n_slide, 1.0);
@@ -1016,7 +1016,7 @@ MC_Radial(long photons, double a, double b, double g, double n_sample,
 }
 
 /* This assumes that the sample port diameter for the reflection and transmission
-   measurements are the same. it also assumes top and bottom slides are the same */
+   measurements are the same.  It also assumes that the top and bottom slides are the same. */
 void
 MC_Lost(struct measure_type m, struct invert_type r, long n_photons,
     double *ur1, double *ut1, double *uru, double *utu,
@@ -1063,7 +1063,7 @@ MC_RT(struct AD_slab_type s, long n_photons, double t_sample, double t_slide,
     double *UR1, double *UT1, double *URU, double *UTU)
 {
     double ur1_lost, ut1_lost, uru_lost, utu_lost;
-    double dr_port = 1000;      /* collect all light with in 1 meter port! */
+    double dr_port = 1000;      /* collect all light within a 1 meter port! */
     double dt_port = 1000;
     double d_beam = 0.0;
     double mu = s.cos_angle;
