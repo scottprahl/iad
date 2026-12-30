@@ -74,15 +74,16 @@ specified as a quadrature point.  Each part of the
 integration range gets half of the quadrature points; when no critical
 angle exists, Radau quadrature is used over the entire range.
 
-Radau quadrature requires finding the $n$ roots of the following equation
+Radau quadrature requires finding the $n-1$ roots of the following equation
 $$
 P_{n-1}(x_i) + {x_i-1\over n} P_{n-1}'(x_i) =0
 $$
 Here $P_n(x)$ is the $n$th Legendre polynomial of order zero and
 $P_{n-1}'(x_i)$ is the first derivative of the $n-1$ Legendre polynomial.
-These roots are the required quadrature points for the integration range -1 to
-1.   The $n$th integration angle $\nu_n$ corresponds with $x_n=-1$ (normal
-incidence).
+These roots and $x_n=-1$ are the $n$ quadrature points for the integration range
+$-1$ to 1.  Scaling turns the points around, so that the $n$th integration angle
+is $\nu_n=1$ (normal incidence).  Since one point is fixed, the result is exact
+for polynomials up to degree $2n-2$.
 
 @*1 Radau.
 |Radau| calculates the |n| quadrature points $x_i$ and weights $w_i$.
@@ -117,8 +118,9 @@ $$
 $$
 and
 $$
-w_i=   {1-\nu_ c\over (1-x_i) \sqrt{P_{n-1}'(x_i)}}
+w_i=   {1-\nu_c\over 2 (1-x_i) [P_{n-1}'(x_i)]^2}
 $$
+except that the weight of the fixed point $\nu_n=1$ is $w_n=(1-\nu_c)/n^2$.
 
 @<Scale values@>=
 {
@@ -220,7 +222,7 @@ static void Pn_and_Pnm1(int n, double x, double *Pnm1, double *Pn)
 @ To calculate the weights for the quadrature points we
 need to evaluate the first derivative of the Legendre polynomial.
 To do this we use a recurrence relation given by  H. H. Michels,
-in ``Abscissas and weigh coefficients for
+in ``Abscissas and weight coefficients for
 Lobatto quadrature,'' {\it Math Comp\/}, {\bf 17}, 237-244 (1963).
 
 @<Prototype for |Pnd|@>=
@@ -336,7 +338,7 @@ $$
 @<Phi and phiprime at |x=1|@>=
 {
     *phi = 1;
-    *phiprime = (n*n-1)/2;
+    *phiprime = (n*n-1)/2.0;
     }
 
 @ To evaluate $\phi(-1)$ we must return to the original
@@ -358,14 +360,14 @@ Now we just substitute to get
 $$
 \phi_{n-1}(-1) = (-1)^{n-1}\cdot n
 $$
-The first derivative is more diffficult. Mathematica says that it is
+The first derivative is more difficult. Mathematica says that it is
 $$
-\phi_{n-1}'(-1) = (-1)^n {n(1-n^2)\over 4}
+\phi_{n-1}'(-1) = (-1)^n {n(n^2-1)\over 4}
 $$
 
 @<Phi and phiprime at |x=-1|@>=
     *phi = n;
-    *phiprime = -n*(1-n*n)/4;
+    *phiprime = n*(1-n*n)/4.0;
     if (n%2!=1) {
         *phi *= -1;
         *phiprime *= -1;

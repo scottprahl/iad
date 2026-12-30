@@ -78,14 +78,14 @@ static void phi_and_phiprime(double x, double *phi, double *phiprime)
 
         {
             *phi = 1;
-            *phiprime = (n * n - 1) / 2;
+            *phiprime = (n * n - 1) / 2.0;
         }
 
     }
     else if (x <= -1.0) {
 
         *phi = n;
-        *phiprime = -n * (1 - n * n) / 4;
+        *phiprime = n * (1 - n * n) / 4.0;
         if (n % 2 != 1) {
             *phi *= -1;
             *phiprime *= -1;

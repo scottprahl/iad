@@ -94,7 +94,7 @@ and one that infinitely thick.
 @ This returns the quadrature angles using Radau quadrature over the
 interval 0 to 1 if there is no critical angle for total internal reflection
 in the slab.  If there is a critical angle whose cosine is $\mu_c$ then
-Radau quadrature points are chosen from 0 to $\mu_c$ and Radau
+Gaussian quadrature points are chosen from 0 to $\mu_c$ and Radau
 quadrature points over the interval $\mu_c$ to 1.
 
 @<Prototype for |Quadrature|@>=

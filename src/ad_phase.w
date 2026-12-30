@@ -56,8 +56,10 @@ $\nu_j=1$), then the redistribution function $h(1,\nu_j)$ is equivalent to the p
 function $p(\nu_j)$.  In the case of isotropic scattering, the
 redistribution function is a constant
 $$
-h(\nu_i,\nu_j) = p(\nu) = {1\over4\pi}.
+h(\nu_i,\nu_j) = p(\nu) = 1.
 $$
+Here $p(\nu)$ is normalized so that its average over all directions is one.  Many
+books divide it by $4\pi$, so that its integral over all directions is one.
 For Henyey-Greenstein scattering, the redistribution function can be expressed
 in terms of the complete elliptic integral of the second kind $E(x)$ 
 $$
@@ -96,7 +98,7 @@ where
 $$
 \chi_k^*={\chi_k-g^M\over 1-g^M}
     \qandq
-\chi_k = {1\over2}\int_0^1 p(\nu) P_k(\nu) \,d\nu
+\chi_k = {1\over2}\int_{-1}^1 p(\nu) P_k(\nu) \,d\nu
 $$
 When the $\delta$--$M$ method substitutes $p^*(\nu)\rightarrow p(\nu)$, 
 then both the albedo and optical thickness must also be changed,
