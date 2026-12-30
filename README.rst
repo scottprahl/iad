@@ -14,7 +14,7 @@ Inverse Adding-Doubling
 
 .. image:: https://zenodo.org/badge/102147394.svg
    :alt: DOI
-   :target: https://zenodo.org/badge/latestdoi/102147394
+   :target: https://doi.org/10.5281/zenodo.7976219
 
 ``iad`` estimates intrinsic optical properties from integrating-sphere reflection
 and transmission measurements. ``ad`` performs the corresponding forward

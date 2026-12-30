@@ -30,13 +30,10 @@ keywords:
   - optical properties
   - tissue optics
 
-# NOTE: verify this DOI against the Zenodo record before tagging a release.
-# 102147394 is the GitHub repository id used by the Zenodo badge, which is not
-# necessarily the Zenodo record id that forms the DOI suffix.
-doi: 10.5281/zenodo.102147394
+doi: 10.5281/zenodo.7976219
 identifiers:
   - type: doi
-    value: 10.5281/zenodo.102147394
+    value: 10.5281/zenodo.7976219
     description: Concept DOI for all versions of iad
 
 preferred-citation:

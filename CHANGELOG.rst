@@ -305,6 +305,18 @@ Python helpers
 *   ``iadplus`` and ``iadsum`` use the ``d`` column for the thickness of the sample, and not a ``D``
     column before it
 *   the links in a report are never to the repository that has the measurements
+*   ``iadplus`` repeats the analysis when the measurements have changed.  It used to show the
+    old results beside the new measurements
+*   ``iadplus`` refuses files that would overwrite each other's reports
+*   ``iadplus`` and ``iadsum`` find the thickness when a comment has the letter ``d``, when column
+    labels are run together, and when ``-l`` leaves out rows
+*   ``iadplus`` graphs only what was measured when there is just one measurement
+*   ``iadplus`` and ``iadsum`` label wavelengths below 300nm correctly
+*   ``iadplus`` works with a negative ``-g``, with ``--dir .``, and with files that have
+    Greek letters or are not UTF-8
+*   ``iadplus`` returns an error code when it cannot make a report, and refuses ``-o`` and ``-v``
+*   HTML reports show formulas instead of LaTeX
+*   correct the DOI of ``iad``
 
 v3.16.3 (15 May 2024)
 ---------------------

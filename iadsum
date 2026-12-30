@@ -113,14 +113,28 @@ PLOT_SUFFIXES = (
     '_mr', '_cr', '_mt', '_ct',
 )
 
-def add_x_label(lambda0):
-    """Label the current plot's x axis from the first coordinate value.
+def has_wavelengths(lam):
+    """Return whether the first column of the results has wavelengths.
+
+    Rows without a wavelength are numbered by ``iad``.
 
     Args:
-        lambda0: Array-like wavelength or measurement-number coordinates. Values
-            above 300 are treated as wavelengths in nanometers.
+        lam: Array-like values from the first column.
+
+    Returns:
+        False when the values are the numbers of the rows, otherwise true.
     """
-    if lambda0[0] > 300:
+    lam = np.asarray(lam)
+    numbered = np.all(lam == np.round(lam)) and np.all(np.diff(lam) == 1)
+    return not (numbered and lam[0] < 150)
+
+def add_x_label(lambda0):
+    """Label the current plot's x axis as wavelengths or measurement numbers.
+
+    Args:
+        lambda0: Array-like wavelength or measurement-number coordinates.
+    """
+    if has_wavelengths(lambda0):
         plt.xlabel('Wavelength (nm)')
     else:
         plt.xlabel('Measurement Number')
@@ -566,42 +580,77 @@ def _numbers_in_row(line):
     return values
 
 
-def _read_rxt_column(input_filename, label):
-    """Read a labeled numeric column from an ``iad`` ``.rxt`` file.
+def _read_rxt_columns(input_filename):
+    """Read the labeled columns of an ``iad`` ``.rxt`` file.
+
+    As in ``iad``, the labels are the first line that has only letters, which may
+    be separated by spaces or dashes.
 
     Args:
         input_filename: Path to the ``.rxt`` file.
-        label: Lowercase column label to find.
 
     Returns:
-        NumPy array containing the column values.
+        Dictionary with a NumPy array for each label.  It is empty when the file
+        has no labels or no rows.
+    """
+    data = Path(input_filename).read_bytes()
+    try:
+        text = data.decode('utf-8')
+    except UnicodeDecodeError:
+        text = data.decode('latin-1')
+
+    labels = ''
+    rows = []
+    for line in text.splitlines():
+        if not labels:
+            candidate = re.sub(r'[\s-]', '', line.split('#', 1)[0])
+            if candidate.isalpha():
+                labels = candidate
+            continue
+
+        row = _numbers_in_row(line)
+        if len(row) == len(labels):
+            rows.append(row)
+
+    return dict(zip(labels, np.array(rows).T)) if rows else {}
+
+
+def _varying_thickness(output_filename, input_filename):
+    """Return the thickness for each row of the output.
+
+    The output has fewer rows than the input when ``-l`` limits the wavelengths.
+
+    Args:
+        output_filename: Path to the generated ``.txt`` output file.
+        input_filename: Path to the source ``.rxt`` file.
+
+    Returns:
+        NumPy array with one thickness for each row of the output.
 
     Raises:
-        ValueError: If the label or any values cannot be found.
+        ValueError: If there is no thickness for a row.
     """
-    label_index = None
-    values = []
+    columns = _read_rxt_columns(input_filename)
+    if 'd' not in columns:
+        raise ValueError('Could not find column "d" in %s' % input_filename)
 
-    with Path(input_filename).open('r', encoding='utf-8') as file:
-        for line in file:
-            stripped = line.strip()
-            if not stripped:
-                continue
+    with Path(output_filename).open('r', encoding='utf-8') as file:
+        printed = [float(line.split()[0]) for line in file if line.strip() and line[0] != '#']
+    thickness = columns['d']
+    if len(printed) == len(thickness):
+        return thickness
 
-            if label_index is None:
-                candidate = stripped.lstrip('#').split('#', 1)[0].split()
-                if label in candidate:  # d is for the sample and D is for its slides
-                    label_index = candidate.index(label)
-                continue
-
-            row = _numbers_in_row(stripped)
-            if row and len(row) > label_index:
-                values.append(row[label_index])
-
-    if label_index is None or not values:
-        raise ValueError('Could not find column "%s" in %s' % (label, input_filename))
-
-    return np.asarray(values)
+    wavelengths = columns.get('L', np.arange(1, len(thickness) + 1))
+    found = []
+    index = 0
+    for value in printed:
+        while index < len(thickness) and abs(wavelengths[index] - value) > 0.051:
+            index += 1
+        if index == len(thickness):
+            raise ValueError('Could not match the rows of %s and %s' % (output_filename, input_filename))
+        found.append(thickness[index])
+        index += 1
+    return np.array(found)
 
 
 def get_thickness(output_filename, input_filename=None):
@@ -628,7 +677,7 @@ def get_thickness(output_filename, input_filename=None):
             if 'Sample thickness' in line and 'varies with input row' in line:
                 if input_filename is None:
                     input_filename = Path(output_filename).with_suffix('.rxt')
-                return _read_rxt_column(input_filename, 'd')
+                return _varying_thickness(output_filename, input_filename)
 
     raise ValueError('Could not determine sample thickness from %s' % output_filename)
 

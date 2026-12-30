@@ -3,10 +3,11 @@
 
 ``iadplus`` is a convenience wrapper around the ``iad`` executable. It accepts
 one or more ``.rxt`` experiment files, runs ``iad`` when needed, parses the
-generated ``.txt`` output, and creates a self-contained report containing the
+generated ``.txt`` output, and creates a report containing the
 input, output, reflection/transmission fits, derived optical properties, and a
 grid plot. By default the report is a PDF; ``--notebook`` creates a Jupyter
-notebook and ``--html`` writes a simple HTML report directly.
+notebook and ``--html`` writes a simple HTML report.  These two use the image
+files in the same folder.
 
 Examples:
     Generate the default PDF report for one experiment file::
@@ -31,7 +32,7 @@ Examples:
 
     Fit scattering to a power law in the default PDF report::
 
-        ./iadplus --fit -c 0 tests/rxt/1_sphere/ville1.rxt
+        ./iadplus --fit -M 0 tests/rxt/1_sphere/vio_A.rxt
 
 The iadpython package has an exact copy of this script, which must not import
 iadpython.  Make changes in the iad repository, and then run ``make sync-iadplus``
@@ -66,6 +67,7 @@ import matplotlib.pyplot as plt
 import nbformat
 from nbformat.v4 import new_notebook, new_code_cell, new_markdown_cell
 from scipy.optimize import curve_fit
+import unicodedata
 import warnings
 
 warnings.filterwarnings(
@@ -73,8 +75,13 @@ warnings.filterwarnings(
     message="Input line .* contained no data and will not be counted",
 )
 
-IAD_OPTIONS_WITH_VALUES = set('12aAbBcCdDeEfFgGHijKlLMnNopqrRsStTuVwWxyY')
-IAD_OPTIONS_WITHOUT_VALUES = set('JhXv')
+IAD_OPTIONS_WITH_VALUES = set('12aAbBcCdDeEfFgGHijKlLMnNpqrRsStTuVwWxyY')
+IAD_OPTIONS_WITHOUT_VALUES = set('JhX')
+UNSUPPORTED_OPTIONS = {
+    'o': 'iadplus does not support -o because it reads the output file; use --dir or --sdir',
+    'v': 'iadplus does not support -v; use iad -v or iadp -v to see the version',
+    'z': 'iadplus does not support passing -z to iad',
+}
 
 IAD_URL = 'https://github.com/scottprahl/iad'
 IADPYTHON_URL = 'https://github.com/scottprahl/iadpython'
@@ -92,8 +99,8 @@ PLAIN_GRID_HEADER = 'Possible Measurements'
 PLAIN_GRID_EXPLANATION = (
     "Every point in the graph is a possible pair of measurements $M_R$ and $M_T$. "
     "The shaded region holds every pair that a sample could produce with this "
-    "measurement setup, so the measured values (blue dots) and their fits "
-    "(circles) should fall inside it.  The black curves show curves of constant "
+    "measurement setup, so the measured values (blue dots, or lines when only one "
+    "of the two was measured) and their fits (circles) should fall inside it.  The black curves show curves of constant "
     "reduced albedo $a'=\\mu_s'/(\\mu_s'+\\mu_a)$ or reduced optical thickness "
     "$b'=d(\\mu_s'+\\mu_a)$.\n\n"
     "Yellow along the vertical axis is created when unscattered reflectance is "
@@ -125,14 +132,28 @@ GRID_B_LINES = [0, 0.2, 0.5, 1.0, 3.0, 10.0, 100.0]
 RHO_CMAP = matplotlib.colors.LinearSegmentedColormap.from_list(
     'crlb_rho', ['#2a78d6', '#f0efec', '#e34948'])
 
-def add_x_label(lambda0):
-    """Label the current plot's x axis from the first coordinate value.
+def has_wavelengths(lam):
+    """Return whether the first column of the results has wavelengths.
+
+    Rows without a wavelength are numbered by ``iad``.
 
     Args:
-        lambda0: Array-like wavelength or measurement-number coordinates. Values
-            above 300 are treated as wavelengths in nanometers.
+        lam: Array-like values from the first column.
+
+    Returns:
+        False when the values are the numbers of the rows, otherwise true.
     """
-    if lambda0[0] > 300:
+    lam = np.asarray(lam)
+    numbered = np.all(lam == np.round(lam)) and np.all(np.diff(lam) == 1)
+    return not (numbered and lam[0] < 150)
+
+def add_x_label(lambda0):
+    """Label the current plot's x axis as wavelengths or measurement numbers.
+
+    Args:
+        lambda0: Array-like wavelength or measurement-number coordinates.
+    """
+    if has_wavelengths(lambda0):
         plt.xlabel('Wavelength (nm)', fontsize=axis_label_size)
     else:
         plt.xlabel('Measurement Number', fontsize=axis_label_size)
@@ -296,10 +317,10 @@ def plot_gridlines(filename_base):
 
     with Path(gridname).open('r', encoding='utf-8') as file:
         cmd = file.readline()
-    cmd = cmd[2:]
-    cmd = cmd.replace('-J ', '')
-    match = re.search(r"g=([0-9.]+)", cmd)
-    g_value = float(match.group(1)) if match else None
+    match = re.search(r"\(g=([-+0-9.eE]+)\)\s*$", cmd)
+    title = Path(filename_base).name + ".rxt"
+    if match:
+        title += " (assuming g=%.3f)" % float(match.group(1))
 
     for aa in GRID_A_LINES:
         on = np.isclose(a, aa)
@@ -332,10 +353,10 @@ def plot_gridlines(filename_base):
         plt.gca().add_patch(poly)
 
     plt.plot(r, t, 'k', lw=0.5)
-    plt.title(Path(filename_base).name + ".rxt (assuming g=%.3f)" % g_value)
+    plt.title(title)
     plt.grid(False)
 
-def plot_grid(mr, cr, mt, ct, status, filename_base, figure_ext):
+def plot_grid(mr, cr, mt, ct, status, filename_base, figure_ext, measured=(True, True)):
     """Create the reflection/transmission grid plot.
 
     Args:
@@ -346,6 +367,8 @@ def plot_grid(mr, cr, mt, ct, status, filename_base, figure_ext):
         status: Array of one-character status codes, one per row.
         filename_base: Output filename without extension.
         figure_ext: Figure extension, such as ``'.svg'`` or ``'.pdf'``.
+        measured: Whether ``M_R`` and ``M_T`` were measured.  If only one was,
+            then each measurement is a line and not a point.
 
     Returns:
         Basename of the saved figure.
@@ -357,13 +380,19 @@ def plot_grid(mr, cr, mt, ct, status, filename_base, figure_ext):
     plt.ylim(-0.05,1.05)
     plt.xticks(fontsize=12)
     plt.yticks(fontsize=12)
-    success = status == '*'
-    if any(success):
-        plt.plot(cr[success], ct[success], 'o', markersize=7, markerfacecolor='white',
-                 markeredgecolor='black', linestyle='None', label='fit', zorder=3)
-    plt.plot(mr[success], mt[success], 'o', markersize=2, color=azure, label='measured',
-             zorder=4)
-    plot_failures(mr, mt, status)
+    if all(measured):
+        success = status == '*'
+        if any(success):
+            plt.plot(cr[success], ct[success], 'o', markersize=7, markerfacecolor='white',
+                     markeredgecolor='black', linestyle='None', label='fit', zorder=3)
+        plt.plot(mr[success], mt[success], 'o', markersize=2, color=azure, label='measured',
+                 zorder=4)
+        plot_failures(mr, mt, status)
+    else:
+        values, draw, name = (mr, plt.axvline, '$M_R$') if measured[0] else (mt, plt.axhline, '$M_T$')
+        for index, value in enumerate(values):
+            draw(value, color=azure, lw=0.5, zorder=4,
+                 label='measured ' + name if index == 0 else None)
     poly = plt.Polygon([[0,0],[0,1],[1,0]], closed=True, facecolor=yellow, edgecolor='none', alpha=1)
     plt.gca().add_patch(poly)
     plot_gridlines(filename_base)
@@ -374,7 +403,31 @@ def plot_grid(mr, cr, mt, ct, status, filename_base, figure_ext):
     plt.close()
     return Path(out_filename).name
 
-def plot_rt(lam, mr, mt, filename_base, figure_ext):
+def measured_quantities(output_filename, mr, mt):
+    """Return whether ``M_R`` and ``M_T`` were measured.
+
+    A measurement that was not made is zero in the output.
+
+    Args:
+        output_filename: Path to the generated ``.txt`` output file.
+        mr: Measured reflectance values.
+        mt: Measured transmittance values.
+
+    Returns:
+        A ``(has_r, has_t)`` tuple of booleans.
+    """
+    has_r, has_t = bool(np.any(mr)), bool(np.any(mt))
+    with Path(output_filename).open('r', encoding='utf-8') as file:
+        for line in file:
+            match = re.match(r'# \d+ input columns with LABELS:((?: +\S(?= ))+)', line)
+            if match:
+                labels = match.group(1).split()
+                return has_r or 'r' in labels, has_t or 't' in labels
+            if line.startswith('# Just M_R was measured'):
+                return has_r or not has_t, has_t
+    return True, True
+
+def plot_rt(lam, mr, mt, filename_base, figure_ext, measured=(True, True)):
     """Plot measured reflection, transmission, and their sum.
 
     Args:
@@ -383,15 +436,19 @@ def plot_rt(lam, mr, mt, filename_base, figure_ext):
         mt: Measured transmittance values.
         filename_base: Output filename without extension.
         figure_ext: Figure extension, such as ``'.svg'`` or ``'.pdf'``.
+        measured: Whether ``M_R`` and ``M_T`` were measured.
 
     Returns:
         Basename of the saved figure.
     """
     out_filename = filename_base + '_RTU' + figure_ext
     plt.figure(figsize=(8, 4.5))
-    plt.plot(lam, mr, 'ob', markersize=2, label='$M_R$')
-    plt.plot(lam, mt, 'or', markersize=2, label='$M_T$')
-    plt.plot(lam, mr+mt, 'ok', markersize=2, label='$M_R + M_T$')
+    if measured[0]:
+        plt.plot(lam, mr, 'ob', markersize=2, label='$M_R$')
+    if measured[1]:
+        plt.plot(lam, mt, 'or', markersize=2, label='$M_T$')
+    if all(measured):
+        plt.plot(lam, mr+mt, 'ok', markersize=2, label='$M_R + M_T$')
     plt.ylabel('Measurement', fontsize=axis_label_size)
     add_x_label(lam)
     plt.legend()
@@ -547,19 +604,23 @@ def add_scattering_fit(lam, values, success, label):
     Args:
         lam: Wavelength or measurement-number coordinates.
         values: Scattering values to fit.
-        status: Array of one-character status codes, one per row.
+        success: Boolean array, true for the rows to use.
         label: Name to use in the plotted fit label.
 
     Returns:
         True when a fit was added, otherwise false.
     """
-    if lam[0] <= 300 or np.count_nonzero(success) < 2:
+    if not has_wavelengths(lam) or np.count_nonzero(success) < 2:
         return False
 
-    popt, _ = curve_fit(scattering_model, lam[success], values[success])
+    try:
+        popt, _ = curve_fit(scattering_model, lam[success], values[success])
+    except RuntimeError:
+        print('no power law was found for %s' % label)
+        return False
     a_opt, b_opt = popt
     lamb = np.linspace(min(lam), max(lam))
-    fn_str = "%s=%g * (lambda_nm/1000)**(-%g)" % (label, a_opt, b_opt)
+    fn_str = "%s=%g * (lambda_nm/1000)**(%g)" % (label, a_opt, -b_opt)
     plt.plot(lamb, scattering_model(lamb, a_opt, b_opt), label=fn_str)
     plt.legend()
     return True
@@ -705,19 +766,35 @@ def append_graph_cell(nb, header, graph):
     nb.cells.append(new_markdown_cell(cell_text))
 
 
+def text_encoding(filename):
+    """Return the encoding of a text file made by the user.
+
+    Args:
+        filename: Path to the file.
+
+    Returns:
+        ``'utf-8'``, or ``'latin-1'`` for files that are not valid UTF-8.
+    """
+    try:
+        Path(filename).read_bytes().decode('utf-8')
+    except UnicodeDecodeError:
+        return 'latin-1'
+    return 'utf-8'
+
+
 def append_file_cell(nb, header, file):
     """Append a code cell that prints a sibling text file.
 
     Args:
         nb: Notebook object to mutate.
         header: Markdown-style comment header for the code cell.
-        file: Path to the file whose basename should be opened by the notebook.
+        file: Path to the file, which must be in the same folder as the notebook.
     """
     base = Path(file).name
     cell_text = header + '\n'
     cell_text += 'from pathlib import Path\n'
     cell_text += '\n'
-    cell_text += 'print(Path(%r).read_text(encoding="utf-8"))\n' % base
+    cell_text += 'print(Path(%r).read_text(encoding="%s"))\n' % (base, text_encoding(file))
     nb.cells.append(new_code_cell(cell_text))
 
 
@@ -753,10 +830,10 @@ def create_report_notebook(input_filename, output_filename, graph_groups, iadplu
             append_graph_cell(nb, '## ' + header, graph)
 
     nb.cells.append(new_markdown_cell("## Input file\n"))
-    append_file_cell(nb, '# input file', Path(input_filename).name)
+    append_file_cell(nb, '# input file', input_filename)
 
     nb.cells.append(new_markdown_cell("## Output file\n"))
-    append_file_cell(nb, '# output file', Path(output_filename).name)
+    append_file_cell(nb, '# output file', output_filename)
     return nb
 
 
@@ -947,6 +1024,23 @@ def html_header_table(output_filename):
     return '\n'.join(lines)
 
 
+def html_math(text):
+    """Convert the simple LaTeX formulas in an explanation to HTML.
+
+    Args:
+        text: HTML-escaped text with formulas between dollar signs.
+
+    Returns:
+        Text that browsers can show without other software.
+    """
+    def convert(match):
+        formula = match.group(1).replace('&#x27;', '′')
+        formula = formula.replace('\\mu', 'μ').replace('\\pm', '±')
+        return re.sub(r'_(\w)', r'<sub>\1</sub>', formula)
+
+    return re.sub(r'\$([^$]+)\$', convert, text)
+
+
 def html_file_section(header, filename):
     """Return an HTML section containing verbatim file contents.
 
@@ -957,8 +1051,7 @@ def html_file_section(header, filename):
     Returns:
         HTML section with escaped file contents.
     """
-    with Path(filename).open('r', encoding='utf-8') as file:
-        contents = file.read()
+    contents = Path(filename).read_text(encoding=text_encoding(filename))
     return '<h2>%s</h2>\n<pre>%s</pre>' % (html_escape(header), html_escape(contents))
 
 
@@ -984,6 +1077,54 @@ def latex_escape(text):
         '^': r'\textasciicircum{}',
     }
     return ''.join(replacements.get(char, char) for char in text)
+
+
+# characters that LaTeX can show with a formula
+LATEX_CHARACTERS = {
+    'α': '\\alpha', 'β': '\\beta', 'γ': '\\gamma', 'δ': '\\delta', 'ε': '\\epsilon',
+    'ζ': '\\zeta', 'η': '\\eta', 'θ': '\\theta', 'ι': '\\iota', 'κ': '\\kappa', 'λ': '\\lambda',
+    'μ': '\\mu', 'ν': '\\nu', 'ξ': '\\xi', 'π': '\\pi', 'ρ': '\\rho', 'σ': '\\sigma',
+    'τ': '\\tau', 'υ': '\\upsilon', 'φ': '\\phi', 'χ': '\\chi', 'ψ': '\\psi', 'ω': '\\omega',
+    'Γ': '\\Gamma', 'Δ': '\\Delta', 'Θ': '\\Theta', 'Λ': '\\Lambda', 'Ξ': '\\Xi', 'Π': '\\Pi',
+    'Σ': '\\Sigma', 'Υ': '\\Upsilon', 'Φ': '\\Phi', 'Ψ': '\\Psi', 'Ω': '\\Omega', '−': '-',
+    '′': '{}^\\prime', '≤': '\\le', '≥': '\\ge', '≈': '\\approx', '≠': '\\ne', '→': '\\to',
+    '∞': '\\infty', '√': '\\surd', '⁻': '{}^{-}', '⁰': '{}^0', '¹': '{}^1', '²': '{}^2',
+    '³': '{}^3', '⁴': '{}^4', '₀': '{}_0', '₁': '{}_1', '₂': '{}_2', '±': '\\pm',
+    '×': '\\times', '·': '\\cdot', 'µ': '\\mu', '°': '{}^\\circ',
+}
+
+# typewriter fonts have other characters in place of these
+LATEX_PUNCTUATION = {
+    '–': '-', '—': '--', '‘': r'\textquotesingle{}', '’': r'\textquotesingle{}',
+    '“': r'{\char34}', '”': r'{\char34}',
+}
+
+
+def latex_character_declarations(text):
+    """Tell LaTeX how to show the characters that it does not know.
+
+    Args:
+        text: All text from the user that is in the report.
+
+    Returns:
+        LaTeX declarations.  Unknown letters lose their accents, and any other
+        unknown character becomes a question mark.
+    """
+    lines = []
+    for char in sorted(set(text)):
+        known = ord(char) < 256 and char not in 'ÐÞðþ«»' or char in '…†‡•™'
+        if known and char not in LATEX_CHARACTERS:
+            continue
+        if char in LATEX_CHARACTERS:
+            shown = r'\ensuremath{%s}' % LATEX_CHARACTERS[char]
+        elif char in LATEX_PUNCTUATION:
+            shown = LATEX_PUNCTUATION[char]
+        else:
+            plain = unicodedata.normalize('NFKD', char).encode('ascii', 'ignore').decode()
+            unseen = unicodedata.category(char) in ('Mn', 'Cf')
+            shown = latex_escape(plain) or ('' if unseen else '?')
+        lines.append(r'\DeclareUnicodeCharacter{%04X}{%s}' % (ord(char), shown))
+    return '\n'.join(lines) + '\n' if lines else ''
 
 
 def latex_artifact_name(name):
@@ -1243,7 +1384,7 @@ def print_iad_not_found_error(engine, executable):
 PROGRAM_CITATIONS = {
     'iad': ('Prahl, S. iad: C code for Forward and Inverse Radiative Transport '
             'using the Adding-Doubling method [Computer software]. '
-            'https://doi.org/10.5281/zenodo.102147394'),
+            'https://doi.org/10.5281/zenodo.7976219'),
     'iadp': ('Prahl, S. iadpython: a python module implementation of adding-doubling '
              '[Computer software]. https://doi.org/10.5281/zenodo.8361414'),
 }
@@ -1354,9 +1495,9 @@ def latex_straight_quotes(text):
         text: LaTeX-escaped text that may contain double quote characters.
 
     Returns:
-        Text with quotes replaced by ``\\textquotedbl`` markup.
+        Text with quotes replaced by ``\\char34`` markup.
     """
-    return text.replace('"', r'{\textquotedbl}')
+    return text.replace('"', r'{\char34}')
 
 
 def write_latex_header_table(file, output_filename):
@@ -1403,42 +1544,77 @@ def _numbers_in_row(line):
     return values
 
 
-def _read_rxt_column(input_filename, label):
-    """Read a labeled numeric column from an ``iad`` ``.rxt`` file.
+def _read_rxt_columns(input_filename):
+    """Read the labeled columns of an ``iad`` ``.rxt`` file.
+
+    As in ``iad``, the labels are the first line that has only letters, which may
+    be separated by spaces or dashes.
 
     Args:
         input_filename: Path to the ``.rxt`` file.
-        label: Lowercase column label to find.
 
     Returns:
-        NumPy array containing the column values.
+        Dictionary with a NumPy array for each label.  It is empty when the file
+        has no labels or no rows.
+    """
+    data = Path(input_filename).read_bytes()
+    try:
+        text = data.decode('utf-8')
+    except UnicodeDecodeError:
+        text = data.decode('latin-1')
+
+    labels = ''
+    rows = []
+    for line in text.splitlines():
+        if not labels:
+            candidate = re.sub(r'[\s-]', '', line.split('#', 1)[0])
+            if candidate.isalpha():
+                labels = candidate
+            continue
+
+        row = _numbers_in_row(line)
+        if len(row) == len(labels):
+            rows.append(row)
+
+    return dict(zip(labels, np.array(rows).T)) if rows else {}
+
+
+def _varying_thickness(output_filename, input_filename):
+    """Return the thickness for each row of the output.
+
+    The output has fewer rows than the input when ``-l`` limits the wavelengths.
+
+    Args:
+        output_filename: Path to the generated ``.txt`` output file.
+        input_filename: Path to the source ``.rxt`` file.
+
+    Returns:
+        NumPy array with one thickness for each row of the output.
 
     Raises:
-        ValueError: If the label or any values cannot be found.
+        ValueError: If there is no thickness for a row.
     """
-    label_index = None
-    values = []
+    columns = _read_rxt_columns(input_filename)
+    if 'd' not in columns:
+        raise ValueError('Could not find column "d" in %s' % input_filename)
 
-    with Path(input_filename).open('r', encoding='utf-8') as file:
-        for line in file:
-            stripped = line.strip()
-            if not stripped:
-                continue
+    with Path(output_filename).open('r', encoding='utf-8') as file:
+        printed = [float(line.split()[0]) for line in file if line.strip() and line[0] != '#']
+    thickness = columns['d']
+    if len(printed) == len(thickness):
+        return thickness
 
-            if label_index is None:
-                candidate = stripped.lstrip('#').split('#', 1)[0].split()
-                if label in candidate:  # d is for the sample and D is for its slides
-                    label_index = candidate.index(label)
-                continue
-
-            row = _numbers_in_row(stripped)
-            if row and len(row) > label_index:
-                values.append(row[label_index])
-
-    if label_index is None or not values:
-        raise ValueError('Could not find column "%s" in %s' % (label, input_filename))
-
-    return np.asarray(values)
+    wavelengths = columns.get('L', np.arange(1, len(thickness) + 1))
+    found = []
+    index = 0
+    for value in printed:
+        while index < len(thickness) and abs(wavelengths[index] - value) > 0.051:
+            index += 1
+        if index == len(thickness):
+            raise ValueError('Could not match the rows of %s and %s' % (output_filename, input_filename))
+        found.append(thickness[index])
+        index += 1
+    return np.array(found)
 
 
 def get_thickness(output_filename, input_filename=None):
@@ -1465,7 +1641,7 @@ def get_thickness(output_filename, input_filename=None):
             if 'Sample thickness' in line and 'varies with input row' in line:
                 if input_filename is None:
                     input_filename = Path(output_filename).with_suffix('.rxt')
-                return _read_rxt_column(input_filename, 'd')
+                return _varying_thickness(output_filename, input_filename)
 
     raise ValueError('Could not determine sample thickness from %s' % output_filename)
 
@@ -1509,7 +1685,7 @@ def write_verbatim_file(file, filename):
         filename: Path to the text file to embed.  Tabs become spaces.
     """
     file.write(r'\begin{Verbatim}[fontsize=\small]' + '\n')
-    with Path(filename).open('r', encoding='utf-8') as input_file:
+    with Path(filename).open('r', encoding=text_encoding(filename)) as input_file:
         for line in input_file:
             file.write(line.replace('\t', ' '))
     file.write(r'\end{Verbatim}' + '\n\n')
@@ -1706,6 +1882,10 @@ def write_latex_report(tex_path, input_filename, output_filename, graph_groups, 
         file.write(r'\usepackage{xcolor}' + '\n')
         file.write(r'\usepackage[normalem]{ulem}' + '\n')
         file.write(r'\usepackage[colorlinks=true,urlcolor=blue]{hyperref}' + '\n')
+        file.write(latex_character_declarations(
+            rxt_name + iadplus_command + iad_command +
+            Path(input_filename).read_text(encoding=text_encoding(input_filename)) +
+            Path(output_filename).read_text(encoding='utf-8')))
         file.write(r'\setlength{\parindent}{0pt}' + '\n')
         file.write(r'\setlength{\parskip}{0.8em}' + '\n')
         file.write(r'\setlength{\intextsep}{0.35em}' + '\n')
@@ -1749,7 +1929,7 @@ def write_latex_report(tex_path, input_filename, output_filename, graph_groups, 
 
 def write_html_report(html_path, input_filename, output_filename, graph_groups, iadplus_command,
                       iad_command):
-    """Write a standalone HTML report using the same sections as the notebook.
+    """Write an HTML report using the same sections as the notebook.
 
     Args:
         html_path: Destination path for the generated ``.html`` file.
@@ -1800,7 +1980,7 @@ def write_html_report(html_path, input_filename, output_filename, graph_groups, 
                     file.write('<h2>%s</h2>\n' % html_escape(header))
                     if header in GRID_EXPLANATIONS:
                         file.write('<p>%s</p>\n' %
-                                   html_escape(GRID_EXPLANATIONS[header]).replace('\n\n', '</p>\n<p>'))
+                                   html_math(html_escape(GRID_EXPLANATIONS[header])).replace('\n\n', '</p>\n<p>'))
                 quoted_graph = urllib.parse.quote(graph)
                 file.write('<img src="%s" alt="%s">\n' %
                            (quoted_graph, html_escape(header or 'Reflection and transmission')))
@@ -1842,74 +2022,147 @@ def run_pdflatex(tex_path):
     return pdf_path
 
 
-def create_output_directory(input_name, directory, subdirectory, suffix):
-    """Create an output directory and copy input artifacts into it.
+def find_input_file(input_name):
+    """Return the name of an input file, which may be given without ``.rxt``.
 
     Args:
         input_name: Input ``.rxt`` filename, with or without the extension.
+
+    Returns:
+        Filename, or an empty string after explaining why it cannot be used.
+    """
+    if not input_name.endswith('.rxt') and not Path(input_name).exists():
+        input_name += '.rxt'
+    if not Path(input_name).exists():
+        print('input file "%s" not found' % input_name)
+        return ''
+    if not Path(input_name).is_file() or not input_name.endswith('.rxt'):
+        print('input file "%s" is not an .rxt file' % input_name)
+        return ''
+    return input_name
+
+
+def output_base_path(input_name, directory, subdirectory, suffix):
+    """Return the path, without an extension, for everything made for one input.
+
+    Args:
+        input_name: Input ``.rxt`` filename.
         directory: Optional explicit output directory name.
         subdirectory: Optional parent directory for per-input output folders.
         suffix: Suffix for the default output directory, such as ``'_notebook'``
             or ``'_pdf'``.
 
     Returns:
-        A ``(base, base_path)`` tuple. Both values are empty strings when the
-        input file cannot be used.
+        Path in the output directory.
     """
-    
-    # ensure that file.rxt exists and support omitting .rxt
-    if Path(input_name).exists():
-        if not Path(input_name).is_file() or not input_name.endswith('.rxt'):
-            return '', ''
-    elif not input_name.endswith('.rxt'):
-        input_name += '.rxt'
-        if not Path(input_name).exists():
-            print('input file "%s" not found' % input_name)
-            return '', ''
-    else:
-        print('input file "%s" not found' % input_name)
-        return '', ''
-    
-    local_dir = Path(input_name).parent
-
-    # extract the 'name' from 'path/to/name.rxt'
     base = Path(input_name).stem
+    if subdirectory is not None:
+        return Path(subdirectory) / base / base
+    if directory is not None:
+        return Path(input_name).parent / directory / base
+    return Path(input_name).parent / (base + suffix) / base
 
-    if subdirectory is None:
-        if directory is None:
-            # output directory will be in same directory as file_name
-            output_dir = local_dir / (base + suffix)
-        else:
-            output_dir = local_dir / directory
-            if output_dir.is_file():
-                print("Sorry, but '%s' is an existing file!" % output_dir)
-                print("Use a new or existing directory with --dir option.")
-                sys.exit()
-    else:
-        # output directory will be in subdir/file_name
-        output_dir = Path(subdirectory) / base
 
-    output_dir.mkdir(parents=True, exist_ok=True)
+def plan_outputs(input_files, directory, subdirectory, suffix):
+    """Find the input files and where their reports go.
 
-    # copy file.rxt to output directory
-    shutil.copy(input_name, output_dir)
+    Args:
+        input_files: Input filenames from the command line.
+        directory: Optional explicit output directory name.
+        subdirectory: Optional parent directory for per-input output folders.
+        suffix: Suffix for the default output directory.
 
-    # if file.txt exists, copy it to the output directory
-    txt_name = local_dir / (base + '.txt')
-    output_txt_name = output_dir / (base + '.txt')
-    if txt_name.exists() and not output_txt_name.exists():
-        shutil.copy(txt_name, output_dir)
+    Returns:
+        A ``(jobs, complete)`` tuple. Jobs is a list of ``(input_name, base_path)``
+        tuples, and complete is false when an input file cannot be used.
 
-    # if file.grid exists, copy it to the output directory
-    grid_name = local_dir / (base + '.grid')
-    output_grid_name = output_dir / (base + '.grid')
-    if grid_name.exists() and not output_grid_name.exists():
-        shutil.copy(grid_name, output_dir)
+    Raises:
+        SystemExit: If two reports would overwrite each other, or if a directory
+            cannot be created because it is a file.
+    """
+    jobs = {}
+    complete = True
+    for given_name in input_files:
+        input_name = find_input_file(given_name)
+        if not input_name:
+            complete = False
+            continue
 
-    # the base name for all created files
-    base_path = str(output_dir / base)
+        base_path = output_base_path(input_name, directory, subdirectory, suffix)
+        if base_path.parent.is_file():
+            print("Sorry, but '%s' is an existing file!" % base_path.parent)
+            print("Use a new or existing directory with --dir or --sdir option.")
+            sys.exit(1)
 
-    return base, base_path
+        other_name, _ = jobs.setdefault(base_path.resolve(), (input_name, str(base_path)))
+        if Path(other_name).resolve() != Path(input_name).resolve():
+            print("Sorry, but the reports for '%s' and '%s' would both be '%s'." %
+                  (other_name, input_name, base_path))
+            print('Rename one of these files or analyze them separately.')
+            sys.exit(1)
+
+    return list(jobs.values()), complete
+
+
+def copy_input_file(input_name, base_path):
+    """Copy an input file to its output directory.
+
+    A file that has not changed is not copied again, so results that are older
+    than the copy were made from other data.
+
+    Args:
+        input_name: Input ``.rxt`` filename.
+        base_path: Path in the output directory without an extension.
+    """
+    copy = Path(base_path + '.rxt')
+    copy.parent.mkdir(parents=True, exist_ok=True)
+    if not copy.exists() or copy.read_bytes() != Path(input_name).read_bytes():
+        shutil.copy(input_name, copy)
+
+
+def modified_time(path):
+    """Return when a file was changed in nanoseconds, or -1 if it does not exist."""
+    return Path(path).stat().st_mtime_ns if Path(path).exists() else -1
+
+
+def run_iad(engine, command, txt_path):
+    """Run ``iad`` or ``iadp``, and explain any failure.
+
+    Args:
+        engine: Program that does the analysis, ``'iad'`` or ``'iadp'``.
+        command: List with the program and its arguments.
+        txt_path: Path to the output file.  It is removed if the program stops
+            early, so that incomplete results are never used later.
+
+    Returns:
+        True when there are new results.
+    """
+    before = modified_time(txt_path)
+    finished = False
+    try:
+        subprocess.run(command, shell=False, check=True)
+        finished = True
+    except FileNotFoundError:
+        print_iad_not_found_error(engine, command[0])
+    except subprocess.CalledProcessError:
+        print("Sorry, %s failed.  check header maybe?" % engine)
+    finally:
+        if not finished and modified_time(txt_path) != before:
+            Path(txt_path).unlink()
+    return finished
+
+
+def has_results(txt_path):
+    """Return whether an output file has any rows.
+
+    Args:
+        txt_path: Path to the output file, which may not exist.
+    """
+    if not Path(txt_path).exists():
+        return False
+    with Path(txt_path).open('r', encoding='utf-8') as file:
+        return any(line.strip() and line[0] != '#' for line in file)
+
 
 def txt_matches_iad_command(txt_path, command_str):
     """Return whether an existing output file was made by a command.
@@ -1948,7 +2201,7 @@ def split_iadplus_arguments(argv, parser):
 
     Raises:
         SystemExit: Via ``parser.error`` for unknown options, missing option
-            values, or unsupported ``-z`` forwarding.
+            values, or options that cannot be used with a report.
     """
     iadplus_argv = []
     iad_args = []
@@ -1986,8 +2239,8 @@ def split_iadplus_arguments(argv, parser):
                 option = option_text[0]
                 remainder = option_text[1:]
 
-                if option == 'z':
-                    parser.error('iadplus does not support passing -z to iad')
+                if option in UNSUPPORTED_OPTIONS:
+                    parser.error(UNSUPPORTED_OPTIONS[option])
 
                 if option in IAD_OPTIONS_WITH_VALUES:
                     if remainder:
@@ -2022,6 +2275,9 @@ def main(engine='iad'):
     Args:
         engine: Program to use when ``--engine`` is not given.  The iadpython
             package passes ``'iadp'``.
+
+    Raises:
+        SystemExit: With status 1 when a report could not be made.
     """
     desc = """Create a plotted report for one or more iad .rxt input files.
 
@@ -2043,7 +2299,7 @@ Examples:
   iadplus sample_A.rxt
   iadplus --html -M 0 -q 4 sample_A.rxt
   iadplus --notebook --force -i 8 -X docs/phantom_with_no_slides.rxt
-  iadplus --fit -c 0 tests/rxt/1_sphere/ville1.rxt
+  iadplus --fit -M 0 tests/rxt/1_sphere/vio_A.rxt
 """
     parser = argparse.ArgumentParser(
         description=desc,
@@ -2076,21 +2332,17 @@ Examples:
         parser.error('at least one input file is required')
     iadplus_command = iadplus_command_line()
 
-    # You can then iterate over this list to open and process each file
     outputs = []
-    for file_name in args.input_files:
-
-        suffix = '_' + args.output_mode
-        figure_ext = '.pdf' if args.output_mode == 'pdf' else '.svg'
-
-        base, base_path = create_output_directory(file_name, args.dir, args.sdir, suffix)
-        if base_path == '':
-            continue
+    suffix = '_' + args.output_mode
+    figure_ext = '.pdf' if args.output_mode == 'pdf' else '.svg'
+    jobs, complete = plan_outputs(args.input_files, args.dir, args.sdir, suffix)
+    for file_name, base_path in jobs:
+        copy_input_file(file_name, base_path)
         iad_command = iad_command_line(args.engine, file_name, args.iad_args)
 
         artifact_base_path = base_path
         if args.output_mode == 'pdf':
-            artifact_base = latex_artifact_name(base)
+            artifact_base = latex_artifact_name(Path(base_path).name)
             artifact_base_path = str(Path(base_path).parent / artifact_base)
 
         # doing the iad analysis can be slow, avoid if possible
@@ -2101,20 +2353,21 @@ Examples:
         command.append(base_path + '.rxt')
         command_str = ' '.join(shlex.quote(item) for item in command)
         ran_iad = False
-        current_output = txt_matches_iad_command(txt_path, command_str)
+        current_output = (txt_matches_iad_command(txt_path, command_str) and
+                          modified_time(txt_path) >= modified_time(base_path + '.rxt'))
         if args.force or not current_output:
             print('running:', command_str)
-            try:
-                subprocess.run(command, shell=False, check=True)
-                ran_iad = True
-            except FileNotFoundError:
-                print_iad_not_found_error(args.engine, command[0])
+            if not run_iad(args.engine, command, txt_path):
+                complete = False
                 continue
-            except subprocess.CalledProcessError:
-                print("Sorry, %s failed.  check header maybe?" % args.engine)
-                continue
+            ran_iad = True
         else:
             print('Using existing %s' % txt_path)
+
+        if not has_results(txt_path):
+            print('Sorry, there are no results for "%s"' % file_name)
+            complete = False
+            continue
 
         try:
             result = np.loadtxt(txt_path, skiprows=44, usecols=range(8), delimiter='\t')
@@ -2122,13 +2375,8 @@ Examples:
             if ran_iad:
                 raise
             print('Existing output could not be parsed, rerunning...')
-            try:
-                subprocess.run(command, shell=False, check=True)
-            except FileNotFoundError:
-                print_iad_not_found_error(args.engine, command[0])
-                continue
-            except subprocess.CalledProcessError:
-                print("Sorry, %s failed.  check header maybe?" % args.engine)
+            if not run_iad(args.engine, command, txt_path):
+                complete = False
                 continue
             result = np.loadtxt(txt_path, skiprows=44, usecols=range(8), delimiter='\t')
         lam, mr, cr, mt, ct, mua, musp, g = result.T
@@ -2144,7 +2392,7 @@ Examples:
         converters = {8: lambda s: s.lstrip('#').strip()}
         status = np.loadtxt(txt_path, usecols=[8], dtype=str, converters=converters)
         status = np.atleast_1d(status)
-        success = status == '*'
+        measured = measured_quantities(txt_path, mr, mt)
 
         d = get_thickness(txt_path, base_path + '.rxt')
         mus = musp/(1-g)
@@ -2158,30 +2406,36 @@ Examples:
                 and Path(base_path + '.grid').exists()):
             shutil.copy(base_path + '.grid', artifact_base_path + '.grid')
 
-        rt_graph = plot_rt(lam, mr, mt, artifact_base_path, figure_ext)
-        r_graph = plot_r(lam, mr, cr, status, artifact_base_path, figure_ext)
-        t_graph = plot_t(lam, mt, ct, status, artifact_base_path, figure_ext)
+        rt_graph = plot_rt(lam, mr, mt, artifact_base_path, figure_ext, measured)
+        fit_graphs = []
+        if measured[0]:
+            r_graph = plot_r(lam, mr, cr, status, artifact_base_path, figure_ext)
+            fit_graphs.append(('Reflection', r_graph))
+        if measured[1]:
+            t_graph = plot_t(lam, mt, ct, status, artifact_base_path, figure_ext)
+            fit_graphs.append(('Transmission', t_graph))
         mua_graph = plot_mua(lam, mua, status, artifact_base_path, figure_ext)
         musp_graph = plot_musp(lam, musp, status, artifact_base_path, figure_ext, fit=args.fit)
         mus_graph = plot_mus(lam, mus, status, artifact_base_path, figure_ext, fit=args.fit)
         a_graph = plot_a(lam, a, status, artifact_base_path, figure_ext)
         b_graph = plot_b(lam, b, status, artifact_base_path, figure_ext)
         g_graph = plot_g(lam, g, status, artifact_base_path, figure_ext)
-        grid_graph = plot_grid(mr, cr, mt, ct, status, artifact_base_path, figure_ext)
-        rtsum_graph = plot_rt_sum(lam, mr, mt, status, artifact_base_path, figure_ext)
-        rtmissing_graph = plot_rt_missing(lam, mr, mt, status, artifact_base_path, figure_ext)
+        grid_graph = plot_grid(mr, cr, mt, ct, status, artifact_base_path, figure_ext, measured)
 
         graph_groups = [
             [('', rt_graph)],
-            [('Reflection', r_graph), ('Transmission', t_graph)],
+            fit_graphs,
             [('Scattering Coefficient', mus_graph),
              ('Reduced Scattering Coefficient', musp_graph)],
             [('Absorption Coefficient', mua_graph),
              ('Scattering Anisotropy', g_graph)],
             [('Single Scattering Albedo', a_graph), ('Optical Thickness', b_graph)],
-            [('Measured Total', rtsum_graph), ('Unaccounted Light', rtmissing_graph)],
-            [(grid_header(artifact_base_path), grid_graph)],
         ]
+        if all(measured):
+            rtsum_graph = plot_rt_sum(lam, mr, mt, status, artifact_base_path, figure_ext)
+            rtmissing_graph = plot_rt_missing(lam, mr, mt, status, artifact_base_path, figure_ext)
+            graph_groups.append([('Measured Total', rtsum_graph), ('Unaccounted Light', rtmissing_graph)])
+        graph_groups.append([(grid_header(artifact_base_path), grid_graph)])
 
         if args.output_mode == 'pdf':
             tex_path = artifact_base_path + '.tex'
@@ -2189,9 +2443,12 @@ Examples:
                                iadplus_command, iad_command)
             try:
                 outputs.append(run_pdflatex(tex_path))
-            except (FileNotFoundError, subprocess.CalledProcessError):
+            except FileNotFoundError:
+                print("Sorry, pdflatex was not found.  Install LaTeX or use --html or --notebook.")
+                complete = False
+            except subprocess.CalledProcessError:
                 print("Sorry, pdflatex failed for %s" % tex_path)
-                continue
+                complete = False
         elif args.output_mode == 'notebook':
             nb = create_report_notebook(base_path + '.rxt', txt_path, graph_groups,
                                         iadplus_command, iad_command)
@@ -2208,6 +2465,8 @@ Examples:
 
     for output in outputs:
         print('created: %s' % Path(output).resolve())
+    if not complete:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
