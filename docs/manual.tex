@@ -60,9 +60,9 @@ If only it were that simple.  I have written a couple of papers on the details o
 the program \cite{jacques87a,prahl93a,moffitt06a}, on optical properties in general
 \cite{cheong90a}, and on making those measurements with integrating spheres
 \cite{pickering92,pickering93a}.  Unfortunately, not one of these brings all the
-pieces together.  Partly, this is my fault, partly it is because none of the
+pieces together.  Partly this is my fault, partly it is because none of the
 articles is really concerned with dotting all the \textit{i}'s and crossing all
-the \textit{t}'s, partly it is because an appropriate forum for this information
+the \textit{t}'s, and partly it is because an appropriate forum for this information
 just doesn't exist other than in this manual.
 
 This document describes version 4.0.0 of \iadprog{}.  The program is documented in the
@@ -76,7 +76,7 @@ made multiple changes that improve the robustness and utility of \iadprog{}.
 
 Before that, the last time I looked closely at the program was in 2011 when Ville
 Ker{\"a}nen somehow managed to break the damn program essentially every week for a
-full year.  As a consequence, \iadprog{} is much more robust than it had ever been before.
+full year.  As a consequence, \iadprog{} is much more robust than it ever was before.
 
 \newpage
 \tableofcontents 
@@ -100,7 +100,7 @@ $X_b$ & (subscript $b$) beam        & ---\\[8mm]
 $\delta$ & sample thickness & mm\\
 $\mu_a$  & absorption coefficient 				&	mm$^{-1}$\\
 $\mu_s$  & scattering coefficient 				&	mm$^{-1}$\\
-$g$      & anisotropy, (average cosine of phase function) & --- \\
+$g$      & anisotropy (average cosine of phase function) & --- \\
 $\mu_s'$ & reduced scattering coefficient $=\mu_s(1-g)$&	mm$^{-1}$\\[8mm]
 %
 %
@@ -143,7 +143,7 @@ typically made with an integrating sphere, are converted to the optical
 properties of the sample (scattering, absorption, and anisotropy) using the
 computer program \iadprog{}.
 \iadprog{} has been extensively tested and validated for accuracy and
-precision; it is widely used\cite{chen06,chandra06,gebhart06,mishra06,degrand06,
+precision; it is widely used~\cite{chen06,chandra06,gebhart06,mishra06,degrand06,
 giraev06,bargo05,bashkatov05,itoh05,zhao05,sardar05,chen05,thennadil05,jaeger05,
 drakaki05,bashkatov05a,gebhart05,ramella-roman05,genina05,liu05,collier05,
 swartling05,choi05,trivedi05,bashkatov04,klose05,black04,maswadi04,sardar04,
@@ -198,7 +198,7 @@ top of the file are preceded by a hash mark (\texttt{\#}).}
 
 The adding-doubling method is used to calculate reflectance and transmittance.
 Since the adding-doubling method is an accurate solution of the radiative
-transport equation for all albedos, all optical depths, and all phase functions
+transport equation for all albedos, all optical depths, and all phase functions,
 this method can be applied to any medium for which the radiative transport
 equation is valid.  However, a number of restrictions apply:
 \begin{enumerate}
@@ -245,22 +245,22 @@ simplex method of Nelder and Mead.  I used the inverse $\delta$-Eddington
 model in my 1988 thesis, supervised by Dr.\ Jon Valvano and the late Dr.\ A.\ J.\ Welch.
 
 \subsubsection*{The post-doc era}
-About the time I was giving my final defense I realized that I could not
+About the time I was giving my final defense, I realized that I could not
 recommend my inverse program to anyone because I had no idea how accurate it
 was.  The $\delta$-Eddington model is a good solution to the radiative
-transport equation but it only uses the first two terms of the infinite series
-of spherical Legendre polynomials.  I started working on a paper to estimate the errors but it seemed pretty
+transport equation, but it only uses the first two terms of the infinite series
+of Legendre polynomials.  I started working on a paper to estimate the errors, but it seemed pretty
 pointless.
 
 Instead of continuing, I decided to use the adding-doubling program (which can use an arbitrary number of
-spherical Legendre polynomials) that I had included in a different section of my thesis to replace the
+Legendre polynomials) that I had included in a different section of my thesis to replace the
 $\delta$-Eddington program in the inverse algorithm.  This
 led to the inverse adding-doubling (\iadprog{}) program.  This was done in 1989 in Amsterdam
-under the auspices of Dr.\ Martin van~Gemert and the necessary guilders came from the Fundamenteel
+under the auspices of Dr.\ Martin van~Gemert, and the necessary guilders came from the Fundamenteel
 Onderzoek voor Materie.  This program was much more accurate.  In fact, you can
 make the adding-doubling method as accurate as desired by increasing the number
 of quadrature points.  The major improvement to the adding-doubling implementation was
-to incorporate mismatched boundaries.  Initially my solution was curiously
+to incorporate mismatched boundaries.  Initially, my solution was curiously
 inaccurate. Eventually, I realized that an
 accurate implementation required breaking the angular integration into two parts: one part over 
 all totally internally reflected angles and the other part over the angles that escape
@@ -296,7 +296,7 @@ $b$ are being sought, I create a grid of $a$ and $b$ values and store the reflec
 and transmission values for each grid point.  The initial guesses for the inversion process are
 the values of $a$ and $b$ that most closely match the measured reflection and transmission.  This finally solved the local versus global minimum problem once and for all.
 
-The stored-grid results in much faster solutions when the sample has constant
+The stored grid gives much faster solutions when the sample has constant
 values from point to point.  So, as long as the anisotropy remains constant, the $a$ and $b$
 grid gives starting values that rapidly converge to the desired values.  On the other
 hand, when the unscattered transmission is also measured, then the optical thickness
@@ -330,16 +330,16 @@ properties.  I had a contract to build a bunch of optical phantoms with closely
 specified tolerances for optical properties.  We made a bunch of measurements
 to show that the optical properties were the same as the promised ones.  These measurements 
 included two thicknesses of identical polyurethane material as well as phantoms with the
-same scattering coefficient, but with different absorbing properties.  Unfortunately
+same scattering coefficient, but with different absorbing properties.  Unfortunately,
 not all of these measurements were consistent!
 
 I knew that the optical properties derived by \iadprog{} required careful measurements
-using integrating spheres.  We made obsessively careful measurements but the results were still
+using integrating spheres.  We made obsessively careful measurements, but the results were still
 inconsistent.  
 
 I hypothesized that the difficulties might arise from the two areas that had
 always been problematic in the measurement process: integrating sphere corrections and lost light.
-The first problem could potentially be solved experimentally by 
+The first problem could potentially be solved experimentally by
 \begin{itemize}
 \item determining the wall reflectivity of the integrating sphere, 
 \item using smaller sample port diameters, 
@@ -357,9 +357,9 @@ example, even after correcting for dark noise, the detector on a sphere
 containing a sample with 25\% reflectance will not measure exactly one-half 
 the value of a 50\% sample. (The presence of the sample changes the number
 of times that light bounces in the sphere.  More reflective samples have
-more bounces and a greater chance of being captured by the detector.  Thus
+more bounces and a greater chance of being captured by the detector.  Thus,
 the 50\% sample will record slightly more than twice the value of the
-25\% sample.  See figure~\ref{spherecorr}).
+25\% sample.  See Figure~\ref{spherecorr}.)
 
 \iadprog{} has had code to account for the integrating sphere effect since
 the early 1990s.  These
@@ -372,8 +372,8 @@ used it.
 
 Instead of trying to find the errors in the earlier papers, my doctoral
 student Ted Moffitt and I re-derived all the necessary formulas.  We used
-sensible nomenclature and I insisted that all the quantities have actual
-physical significance.  I also eliminated unnecessary frills (e.g., baffles were required).  As a consequence we came up with formulas that 
+sensible nomenclature, and I insisted that all the quantities have actual
+physical significance.  I also eliminated unnecessary frills (e.g., baffles were required).  As a consequence, we came up with formulas that 
 only required the experimentalist to know the various port sizes on the
 integrating sphere and the reflectance of the sphere walls.  
 Incorporating these new formulas into the \iadprog{} code also gave me the chance
@@ -386,12 +386,12 @@ Unfortunately, despite a new file format and new sphere correction formulas,
 the optical properties of the phantoms were only consistent for the largest
 sample sizes (50\,mm in diameter).  This was good enough to finish
 the contract, but not really good enough to make me happy.  I was confident
-that the experiments were performed correctly and I was equally sure that
+that the experiments were performed correctly, and I was equally sure that
 the light interactions with the spheres were correct.  This indicated that the
 lost light was probably the source of any remaining discrepancies.
 
 We now know that it is quite important to know the sphere
-wall reflectivity.  For example, on one sample the reduced scattering $\mu_s'$
+wall reflectivity.  For example, on one sample the reduced scattering coefficient $\mu_s'$
 increased from 1.66 to 1.91\,mm$^{-1}$ when the sphere reflectivity was 
 changed from 0.960 to 0.973; consequently, it is important to measure
 the wall reflectivity of your spheres.
@@ -405,7 +405,7 @@ the reflection side outside the port).  This light is lost.
 Furthermore, light collected by the sphere will uniformly and diffusely 
 re-illuminate the sample.  Some of this diffuse incident light will hit near the
 edge of the sample port; when this light re-emerges from the front of
-the sample it will also have a chance of not being collected by the sphere.
+the sample, it will also have a chance of not being collected by the sphere.
 
 The only way that I knew of to properly account for these two types of light
 loss was to use a Monte Carlo program.  I refused to consider just swapping
@@ -550,8 +550,8 @@ therefore fitting sphere-normalized measurements, not raw slab values.
 
 \subsection{The adaptive grid}
 
-Two-parameter inverse searches are nonlinear and a poor starting point can lead
-to slow convergence or to the wrong local region.  For this reason \iadprog{}
+Two-parameter inverse searches are nonlinear, and a poor starting point can lead
+to slow convergence or to the wrong local region.  For this reason, \iadprog{}
 builds an adaptive forward grid before launching the local optimizer.  The grid
 is used for all of the two-parameter searches: $(a,b)$, $(a,g)$, $(b,g)$,
 $(\mu_a d,g)$, and $(\mu_s d,g)$.
@@ -764,13 +764,13 @@ There is no warning for \texttt{-M 0}, which ignores lost light.
 \subsection{Obtaining the code}
 
 The source code, release archives, and Windows binaries are available from the
-\texttt{iad} project page
+\texttt{iad} project page:
 
 \begin{center}
 \url{https://github.com/scottprahl/iad}
 \end{center}
 
-For most users the easiest path is to download the latest release archive from
+For most users, the easiest path is to download the latest release archive from
 the releases page.  The source archive is named like
 \texttt{iad-\textit{version}.zip}.  The Windows archive is named like
 \texttt{iad-win-\textit{version}.zip} and includes pre-built
@@ -788,10 +788,10 @@ PowerShell without compiling anything.  On macOS and Linux, building from
 source is usually just a normal \texttt{make} build.
 
 The original source files \texttt{foo.w} are written in \texttt{CWEB}, from which the
-source code files \texttt{foo.c} and \texttt{foo.h} files are 
+source code files \texttt{foo.c} and \texttt{foo.h} are
 generated.  The documentation \texttt{foo.tex} is also generated from the same
 base \texttt{foo.w} files.  This keeps the code and the documentation in one
-place and furthermore allows me to use the typesetting  capabilities of \TeX\ in
+place and furthermore allows me to use the typesetting capabilities of \TeX\ in
 the program comments (see \texttt{docs/ad\_src.pdf} and \texttt{docs/iad\_src.pdf}).
 
 The generated \texttt{.c} and \texttt{.h} files are included in the repository
@@ -803,7 +803,7 @@ woven source listings.
 \subsubsection{Building}
 
 This code has been compiled and tested on macOS and Linux systems, including
-x86, Apple silicon, and Raspberry Pi class ARM machines.  A C compiler and
+x86, Apple silicon, and Raspberry-Pi-class ARM machines.  A C compiler and
 \texttt{make} are required.  On macOS these are provided by the Xcode command
 line tools; on Linux they are usually provided by the system compiler package
 such as \texttt{build-essential}.
@@ -869,7 +869,7 @@ prompt> make lib
 prompt> sudo make install-lib
 \end{verbatim}
 The default library extension is chosen near the top of the Makefile.  On
-macOS it is usually \texttt{.dylib}; on Linux you'll want to set
+macOS it is usually \texttt{.dylib}; on Linux you should set
 \texttt{LIB\_EXT=.so} before building the library.
 
 \subsubsection{Testing}
@@ -928,8 +928,7 @@ separate repository, \texttt{iad\_rxt}, which this target and those below use
 when it is next to the \texttt{iad} directory.  The batch pass is a broad compatibility test for the file
 parser, header interpretation, wavelength-row processing, output-file creation,
 and the many historical data-file formats.
-Everything here is deterministic, but it takes far longer than
-\texttt{make test}.
+It takes far longer than \texttt{make test}.
 
 \item[\texttt{make test0}]
 Runs the batch file workflow only for files without spheres.  These
@@ -1022,7 +1021,7 @@ is not the same experiment as one on the far face, and that one absorbing slide
 passes more light than two and less than none.
 
 \item[\texttt{test\_ez\_rt\_callers.sh}]
-A source check rather than a run.  The \texttt{ez\_RT} family takes indices of
+Checks the source code and runs nothing.  The \texttt{ez\_RT} family takes indices of
 refraction but no slide optical depths and sets both to zero internally, so
 those routines treat the slides as clear.  This test fails if any file that can
 see slide absorption starts calling them, which would silently drop the
@@ -1040,6 +1039,12 @@ closed or open, and with and without baffles.  The expected values are from an i
 \item[\texttt{test\_iad\_search\_cases.sh} and \texttt{test\_iad\_thick\_search.sh}]
 Check that the right search is chosen for each combination of measurements and known values, and that the
 optical thickness of thick samples is found.
+
+\item[\texttt{test\_iad\_one\_parameter.sh} and \texttt{test\_iad\_two\_parameter.sh}]
+Check that every search for one or two unknown values matches exact measurements of many samples.
+
+\item[\texttt{test\_iad\_bad\_measurements.sh}]
+Checks that every kind of impossible $M_R$, $M_T$, and $M_U$ gets its own mark.
 
 \item[\texttt{test\_iad\_convergence.sh} and \texttt{test\_iad\_limit.sh}]
 Check rows from measurements that have been hard to invert, including rows that must fail, and the
@@ -1075,8 +1080,8 @@ glass slides, help/version output, and file input/output for \texttt{ad}.
 
 \subsection{What the long test suite covers}
 
-Beyond processing every \texttt{.rxt} file, \texttt{make longtest} runs one
-script that is too slow for the short suite because it launches millions of
+Beyond processing every \texttt{.rxt} file, \texttt{make longtest} runs three
+scripts that are too slow for the short suite because they launch millions of
 photons.
 
 \begin{description}
@@ -1090,9 +1095,15 @@ is wide enough that nothing is lost.  It also checks that \texttt{-G n} and
 \texttt{-G f} leave the reflection losses alone while changing the transmission
 losses, since lost light is not reciprocal.
 
-Because this is the only test covering how the Monte Carlo handles the two
-slides, a change to \texttt{mc\_lost} that \texttt{make test} passes may still
+This is the most complete test of how the Monte Carlo handles the two
+slides, so a change to \texttt{mc\_lost} that \texttt{make test} passes may still
 be wrong.  Run \texttt{make longtest} after touching the lost-light code.
+
+\item[\texttt{test\_iad\_port\_wall.sh}]
+Checks the options for the wall of the sample port, \texttt{-y}, \texttt{-Y}, and \texttt{-K}.
+
+\item[\texttt{test\_mc\_port\_wall.sh}]
+Compares light crossing a port with published values, and checks what must be true for any sample.
 \end{description}
 
 \subsection{Monte Carlo and helper executable targets}
@@ -1138,11 +1149,11 @@ release.
 \subsection{Numerical Validation}
 
 This program has been validated in a number of different ways.  The first is using the
-test files \texttt{basic\_A.rxt}, \texttt{basic\_B.rxt} and \texttt{basic\_C.rxt}
+test files \texttt{basic\_A.rxt}, \texttt{basic\_B.rxt}, and \texttt{basic\_C.rxt}
 in \texttt{tests/rxt/0\_sphere}.
 These contain total reflectance and transmittance values for known optical properties.
 
-For example \texttt{basic\_A.rxt} contains
+For example, \texttt{basic\_A.rxt} contains
 \begin{verbatim}
 #M_R
 r
@@ -1164,7 +1175,7 @@ and the output of \texttt{iad basic\_A} is
   5  0.0966  0.0966  0.0000  0.0000  0.9062  1.0000  0.0000   *
 \end{verbatim}
 and the absorption coefficients are recovered with an error of about
-0.5\% when only the reflectance measurement is available.
+0.7\% when only the reflectance measurement is available.
 
 The following tables show that these results remain valid when experiments
 with two or three measurements are analyzed.  Spheres are not included
@@ -1206,7 +1217,7 @@ $\mu_a$ & $\mu_a$ & $\mu_s'$ & $\mu_s'$\\
 \end{center}
 \caption{Analysis of \texttt{basic\_B.rxt} that shows an inversion error
 of approximately 0.5\% when two measurements $M_R$ and $M_T$
-are available. }
+are available.}
 \end{table}
 
 \begin{table}
@@ -1242,7 +1253,7 @@ $\mu_a$ & $\mu_a$ & $\mu_s'$ & $\mu_s'$ & $g$ &$g$\\
 0.7 & 0.7047 & 2.5 & 2.4862 & 0.9 & 0.9005 \\
 \end{tabular}
 \caption{Analysis of \texttt{basic\_C.rxt} that shows an inversion error
-of approximately 0.5\% when three measurements $M_R$, $M_T$ and $M_U$ are
+of approximately 1\% when three measurements $M_R$, $M_T$, and $M_U$ are
 used.}
 \end{center}
 \end{table}
@@ -1254,8 +1265,8 @@ used.}
 A sample has three optical properties: scattering, absorption, and scattering anisotropy.
 To determine all three, we need three measurements. Typically these are
 total reflection, total transmission, and unscattered transmission. In practice,  
-you often do not need $g$ and therefore can measure total reflection and total transmission
-to determine only $\mu_a$ and $\mu_s$.  Sometimes the sample is really thick and some
+you often do not need $g$, and therefore can measure total reflection and total transmission
+to determine only $\mu_a$ and $\mu_s'$.  Sometimes the sample is really thick and some
 scattering or absorption value must be assumed.
 
 Now you need to decide how you will actually make the measurements. The table below shows the basic premise that you can't get something for nothing; it gives
@@ -1288,11 +1299,11 @@ make the easy things easy, while hard things remain possible.
 
 For example, \iadprog{} assumes that the \textit{total} reflection $M_R$
 and \textit{total} transmission $M_T$ are measured: $M_R$ and $M_T$ include
-the unscattered reflection or unscattered transmission respectively.  
+the unscattered reflection or unscattered transmission, respectively.
 Another reasonable alternative is to allow the specular (unscattered) reflection from the sample
-to exit through the entrance port so $M_R$ is only diffuse light (use the \texttt{-c 0} command
-line option).%
-\footnote{Since the unscattered reflectance does not interact with the sample (much)
+to exit through the entrance port so $M_R$ is only diffuse light (use the \texttt{-c 0} command-line
+option).%
+\footnote{Since the unscattered reflectance does not interact with the sample (much),
 it does not provide any information about the scattering or
 absorption properties.  If you go this route, then make sure all the unscattered
 light leaves --- any of the unscattered light that is collected will increase 
@@ -1316,13 +1327,13 @@ caveat that the transmitted light that is only scattered a few times
 is strongly directional and therefore constitutes another unknown.)
 
 Another decision I have made is how you must measure $M_R$ and $M_T$.  If
-you look at figure~\ref{spherert}, then it seems like a pretty reasonable
+you look at Figure~\ref{spherert}, then it seems like a pretty reasonable
 set of measurements.  However, we tried a couple of other schemes, such as
 making $R(0,0)$ more like an $R_\mathit{dark}$ experiment, i.e., just block
 the illumination beam.  The problem with this method is that usually
-one does not have a small, tight illumination beam and therefore there is
+one does not have a small, tight illumination beam, and therefore there is
 usually a non-negligible amount of light that misses the sample and hits
-the sphere walls directly, $R(0,0) > 0$.  A similar situation exists for
+the sphere walls directly, so $R(0,0) > 0$.  A similar situation exists for
 the transmission sphere, but because the light never enters the sphere,
 the background problem is much smaller.\footnote{Using two
 glass slides surrounding air or water sounds like a plausible 100\%
@@ -1341,9 +1352,9 @@ detector diameter, a weird $b_2$ factor was used because it made things a little
 simpler for the code. 
 
 The derivations and examples in this manual assume that there is a baffle
-between the sample and the detector.  As I said before, this is still the
+between the sample and the detector.  This is still the
 recommended geometry because it suppresses the direct sample-to-detector
-path on the first bounce.  However, the current \iadprog{} implementations
+path on the first bounce.  However, \iadprog{}
 can model all four reflection/transmission baffle combinations with the
 \texttt{-H 0}, \texttt{-H 1}, \texttt{-H 2}, and \texttt{-H 3} options.
 The fully baffled case (\texttt{-H 3}) remains the reference configuration
@@ -1352,16 +1363,16 @@ for the equations and examples in this manual.
 \subsection{Which reflectance standard?}
 
 You will need some reflectance standards for the reflection measurement.  Common NIST (formerly NBS)
-traceable standards are obtainable from LabSphere.  I suggest buying from
+traceable standards are obtainable from Labsphere.  I suggest buying from
 Avian Technologies.\footnote{
 \texttt{http://www.aviantechnologies.com}}
 If you have little money but lots of time, then you can make your
 own spheres and plates.  These should be freshly coated with magnesium oxide
 (MgO) or you can use barium sulfate (BaSO$_4$).  Both coatings are somewhat
-fragile and the MgO coating has poor reflectance in the blue and UV region.
+fragile, and the MgO coating has poor reflectance in the blue and UV region.
 
 One thing that is not obvious is what value of reflectance for the standard
-is most desirable.  It is important that the reflectance standard have higher
+is most desirable.  It is important that the reflectance standard have a higher
 reflectance than your sample.\footnote{It is axiomatic that you want
 to interpolate your measurements between two known points rather than
 extrapolate past them.}  The background reflection (nothing in the sample port)
@@ -1377,13 +1388,13 @@ will fall between these two extremes (0\% and 100\%).
 and the true values.  In this
 graph, it is assumed that the dark measurement was completely dark, that
 the reflectance standard was 100\%, and that the sample does not absorb light.  These effects are typical for a relatively
-large sample port (50\,mm port) in a moderate size integrating sphere (200\,mm diameter).
+large sample port (50\,mm port) in a moderately sized integrating sphere (200\,mm diameter).
 In general, the measured values using an integrating sphere will tend to underestimate reflectance measurements ($M_R<R$)
 and overestimate transmittance ($M_T>T$).}
 \label{spherecorr}
 \end{figure}
 
-Unfortunately integrating spheres do not
+Unfortunately, integrating spheres do not
 have a linear response to different sample reflectances (see Figure~\ref{spherecorr}).
 This graph shows that the corrections needed for the sphere are least at
 the two ends and highest in the center.  The corrections needed for the
@@ -1397,7 +1408,7 @@ sphere parameters.
 The magnitude of the sphere correction can be huge.  For example, we were making
 measurements\footnote{Hi Beatriz!} on non-scattering, dark polyurethane samples
 using the substitution (single-beam) method.
-The index of refraction of polyurethane is $\sim$1.5 and therefore the
+The index of refraction of polyurethane is $\sim$1.5, and therefore the
 reflectance of the sample will be at least 4\% due to specular reflectance.
 However, our measurements were consistently giving us 3\%.  The ultimate reason
 was that the sphere efficiency (gain) was so much greater for the standard reflectance
@@ -1407,12 +1418,12 @@ would have been mitigated if we had followed my own advice and used a dark
 reflectance standard, but I am sure that I had a good reason for ignoring myself.
 
 \subsection{Which integrating sphere?}
-There is a long history of the use of integrating spheres%
+There is a long history of the use of integrating spheres~%
 \cite{sumpner92,ulbricht00,taylor20,jacquez55,goebel67,pickering92}.  Good old Ulbricht
-proposed the first one a hundred years ago\cite{ulbricht00}.  You can make your own easily.  Just
-get a sphere, e.g., a child's ball and cut it in half.  Paint the inside with
+proposed the first one more than a hundred years ago~\cite{ulbricht00}.  You can make your own easily.  Just
+get a sphere, e.g., a child's ball, and cut it in half.  Paint the inside with
 BaSO$_4$, glue it back together, attach detectors, and voil\'{a}!  Or you can plunk
-down a thousand bucks and buy one from LabSphere.  
+down a thousand bucks and buy one from Labsphere.
 
 The integrating sphere is characterized by its diameter, its ports, its baffle,
 and its wall reflectance (typically $\sim$98\%).  Section~\ref{ports} explains what each port
@@ -1421,7 +1432,7 @@ does, section~\ref{baffles} explains baffles, and section~\ref{onesphere} has th
 The size of the sphere is usually determined by what sphere you happen to
 have in the lab.  The sphere diameter pretty much determines the maximum
 sample port size.  The theory of integrating spheres assumes that the sphere
-is spherical in shape.  Obviously if you create a port in the sphere by 
+is spherical in shape.  Obviously, if you create a port in the sphere by 
 slicing off a large chunk of the sphere and then place a flat sample
 on the sample port, you will no longer have a perfect sphere.  A rule of
 thumb is that you do not want the sample area to be more than 10\% of the
@@ -1446,8 +1457,8 @@ in the reflectance measurement.
 
 The sample size is also connected to the sample thickness.  Generally, one
 wants to have large aspect ratios for the sample (port diameter is ten times
-the sample thickness).  So for example, a beam 1\,mm in diameter,
-a sample 1\,mm thick, a port 10\,mm in diameter, and a sphere 100\,mm in diameter 
+the sample thickness).  So, for example, a beam 1\,mm in diameter,
+a sample 1\,mm thick, a port 10\,mm in diameter, and a sphere 100\,mm in diameter
 are all reasonable, practical values.
 
 \subsection{Is there a baffle?}
@@ -1525,7 +1536,7 @@ for me to make you copy and paste sphere parameters than it is for me to continu
 When you specify 0 spheres, then the program assumes that 
 you have made measurements of the sample in such a way that the values that you
 specify for $M_R$ and $M_T$ are devoid of integrating sphere errors and therefore
-\iadprog{} \textit{ makes no corrections for the integrating spheres.}  In this
+\iadprog{} \textit{makes no corrections for the integrating spheres.}  In this
 mode, lost-light correction is also undefined, so Monte Carlo lost-light
 iterations are skipped even if \texttt{-M} is non-zero.  Good
 reasons for choosing this are
@@ -1541,7 +1552,7 @@ is significant.
 \item
 You want to evaluate how much effect the sphere corrections are having on
 your final derived optical properties.\footnote{There is a simpler
-way to do this: just specify \texttt{-S 0} as a command line switch when processing
+way to do this: just specify \texttt{-S 0} as a command-line switch when processing
 your data.}
 \item
 You don't know the sphere wall reflectivity.  If you want robust measurements,
@@ -1570,7 +1581,7 @@ transmission measurements is controlled by \texttt{-H 0..3}.
 Using two spheres is actually why I was originally interested in this problem.%
 \footnote{Back in the day, laser heating and coagulation of tissue was
 \textit{the} application of interest.  Since no one knew how the optical properties
-changed during high power irradiation, I tried to measure the changes in optical
+changed during high-power irradiation, I tried to measure the changes in optical
 properties as they changed.}
 There are a few good reasons to use two spheres.  First, if the
 sample has dynamically changing optical properties, then it is critical
@@ -1601,13 +1612,11 @@ lamp variation with wavelength, detector changes, or anything that affects the
 light path.  For example, two cuvettes might be used with one cuvette being a
 reference that allows most of the effects of specular reflection from surfaces to
 be corrected.
-We are most interested when two beams are used in an integrating sphere.  
-The two common beam geometries are shown below
-\\
+We are most interested when two beams are used in an integrating sphere.
+The two common beam geometries are shown in these two modified images~\cite{wendlandt66}.\\
 \includegraphics[width=2.3in]{dual90.png}
 \includegraphics[width=2.3in]{dual8.png}\\
-in these two modified images~\cite{wendlandt66}.  In both examples,
-the beam is incident perpendicular to the samples, but the angle between
+In both examples, the beam is incident perpendicular to the samples, but the angle between
 the beams might be ninety degrees (left) or shallow (twelve degrees on the right).
 
 So why do I, or actually you, care?  The geometry implies a different method
@@ -1629,20 +1638,20 @@ Monte Carlo lost-light estimate.
 
 Anyhow, if you are using a dual-beam system and your system automatically
 gives you the ratio of the sample reflectance to the standard reflectance, you
-will want to calculate $M_R$ 
+will want to calculate $M_R$ as
 $$
 M_R = r_{\mathit{std}} (R_s - R_0)
 $$
 where $R_0$ is a measurement obtained with nothing in the sample reflection port and is present
 to correct for light that misses the sample and hits the
-sphere wall first.  The value for $M_T$ is similar
+sphere wall first.  The value for $M_T$ is similar,
 $$
-M_T = t_{\mathit{std}} (T_s - T_0)
+M_T = t_{\mathit{std}} (T_s - T_0),
 $$
 although now $T_0$ is made with a blocked sample port and represents the least amount
 of light that may be measured.
 
-How does one analyze these in practice with IAD?  Well, the simplest way is to
+How does one analyze these in practice with \iadprog{}?  Well, the simplest way is to
 use the \texttt{-X} option\footnote{The `X' is for crossed beams.} and specify
 the sphere parameters that you used.  In the current programs, \texttt{-X} may be
 combined only with \texttt{-S 0} or \texttt{-S 1}; \texttt{-S 2 -X} is rejected.
@@ -1658,7 +1667,7 @@ beam and port geometry can still be used for the lost-light estimate.
 There are a whole host of experimental problems that plague measurements
 of reflectance and transmittance.  Inattention to experimental details will yield
 garbage.  Just look at the variation in the optical properties
-gathered together in Cheong \emph{et al.} \cite{cheong90a}.  These can be attributed
+gathered together in Cheong \emph{et al.} \cite{cheong90a}.  This can be attributed
 to two sources of error---inattention to the details of the experimental
 measurement and flaky optical models.  Since, presumably, the adding-doubling
 method is \textit{not} flaky, you are saved from the second source of error.  
@@ -1680,8 +1689,8 @@ optical properties measured \textit{ex vivo} are even close to those
 The need for glass or quartz slides at the boundaries is caused by
 the rough surface of most tissues.  Since the boundaries are characterized
 by Fresnel reflection, it is relatively important for the experiment to
-match the quantities calculated by the code.  Water, saline, preferably
-phosphate buffered saline (PBS), or some
+match the quantities calculated by the code.  Water, saline (preferably
+phosphate-buffered saline, PBS), or some
 other fluid should be used to ensure good index matching between
 the tissue and the slide.  Care should be taken to ensure that no bubbles 
 are formed between
@@ -1723,21 +1732,21 @@ each sample as well as the variability from sample to sample.
 
 \subsubsection{Blood} 
 Should samples be measured with or without blood?
-Clearly, neither is a good example of the in vivo situation.  If
+Clearly, neither is a good example of the \textit{in vivo} situation.  If
 samples have no blood, then the optical properties of the sample itself are
 being measured.  The contribution from blood can be added later.
 
 \subsubsection{Freezing}  
-To obtain very thin subsections it is necessary to freeze the sample.  Rumor
+To obtain very thin sections, it is necessary to freeze the sample.  Rumor
 has it that the freezing process changes the optical properties.  The
 evidence for this has been from muscle tissue.  Other tissues like aorta and
-dermis are different and are not as susceptible to freezing artifact.
+dermis are different and are not as susceptible to freezing artifacts.
 
 \subsubsection{Interference}  
 Serious pain in the wazoo.  The interference usually comes from multiple
 internal reflections from the glass
 slides that sandwich the tissue sample.  When a laser beam strikes the
-air-glass surface it is reflected.  It is also reflected at the
+air-glass surface, it is reflected.  It is also reflected at the
 glass-tissue surface.  This reflectance can interfere with the first
 reflectance.  One would expect this to be a negligible effect, but in practice
 it can be nearly 10\%.  It is easily demonstrated by placing a microscope
@@ -1746,12 +1755,12 @@ move the slide slightly and observe the transmission again.  An even more
 dramatic effect is achieved when specular reflectance is measured.
 
 What can be done?  Sit down with a box of microscope slides and go through
-them one by one observing the reflectance profiles on a wall.  Discard all
+them one by one, observing the reflectance profiles on a wall.  Discard all
 those that show definite interference effects.  These should be the least
 optically flat of the whole box.
 
 Another possibility is to use very thick glass plates.  By slightly
-rotating the plate the reflectance from the second surface will be
+rotating the plate, the reflectance from the second surface will be
 displaced sufficiently that the two beams will no longer be aligned and
 consequently will not interfere.  Thick plates are not ideal because they
 displace the integrating spheres and consequently allow some diffuse light to
@@ -1768,19 +1777,19 @@ the best option, but also the most expensive.
 \label{rwmeasurement}
 The sphere wall reflectance $r_w$ is critical.  Hopefully, you have a new,
 well-maintained sphere whose manufacturer-specified value for $r_w$ is 
-accurate.  Measuring the wall reflectance $r_w$ is challenging, but can be done.  Two measurements are 
-needed (figure~\ref{sphererw}).  In both, the beam enters through the entrance port and hits the sphere wall,
+accurate.  Measuring the wall reflectance $r_w$ is challenging but can be done.  Two measurements are 
+needed (Figure~\ref{sphererw}).  In both, the beam enters through the entrance port and hits the sphere wall,
 not the sample port.  The detector reads $R^{\mathit{diffuse}}_{\mathit{std}}$ when the standard
 is in the sample port and $R^{\mathit{diffuse}}_\mathit{0}$ when the port is empty.  The beam must hit
 the same place both times, and the dark signal must be subtracted from both.  If
 \begin{equation}
-\gamma = {{R^{\mathit{diffuse}}_{\mathit{std}}} \over R^{\mathit{diffuse}}_{\mathit{std}} - {R^{\mathit{diffuse}}_\mathit{0}}}
+\gamma = {{R^{\mathit{diffuse}}_{\mathit{std}}} \over R^{\mathit{diffuse}}_{\mathit{std}} - {R^{\mathit{diffuse}}_\mathit{0}}},
 \end{equation}
-then for a sphere with a baffle
+then, for a sphere with a baffle,
 \begin{equation}
 {1\over r_w} =  a_w + (1-a_e) \left(a_d r_d + a_s r_{\mathit{std}} \gamma\right).
 \end{equation}
-For a sphere without a baffle (\texttt{-H 0})
+For a sphere without a baffle (\texttt{-H 0}),
 \begin{equation}
 r_w = {1\over a_w}\left[1 - {a_d r_d\over 1-a_d(1-r_d)} - {a_s r_{\mathit{std}}\gamma \over 1-a_s(1-r_{\mathit{std}})}\right].
 \end{equation}
@@ -1795,7 +1804,7 @@ The first equation illustrates the difficulty in making accurate measurements
 of the sphere wall reflectance.  The two diffuse reflectances 
 $R^{\mathit{diffuse}}_{\mathit{std}}$ and $R^{\mathit{diffuse}}_\mathit{0}$ 
 will only differ by the amount of diffuse light leaking from the sphere 
-when the port is empty.  Consequently the difference will be small and 
+when the port is empty.  Consequently, the difference will be small, and
 any errors in the measurements will be magnified when the division is done.
 
 \begin{figure}[!h]
@@ -1827,7 +1836,7 @@ Third & The \textit{entrance} port.  The beam comes in here, so it is always ope
 Detector & The part that is not white. & The same.\\
 \end{tabular}
 \end{center}
-The unscattered beam goes through the sample and hits the exit port of the transmission sphere.  There are three possibilities
+The unscattered beam goes through the sample and hits the exit port of the transmission sphere.  There are three possibilities:
 \begin{center}
 \small
 \begin{tabular}{p{4.4cm}p{3.4cm}cc}
@@ -1852,13 +1861,13 @@ The hole for the sample goes through the wall of the sphere.  Unless this wall i
 
 Standard usage is that \textit{reflection} is the light being reflected by the sample,
 while the \textit{reflectance} is the light being reflected by the sample normalized by
-the incoming light.  Reflectance has no units.  A stable useful estimate for the 
+the incoming light.  Reflectance has no units.  A stable, useful estimate for the 
 reflectance of the sample is the 
-\textit{measured total reflectance} $M_R$ which is defined in terms of easily measurable
+\textit{measured total reflectance} $M_R$, which is defined in terms of easily measurable
 sample, standard, and background reflection measurements:
 \begin{equation}
 M_R \equiv r_\mathit{std}\cdot{{R(\rdirect, \rdiffuse) - R(0, 0)\over 
-                    R(r_{\mathit{std}}, r_{\mathit{std}})- R(0, 0)} }.
+                    R(r_{\mathit{std}}, r_{\mathit{std}})- R(0, 0)} },
 \label{eqmr}
 \end{equation}
 where $R(\rdirect, \rdiffuse)$, $R(0, 0)$, and 
@@ -1881,10 +1890,10 @@ notice that $T_\mathit{dark}$ and $T(0,0)$ are very different.}
 
 The same idea applies to \textit{transmission} and \textit{transmittance}; the transmission
 has units while the transmittance is normalized to the incident power.  The \textit{measured
-total transmittance}  $M_T$ is defined as
+total transmittance} $M_T$ is defined as
 \begin{equation}
 M_T \equiv {{T(\tdirect, \rdiffuse) - T_{\mathit{dark}}\over 
-                    T(0, 0) - T_{\mathit{dark}}} }
+                    T(0, 0) - T_{\mathit{dark}}} },
 \label{eqmt}
 \end{equation}
 where $T(\tdirect, \rdiffuse)$, $T(0, 0)$, 
@@ -1898,13 +1907,13 @@ program, but they show which numbers matter.
 
 The \textit{gain} $G$ is how many times brighter the sphere makes the light on the detector.  Light that is spread around the sphere bounces many times,
 and each time some is absorbed by the wall or leaves through a port.  A brighter sample raises the gain, and that is why $M_R$
-is not the reflectance of the sample.  If the sample reflects $\rdiffuse$ and the third port reflects $r_e$, then with a baffle
+is not the reflectance of the sample.  If the sample reflects $\rdiffuse$ and the third port reflects $r_e$, then with a baffle,
 \begin{equation}
 {1\over G(\rdiffuse,r_e)} = 1 - \left(r_w+{a_e\over a_w} r_e\right)\left[a_w + (1-a_e)(a_d r_d+a_s\rdiffuse)\right].
 \label{gainbaffle}
 \end{equation}
 The areas $a_s$, $a_d$, $a_e$, and $a_w$ and the reflectance of the detector $r_d$ are the same as in section~\ref{rwmeasurement},
-but here $a_e$ is the third port of either sphere.  Without a baffle
+but here $a_e$ is the third port of either sphere.  Without a baffle,
 \begin{equation}
 G(\rdiffuse,r_e) = {(1-a_d)\, s(a_d,r_d) \over 1 - a_w r_w - a_d r_d\, s(a_d,r_d) - a_s \rdiffuse\, s(a_s,\rdiffuse) - a_e r_e},
 \label{gainnobaffle}
@@ -1945,11 +1954,11 @@ Use \texttt{-x 128} to see the gains and all the other values for your own measu
 
 \subsection{Double Sphere $M_R$ and $M_T$}
 
-Double sphere values for $M_R$ and $M_T$ differ slightly from that for single spheres.  The experimental arrangement for the spheres in double-sphere measurements is shown in Figure~\ref{doublesphere}.  The normalized reflectance is then 
+Double sphere values for $M_R$ and $M_T$ differ slightly from those for single spheres.  The experimental arrangement for the spheres in double-sphere measurements is shown in Figure~\ref{doublesphere}.  The normalized reflectance is then 
 \begin{equation}
-M_R = r_{\mathit{std}}\cdot{\frac{R_2(\rdirect, \rdiffuse, \tdirect, \tdiffuse)-R_2(0,0, 0,0)}{R_2(r_{\mathit{std}}, r_{\mathit{std}}, 0, 0)-R_2(0,0, 0,0)}}
+M_R = r_{\mathit{std}}\cdot{\frac{R_2(\rdirect, \rdiffuse, \tdirect, \tdiffuse)-R_2(0,0, 0,0)}{R_2(r_{\mathit{std}}, r_{\mathit{std}}, 0, 0)-R_2(0,0, 0,0)}},
 \end{equation}
-and transmittance by
+and the normalized transmittance is
 \begin{equation}
 \label{eqmt2}
 M_T = {\frac{T_2(\rdirect, \rdiffuse, \tdirect, \tdiffuse)-T_2(0,0, 0,0) }{T_2(0, 0, 1, 1)-T_2(0,0, 0,0)}}.
@@ -2031,7 +2040,7 @@ does not touch it.  Some of the light leaving the sample does, and so does some 
 Use \texttt{-y} for the length of the port wall of the reflection sphere and \texttt{-Y} for that of the transmission sphere, both in millimeters.
 If the same sphere was used for both measurements, then give both.
 The reflectance of the port wall is the same as that of the inside of the sphere unless \texttt{-K} is used.  Use \texttt{-K 0} for black paint.
-For example, for a sphere with a coated wall that is 2\,mm thick
+For example, for a sphere with a coated wall that is 2\,mm thick,
 \begin{verbatim}
   iad -y 2 -Y 2 file.rxt
 \end{verbatim}
@@ -2085,7 +2094,7 @@ Two empty ports facing each other & reflect 0, transmit 1 & some light is sent b
 \end{center}
 \iadprog{} finds these with a million photons, once for each different wall.  
 
-These assumptions are made
+These assumptions are made:
 \begin{itemize}
 \item The port is a cylinder.  A beveled edge is shorter on the outside, so use a length somewhere between the two.
 \item When two spheres are used, they are pushed together for the 100\% transmission measurement.
@@ -2100,37 +2109,38 @@ Finally, the \textit{measured unscattered transmittance} $M_U$ is the amount of 
 that gets through the sample without being scattered or absorbed.
 This
 has been called by a bunch of different terms: collimated transmittance,
-ballistic transmittance, on-axis transmittance, coherent transmittance.
+ballistic transmittance, on-axis transmittance, and coherent transmittance.
+It is defined as
 \begin{equation}
 M_U \equiv {U_s - U_0    \over 
-            U_{100} - U_0 }
+            U_{100} - U_0 },
 \label{eqmu}
 \end{equation}
 where $U$ indicates an unscattered measurement.  
 In this equation, $U_s$ refers to the unscattered sample transmission,
 $U_0$ is the background measurement for the unscattered transmission measurement
-(beam blocked) and $U_{100}$ is the unscattered transmission measurement 
+(beam blocked), and $U_{100}$ is the unscattered transmission measurement 
 when no sample is present.
 
 \begin{figure}[h!]
 \begin{center}
 \includegraphics[scale=0.5]{colltrans.pdf}
 \end{center}
-\caption{Measurements needed to determine $M_U$.  }
+\caption{Measurements needed to determine $M_U$.}
 \label{figeqmu}
 \end{figure}
 
-The measured unscattered transmittance is the most difficult measurement to make and
-it is frequently underestimated how hard it is to get correct.  Be careful.  Do yourself a favor
+The measured unscattered transmittance is the most difficult measurement to make, and
+people often underestimate how hard it is to get right.  Be careful.  Do yourself a favor
 and plot your measured values for unscattered transmittance versus
-the concentration or sample thickness.  If this line is not exponentially decreasing
+the concentration or sample thickness.  If this line is not exponentially decreasing,
 then you have problems.  Furthermore, you should check to make sure
 that your data passes through the correct value when concentration or
 sample thickness is zero.  This is easily calculated using the 
 indices of refraction.  For example, for water $(n=1.33)$ between glass slides
-$(n=1.50)$ the transmittance should be roughly
+$(n=1.50)$, the transmittance should be roughly
 $$
-M_U = (0.96)(0.996)(0.996)(0.96)=0.914
+M_U = (0.96)(0.996)(0.996)(0.96)=0.914,
 $$
 where I have neglected to include multiple internal reflectances.  The \iadprog{}
 program does, but then it is good at that sort of thing.
@@ -2139,9 +2149,9 @@ Next, do a quick calculation to ensure that the amount of
 \textit{scattered light} reaching the detector is significantly less than
 the estimated value for the unscattered transmittance.  Since
 $$
-M_U \propto e^{-(\mu_a+\mu_s) \delta}
+M_U \propto e^{-(\mu_a+\mu_s) \delta},
 $$ 
-the value for $M_U$ gets small, very quickly!  Do
+the value for $M_U$ gets small very quickly!  Do
 not underestimate the enormity of the smallness of $M_U$!
 Remember, if your collimated transmittance data does not pass the 
 above test, then the output from the \iadprog{} program must be suspect.
@@ -2152,27 +2162,27 @@ unscattered transmittance.
 For scattering samples, measurement of unscattered transmittance is more
 complicated because any transmission measurement 
 consists of contributions from both unscattered and
-scattered light.
+scattered light,
 $$
-U_{\mathit{measured}} = U_{\mathit{scattered}} + U_s
+U_{\mathit{measured}} = U_{\mathit{scattered}} + U_s.
 $$
 I can think of at least three methods for finessing this problem.%
 \footnote{Aside from using optical coherence tomography (OCT) or
-time-of-flight measurements}
+time-of-flight measurements.}
 Reasonably accurate values for the measured unscattered transmittance
-can be obtained by making measurements at (1) various distances, (2) various
+can be obtained by making measurements (1) at various distances, (2) at various
 angles, or (3) with very thin samples in
 which the contribution from scattering is negligible.  The last two
 methods are described in the paper by Jacques, Alter, and Prahl~\cite{jacques87b}.
 The other method has not been
 published (as far as I know---since I thought it up and have not had the
-time to go to all the trouble to write it up and review the literature.)%
+time to go to all the trouble to write it up and review the literature).%
 \footnote{I should probably mention that polarization can also be used to increase
-the collimated to scattered ratio.  Unfortunately this only attenuates the
+the collimated-to-scattered ratio.  Unfortunately, this only attenuates the
 diffuse contribution by a factor of two for thick samples (whose diffuse
-transmittance will be unpolarized.)}
+transmittance will be unpolarized).}
 
-If the light incident is perfectly collimated (no divergence) and the
+If the incident light is perfectly collimated (no divergence) and the
 scattered light is isotropically distributed over all angles,%
 \footnote{This is a surprisingly good approximation when
 more than two scattering events take place in the sample.} then the
@@ -2183,7 +2193,7 @@ $$
 \sa\mbox{Measured}   \\ \mbox{Power}      \\ \mbox{[W]}           \ea =
 \sa\mbox{Scattered}  \\ \mbox{Intensity}  \\ \mbox{[W sr$^{-1}$]} \ea \times
 \sa\mbox{Detector}   \\ \mbox{Solid Angle}\\ \mbox{[sr]}          \ea +
-\sa\mbox{Collimated} \\ \mbox{Irradiance} \\ \mbox{[W cm $^{-2}$]}\ea \times
+\sa\mbox{Collimated} \\ \mbox{Irradiance} \\ \mbox{[W cm$^{-2}$]}\ea \times
 \sa\mbox{Detector}   \\ \mbox{Area}\\ \mbox{[cm$^2$]}      \ea
 $$
 where the
@@ -2191,21 +2201,21 @@ solid angle subtended by the detector located at a distance $z$ from the
 sample is
 $$
 \mbox{detector solid angle}=
-	{\mbox{area of detector}\over z^2}
+	{\mbox{area of detector}\over z^2}.
 $$
 
-If the scattered light exiting from the back of the sample is isotropic
-then the intensity  for this light will have a constant value $I_\mathit{scattered}$.
-Therefore, if the area of the detector is $A_d$ then the unscattered transmission
+If the scattered light exiting from the back of the sample is isotropic,
+then the intensity for this light will have a constant value $I_\mathit{scattered}$.
+Therefore, if the area of the detector is $A_d$, then the unscattered transmission
 measurement will be 
 $$
 U_{\mathit{measured}}=
-	{I_{\mathit{scattered}} A_d\over z^2 } + U_s
+	{I_{\mathit{scattered}} A_d\over z^2 } + U_s.
 $$
-Notice that the first term (the scattered light) decreases with the sample
-detector separation $z$. For a perfectly collimated beam $U_s$ will be
+Notice that the first term (the scattered light) decreases with the
+sample-to-detector separation $z$. For a perfectly collimated beam, $U_s$ will be
 independent of the distance $z$, and therefore
-the first scattered term may be made as small as desired by moving the detector farther and farther from the sample. 
+the first term may be made as small as desired by moving the detector farther and farther from the sample. 
 $U_s$ is the limit as the separation between sample and
 detector becomes infinite.   Thus, if $U_{\mathit{measured}}$ is known for
 several distances between sample and detector, linear regression might
@@ -2213,7 +2223,7 @@ yield both $U_s$ and the scattered intensity.%
 \footnote{
 A major assumption in this development is that the scattered light
 exiting the sample is isotropic.  This is true for optically thick samples
-but definitely not for  optically thin ones \cite{jacques87b}.}
+but definitely not for optically thin ones \cite{jacques87b}.}
 
 \clearpage
 \section{The Data File}
@@ -2221,7 +2231,7 @@ but definitely not for  optically thin ones \cite{jacques87b}.}
 The basic structure of the data file consists of a header section followed by your
 measurements of reflectance and transmittance.  The header describes
 details of the experiment: the sample thickness, the beam diameter, the
-indices of refraction, the number and geometry of the spheres used.%
+indices of refraction, and the number and geometry of the spheres used.%
 \footnote{Details about \textit{how the measurements should be
 analyzed} are handled by command-line options (next section).
 This allows one (for example) to assume different default anisotropies, a different
@@ -2230,8 +2240,8 @@ simulations.  Of course, this is also a lie.  I have extended the number
 of command-line parameters to allow one to specify all the parameters in
 the header of the data file.  This allows one to do an IAD calculation
 without needing to create an input data file, which I find to be useful
-when scripting tasks --- or asking \textit{what if} questions from the
-command-line.} 
+when scripting tasks or asking \textit{what if} questions from the
+command line.} 
 
 
 \subsection{The header}
@@ -2244,7 +2254,7 @@ The header was designed to be
 \item readily parsed by machine
 \item filled with entries that have a simple physical meaning
 \item a complete description of experimental geometry
-\item devoid of rarely-used parameters
+\item devoid of rarely used parameters
 \end{enumerate}
 These goals were achieved by carefully specifying a minimal set of
 parameters that describe a particular experiment and developing a
@@ -2268,10 +2278,10 @@ IAD1 1.34 1.5 1 1 5 .96 1 203.2 25.4 12.7 1 .96 203.2 25.4 12.7 1 .96 r t
 \end{center}
 This short example is functionally identical to the longer annotated example
 that is shown below.  Of course, this version is not suitable for human consumption.  
-Nevertheless, it demonstrates that (1) the comments help readability tremendously, (2) the quantity of the parameters is fixed, and (3) the ordering is fixed.
+Nevertheless, it demonstrates that (1) the comments help readability tremendously, (2) the number of parameters is fixed, and (3) the ordering is fixed.
 
 To make my life easier, I allow and nearly always use comments.
-A number sign (\#), aka octothorpe, pounds sign, or hash symbol is used to start a comment; everything
+A number sign (\#), aka an octothorpe, pound sign, or hash symbol, is used to start a comment; everything
 from the number sign to the end of the line will be ignored.
 White space and comments are ignored except when following a number.  There
 is no difference between comments, tabs, spaces, linefeeds, or carriage returns; any
@@ -2317,8 +2327,8 @@ r           t
 \end{center}
 In this annotated header, the details of the
 geometry of the experiment are immediately apparent: reflectance
-and transmittance was measured using a single sphere in which 
-the 25.4\,mm diameter sample port was illuminated by a 5\,mm diameter beam.
+and transmittance were measured using a single sphere in which 
+the 25.4\,mm-diameter sample port was illuminated by a 5\,mm-diameter beam.
 We also know that the sample was sandwiched between glass slides
 ($n=1.5$) that were 1\,mm thick.
 
@@ -2328,8 +2338,8 @@ followed by $M_T$.  The labels are described in section~\ref{columnlabels}.
 Older files end the header with the number of measurements instead; that
 form is deprecated (section~\ref{nummeasures}).
 
-When using one reflectance sphere, the entrance port diameter defined as the size of the
-port though which light enters the sphere.  The sample port is the size of the hole
+When using one reflectance sphere, the entrance port diameter is defined as the size of the
+port through which light enters the sphere.  The sample port diameter is the size of the hole
 in the sphere that is adjacent to the sample.\footnote[1]{The actual sample size is
 always assumed to be larger than the sample port.  In fact, the sample is assumed
 to have infinite lateral extent.  It is a challenge when working with small pieces
@@ -2339,10 +2349,10 @@ is the size of the port that houses the detector or optical fiber that goes to t
 detector.  The entrance port and the detector are assumed to reflect nothing --- i.e., they are black.
 
 If your detector is not round, but rectangular, then the detector diameter should 
-be chosen to match the area of your detector.  Thus if your detector is a rectangle
+be chosen to match the area of your detector.  Thus, if your detector is a rectangle
 10$\times$1\,mm$^2$, you would use a diameter of $\sqrt{40/\pi}\approx3.6$\,mm.
 Furthermore, if you have multiple detectors in your sphere (e.g., for different wavelength
-regions), the detector diameter should correspond to area equal to the sum of all
+regions), the detector diameter should correspond to an area equal to the sum of all
 the detector areas.  
 
 The third entry of the transmittance block is the exit port rather than an
@@ -2360,10 +2370,10 @@ as described above.  The reflectance and transmittance spheres differ in the num
 of places that light can be lost.  A reflectance sphere loses light out the entrance
 port, the detector port, and the sample port (through the sample).  A transmittance
 sphere with a closed exit port loses light only through the detector port and the sample port.\footnote[1]{Of
-course, in our current set up in the lab, we have mounted the reflectance fiber
+course, in our current setup in the lab, we have mounted the reflectance fiber
 permanently in one sphere that is used for both transmittance and reflectance
 measurements.  In this case, there are identical causes of light loss in both
-spheres and therefore the exit port size in the transmittance sphere might
+spheres, and therefore the exit port size in the transmittance sphere might
 be non-zero or this area could be lumped into the detector port size.  Remember that a non-zero
 exit port is either open or holds a standard (section~\ref{ports}).}
 
@@ -2379,9 +2389,9 @@ block has any effect and both are marked \texttt{(unused)}.
 
 \subsection{The data section}
 
-After the header comes measurements of the reflectance $M_R$ and transmittance $M_T$.  
+After the header come the measurements of the reflectance $M_R$ and transmittance $M_T$.  
 This is sort of a wonky section because I wanted to have a reasonable amount of flexibility;
-this is especially handy when combined with unix scripting to automatically process large numbers 
+this is especially handy when combined with Unix scripting to automatically process large numbers 
 of integrating sphere measurement files.  The organization is not \textit{that} confusing, but 
 you should read this section to understand why things are the way they are.  My rationale will 
 not make the layout any less kludgy, but it may provide a modicum of
@@ -2390,9 +2400,9 @@ amusement where otherwise there would only be anger and frustration.
 Ideally one
 would always have three (or more) measurements.  Unfortunately, often the unscattered
 transmittance measurement is not available.  For example, the amount of unscattered
-light that propagates through a millimeter of tissue is very small.  For thicker samples
+light that propagates through a millimeter of tissue is very small.  For thicker samples,
 the total transmitted light 
-$M_T$ is zero also. In this case then only one parameter can be measured.  The following
+$M_T$ is zero also.  In this case, only one parameter can be measured.  The following
 describes how you deal with multiple columns of data.
 
 \subsubsection{White space}
@@ -2562,7 +2572,7 @@ L           r           t
 \end{verbatim}
 \end{minipage}
 \end{center}
-Since we don't want to require wavelength data, \iadprog{} should also give identical results for input data like this
+Since we don't want to require wavelength data, \iadprog{} should also give identical results for input data like this:
 \begin{center}
 \begin{minipage}{3cm}
 \scriptsize
@@ -2583,10 +2593,10 @@ except for being copied to the output file.
 Files that give the deprecated number of measurements (section~\ref{nummeasures})
 have no labels, so there the wavelength is recognized automatically by the rule
 \textit{if the first
-number on a line is greater than one, that number is assumed to be a wavelength,
-otherwise it is interpreted as $M_R$.}
+number on a line is greater than one, that number is assumed to be a wavelength;
+otherwise, it is interpreted as $M_R$.}
 This rule means that you cannot measure your wavelength in microns if that forces
-the wavelength to fall between 0 and 1.  For example 532.8 is fine as a wavelength
+the wavelength to fall between 0 and 1.  For example, 532.8 is fine as a wavelength,
 but 0.5328 will be interpreted as a value for $M_R$.  This is why all the example
 files in \texttt{tests/rxt} use nanometers for the wavelength range.
 
@@ -2626,11 +2636,11 @@ sense of how absorption varied across the range of input values.
 
 More recently, I have expanded the command-line options for \iadprog{}.  This
 means that if you happen to know the absorption coefficient and have a reflectance
-measurement you might try
+measurement, you might try
 \begin{verbatim}
 prompt> iad -A 0.01 -g 0.6 file.rxt
 \end{verbatim}
-which will constrain the $\mu_a=0.01$\,mm$^{-1}$ and the $g=0.6$.  Therefore
+which will constrain $\mu_a=0.01$\,mm$^{-1}$ and $g=0.6$.  Therefore
 the scattering coefficient will be found.  This uses the thickness of the sample, so make sure that it is
 correct in the file.  If the sample is so thick that no light gets through, then include a transmission of
 zero (\texttt{-t 0}).
@@ -2649,20 +2659,14 @@ L           r           t
 \end{verbatim}
 \end{minipage}
 \end{center}
-This is the most common case and
-\begin{itemize}
-\item 
-the anisotropy
-coefficient is set to the default value ($g=0$ unless a specific command-line 
-value has been specified).  
-\end{itemize}
-The first two values are the measured
-reflectance and the measured transmittance. As long as
-$M_T \ne 0$ then the anisotropy coefficient is set to the default value and
+This is the most common case.  The two values after the wavelength are the measured
+reflectance and the measured transmittance.  As long as
+$M_T \ne 0$, the anisotropy coefficient is set to the default value ($g=0$ unless a
+specific command-line value has been specified) and
 the albedo and optical depth are varied until the correct values of $M_R$ and 
 $M_T$ are obtained.  The scattering and absorption coefficients are calculated
-from the final values for the albedo and optical depth and printed. When $M_T=0$
-then the situation is identical to the one measurement case above and is treated
+from the final values for the albedo and optical depth and printed. When $M_T=0$,
+the situation is identical to the one-measurement case above and is treated
 in exactly the same way.
 
 \subsubsection{Three or more measurements}
@@ -2686,8 +2690,8 @@ using $M_U$.
 The albedo and anisotropy are varied until $M_R$ and $M_T$ are
 matched. 
 
-If $M_U=0$ but $M_T\ne0$, then the situation is identical to the two measurement
-case above.  Finally when both $M_T=0$ and $M_U=0$ then the single measurement 
+If $M_U=0$ but $M_T\ne0$, then the situation is identical to the two-measurement
+case above.  Finally, when both $M_T=0$ and $M_U=0$, the one-measurement
 case above applies.
 
 \subsubsection{Four measurements}
@@ -2714,12 +2718,12 @@ for use in the visible with wavelengths from 1,000--1,600\,nm.  In this region t
 changed significantly over the wavelength range that we were using.
 
 The real advantage of including the sphere wall reflectance measurements $r_w$
-that were made according to section~\ref{rwmeasurement} are that it negates a
+that were made according to section~\ref{rwmeasurement} is that it negates a
 variety of systematic errors that might be present in your measurement.  Since
 the $r_w$ measurement is made with the same light source, detector, spheres, and
 standards \textit{and} is analyzed using the same set of integrating sphere 
 assumptions as the $M_R$ and $M_T$ measurements, the two sets of measurements
-are consistent.  To put it bluntly, if LabSphere says your sphere has a reflectance
+are consistent.  To put it bluntly, if Labsphere says your sphere has a reflectance
 of 0.995 and you measure a value of 0.980, I would assert that your value is
 more appropriate for analyzing your integrating sphere measurements.  
 
@@ -2739,8 +2743,8 @@ L           r           t           u           w           W
 \end{center}
 This is how \iadprog{} handles the case of spheres with
 different reflectances as a function of wavelength.  Typically, if the wall reflectance of one sphere is changing, then so will that of the other.  Of course,
-if the wall reflectance is not changing then just fill in the same value
-each time.  Like the four measurement case, a measurement you do not have
+if the wall reflectance is not changing, then just fill in the same value
+each time.  As in the four-measurement case, a measurement you do not have
 is simply left out of the labels.
 
 \subsubsection{Six measurements}
@@ -2756,10 +2760,10 @@ L           r           t           u           w           W           R
 \end{verbatim}
 \end{minipage}
 \end{center}
-Typically if the wall reflectance is changing, then so will the 
+Typically, if the wall reflectance is changing, then so will the 
 standard reflectance.  Of course,
-if the wall reflectance is not changing then just fill in the same value
-each time.  Like the five measurement case, a measurement you do not have
+if the standard reflectance is not changing, then just fill in the same value
+each time.  As in the five-measurement case, a measurement you do not have
 is simply left out of the labels.
 
 \subsubsection{Seven measurements!}
@@ -2929,8 +2933,8 @@ r           t
 \end{verbatim}
 \end{minipage}
 \end{center}
-\caption{One of the test files \texttt{basic\_D.rxt}.  This is a test file
-with accurately calculated values for $M_R$ and $M_T$.  As a consequence
+\caption{One of the test files, \texttt{basic\_D.rxt}.  This is a test file
+with accurately calculated values for $M_R$ and $M_T$.  As a consequence,
 the number of spheres has been set to zero.  Other test files in the
 \texttt{tests/rxt} directory, grouped by the number of spheres used, may be
 helpful starting templates for your data.}
@@ -2941,11 +2945,11 @@ helpful starting templates for your data.}
 \section{Running \iadprog{}}
 \label{running}
 
-\iadprog{} is run from the command-line.  It is typically used with
+\iadprog{} is run from the command line.  It is typically used with
 data files that contain values of $M_R$ and $M_T$ as a function of wavelength.
 \iadprog{} can be used without a data file by using various command-line 
-options or switches (section~\ref{switches}), but it is reasonably clumsy.  
-In its simplest form 
+options or switches (section~\ref{switches}), but this is rather clumsy.  
+In its simplest form,
 one could analyze the data file \texttt{basic\_A.rxt} by typing
 \begin{verbatim}
                 prompt> iad basic_A
@@ -2962,23 +2966,23 @@ The Python program \texttt{iadp} has the same options.
 \begin{description}
     \item[-1 '\# \# \# \# \#'] Five parameters describing the reflection sphere.\\[1mm]
                  The parameters are the diameters (in mm) of the sphere, the sample port, the entrance port, 
-                 the detector port, and the reflectivity of the sphere walls.  These parameters need 
-                 to be delimited by single or double quotes and separated by spaces e.g., \texttt{-1 '100 10 10 2 0.98'}
+                 and the detector port, and the reflectivity of the sphere walls.  These parameters need 
+                 to be delimited by single or double quotes and separated by spaces, e.g., \texttt{-1 '100 10 10 2 0.98'}
                  for a 100\,mm sphere with 10\,mm diameter sample and entrance ports.\\[1mm]
                  This option is used for both single and double sphere configurations. 
-                 If only one sphere is described on the command-line, i.e., there is no \texttt{-2} option, then
+                 If only one sphere is described on the command line, i.e., there is no \texttt{-2} option, then
                  the same parameters are used for the transmission sphere.
 
     \item[-2 '\# \# \# \# \#'] Five parameters describing the transmission sphere.\\[1mm]
                  The parameters are the diameters (in mm) of the sphere, the sample port, the third port, 
-                 the detector port, and the reflectivity of the sphere walls.  As above, these parameters need 
-                 to be delimited by single or double quotes and separated by spaces e.g., \texttt{-2 '100 10 10 2 0.98'}
+                 and the detector port, and the reflectivity of the sphere walls.  As above, these parameters need 
+                 to be delimited by single or double quotes and separated by spaces, e.g., \texttt{-2 '100 10 10 2 0.98'}
                  for a 100\,mm sphere with 10\,mm diameter sample and third ports.\\[1mm]
                  The third port is assumed to be on the opposite side of the sphere from the sample port. \\[1mm]
-                 The diameter of third port can be zero which means that the third port is
+                 The diameter of the third port can be zero, which means that the third port is
                  covered with a cap with the same reflectivity as the sphere wall.  Usually,
                  a known reflection standard is present in the third port (controlled by the \texttt{-T}
-                 option described below).  If the third port is empty --- no unscattered transmitted light
+                 option described below).  If the third port is empty, so that no unscattered transmitted light
                  is collected by the sphere, then the \texttt{-C 0} option should be used so the reflectivity
                  of the third port is zero.\\[1mm]
                  This option is used for both single and double sphere configurations.
@@ -2987,13 +2991,13 @@ The Python program \texttt{iadp} has the same options.
                  Constrains the inversion process by fixing the albedo at this value.  This 
                  is often convenient to use with samples that do not scatter (\texttt{-a 0}) or do not absorb (\texttt{-a 1})
                  so that a single measurement can be used to determine the absorption coefficient or the scattering
-                 coefficient respectively.\\[1mm]
+                 coefficient, respectively.\\[1mm]
                  If you want to constrain the reduced albedo $a'=\mu_s(1-g)/[\mu_a + \mu_s(1-g)]$ then use \texttt{-g }$g$
                  together with $a = a' / (1 - g + a'\cdot g)$.
                  
     \item[-A \#] Assume this absorption coefficient for all calculations.\\[1mm]
                  Constrains the inversion process by fixing the absorption coefficient to this value in mm$^{-1}$.  
-                 This can be convenient to use with low absorption samples like Intralipid in the visible wavelength
+                 This can be convenient to use with low-absorption samples like Intralipid in the visible wavelength
                  range. If two measurements have been made, then \texttt{iad} will find the scattering coefficient and
                  the scattering anisotropy.  If only a single measurement is available, then just the scattering coefficient
                  will be found assuming that $g=0$, unless \texttt{-g} is also specified.  The thickness of the sample
@@ -3005,13 +3009,13 @@ The Python program \texttt{iadp} has the same options.
                      
     \item[-B \#] Assume this beam diameter for all calculations.\\[1mm]
                  The diameter is in mm.  The only way that it changes the optical properties is through the internal Monte Carlo
-                 lost light calculation --- and so \texttt{-B} does not change them when \texttt{-M 0} is used.  However, with spheres a beam
+                 lost-light calculation, so \texttt{-B} does not change them when \texttt{-M 0} is used.  However, with spheres a beam
                  that does not fit through the ports is always an error.
                  
     \item[-c \#] The fraction of unscattered reflected light in your reflection \texttt{MR} measurement.\\[1mm]
                  This is a number from 0 to 1. Depending on the experiment, the incident beam might be oriented so that all the light
-                 reflected at the surface of the sample (or covering slides) is collected \texttt{-c 1} or it exits
-                 back out the entrance port \texttt{-c 0}.  If none of the light is collected, then this should be
+                 reflected at the surface of the sample (or covering slides) is collected (\texttt{-c 1}) or it exits
+                 back out the entrance port (\texttt{-c 0}).  If none of the light is collected, then this should be
                  verified by inserting a piece of glass in the sample port and verifying that no light is detected
                  in the sphere. If the light hits the sample at an angle (so that all the light is collected) then the 
                  incidence angle option \texttt{-i} should also be used.\\[1mm]
@@ -3027,10 +3031,10 @@ The Python program \texttt{iadp} has the same options.
                  \textit{The default assumes all unscattered transmitted light is collected, \texttt{-C 1}.}
   
     \item[-d \#] The thickness of the sample in mm.\\[1mm]
-                 This option is most useful when running the program entirely from the command-line.  \texttt{iad -r 0.5 -t 0.1 -d 2}
+                 This option is most useful when running the program entirely from the command line.  \texttt{iad -r 0.5 -t 0.1 -d 2}
                  will figure out the scattering and absorption for a 2\,mm sample with 50\% reflection and 10\%
                  transmission.\\[1mm]
-                 This number enters into the inversion process in three ways.  First, during the Monte Carlo lost light 
+                 This number enters into the inversion process in three ways.  The first is during the Monte Carlo lost-light 
                  calculation that allows light to spread in the sample and possibly escape collection by the 
                  integrating sphere.  The second is when a coefficient is fixed (\texttt{-A}, \texttt{-F}, or \texttt{-j}).  The third is in the very last step in which the absorption and reduced 
                  scattering coefficients are calculated from the albedo, optical
@@ -3042,7 +3046,7 @@ The Python program \texttt{iadp} has the same options.
                  only in the Monte Carlo simulations for lost light.\\[1mm]
                  There are two ways of specifying that glass slides were not used in a calculation.  The first is
                  to use \texttt{-D 0} to indicate no thickness.  The second is to set the index
-                 of refraction of the slides to unity \texttt{-N 1}.  A thickness of zero, whether from
+                 of refraction of the slides to unity (\texttt{-N 1}).  A thickness of zero, whether from
                  \texttt{-D 0} or a \texttt{D} column, means no slides whatever index is given.\\[1mm]
                  \textit{The default thickness is 1\,mm; with the default slide index of 1 there are
                  still no slides.}
@@ -3055,9 +3059,9 @@ The Python program \texttt{iadp} has the same options.
                  
     \item[-E \#] The optical absorption depth for the slides.\\[1mm]
                  In the infrared, especially for lime glass, the absorption of the glass slides can be
-                 significant.  If $\mu_a^{slides}$ is the absorption coefficient of the glass slides
+                 significant.  If $\mu_a^{slides}$ is the absorption coefficient of the glass slides,
                  then the optical absorption depth is the product of this and the thickness of the
-                 slide $\mu_a^{slides}\cdot d^{slides}$.\\[1mm]
+                 slide, $\mu_a^{slides}\cdot d^{slides}$.\\[1mm]
                  \textit{The default value is no slide absorption, \texttt{-E 0}.}
 
     \item[-f \#] The fraction of incident light that hits the sphere wall first.\\[1mm]
@@ -3068,24 +3072,24 @@ The Python program \texttt{iadp} has the same options.
                  This option cannot be combined with the dual-beam \texttt{-X} configuration.\\[1mm]
                  \textit{The default value is that no light hits the wall first, \texttt{-f 0}.}
     
-    \item[-F \#] Constrain the scattering coefficient as a constant or as a power-law.\\[1mm]
-                 1) \texttt{-F $\mu_s$} when the argument is a simple number, say,
-                 \texttt{-F 0.5} then the scattering coefficient is fixed at $\mu_s=0.5\,$mm$^{-1}$.
+    \item[-F \#] Constrain the scattering coefficient as a constant or as a power law.\\[1mm]
+                 1) \texttt{-F $\mu_s$}: when the argument is a simple number, say,
+                 \texttt{-F 0.5}, then the scattering coefficient is fixed at $\mu_s=0.5\,$mm$^{-1}$.
                  (Use \texttt{-j} to constrain $\mu_s'$.)\\[1mm]  
                  2) \texttt{-F \textquotesingle{}P $\lambda_0$ $\mu_s(\lambda_0)$ $\gamma$\textquotesingle}  means 
                  $\mu_s(\lambda)=\mu_s(\lambda_0) \left(\lambda/\lambda_0\right)^\gamma$\\
-                 Thus \texttt{-F \textquotesingle{}P 1000 10 -1.3\textquotesingle}
-                 is equivalent to $\mu_s(\lambda) = 10 (\lambda/1000)^{-1.3}$. The quotes on the command-line
-                 are mandatory.  Furthermore, the wavelength, must of course,
-                 be specified in the input file with the same units as $\lambda_0$
+                 Thus, \texttt{-F \textquotesingle{}P 1000 10 -1.3\textquotesingle}
+                 is equivalent to $\mu_s(\lambda) = 10 (\lambda/1000)^{-1.3}$. The quotes on the command line
+                 are mandatory.  Furthermore, the wavelength must, of course,
+                 be specified in the input file with the same units as $\lambda_0$.
 
     \item[-g \#] Assume this value for the scattering anisotropy for all calculations.\\[1mm]
                  Constrains the inversion process by fixing the scattering anisotropy to this value.  
                  The program assumes a Henyey-Greenstein scattering phase function and that $g$ is the average cosine of
-                 the scattering angle.  The value ranges from $-1$ (completely backwards scattering), to
+                 the scattering angle.  The value ranges from $-1$ (completely backward scattering), to
                  $0$ (isotropic), to $+1$ (completely forward scattering).  Values exactly equal to $-1$ or $+1$ are
                  accepted on the command line, but are moved slightly inward internally to avoid singular calculations.\\[1mm]
-                 This option is useful when the scattering coefficient is roughly known and only two 
+                 This option is useful when the scattering anisotropy is roughly known and only two 
                  measurements have been made. For example, using \texttt{-g 0.9} for tissue samples
                  is common.\\[1mm]
                  \textit{With 1 or 2 measurements the default is isotropic scattering, \texttt{-g 0}.}
@@ -3102,7 +3106,7 @@ The Python program \texttt{iadp} has the same options.
                  slide thickness and absorption.
 
                  The \texttt{n} and \texttt{f} forms describe a sample that is turned
-                 over between the two measurements (figure~\ref{slidefig}), so the
+                 over between the two measurements (Figure~\ref{slidefig}), so the
                  slide keeps its position relative to the sphere.  Their reflectances
                  are identical to those of \texttt{t} and \texttt{b}, because the
                  reflectance is calculated for the face the beam strikes
@@ -3125,8 +3129,8 @@ The Python program \texttt{iadp} has the same options.
     \item[-i \#] Specify the incident angle in degrees.  It must be less than 90.\\[1mm]
                  This is primarily used when the unscattered reflected light is
                  collected because the beam is intentionally oblique.  If an oblique
-                 angle is specified, then the quadrature order should be a multiple
-                 of 12 rather than just a multiple of 4.
+                 angle is specified, then the quadrature order must be a multiple
+                 of 12 and not just a multiple of 4.
     \item[-j \#] Constrain the reduced scattering coefficient $\mu_s'$.\\[1mm]
                  When \texttt{-g} is also given, this is the same as constraining
                  the scattering coefficient to $\mu_s=\mu_s'/(1-g)$.  Otherwise $\mu_s$ and $g$ change
@@ -3233,7 +3237,7 @@ The Python program \texttt{iadp} has the same options.
 \end{center}
 
 These commands are pretty self-explanatory.  The \texttt{-h} switch lists all the
-command line options.  The \texttt{-v} switch just prints the version information
+command-line options.  The \texttt{-v} switch just prints the version information
 of the program.
 
 The \texttt{-z} switch changes \iadprog{} from an inverse program into a
@@ -3264,7 +3268,7 @@ constraint option before using it in an inversion.
 \end{tabular}
 \end{center}
 
-\subsubsection{The Error Tolerance }
+\subsubsection{The Error Tolerance}
 \label{error}
 The \texttt{-e \#} option sets the largest error for which a calculation is called a success.
 The error is the sum of the squared relative differences
@@ -3291,10 +3295,10 @@ Carlo iterations.  The default setting is to do as many Monte Carlo iterations
 as necessary (up to 19) to ensure that the predicted $\mu_a$ and $\mu_s'$ have
 stabilized between successive MC/IAD updates.  The program also
 continues while any of the lost-light estimates, direct or diffuse, changes by
-more than 0.0001 (or 0.001 when \texttt{-p} is a time limit).  Now the number of Monte Carlo iterations is \textit{not} the same as
+more than 0.0001 (or 0.001 when \texttt{-p} is a time limit).  Now, the number of Monte Carlo iterations is \textit{not} the same as
 the number of photons used in the Monte Carlo calculation of lost light.
 Instead, the \texttt{-M \#} option controls the maximum number of times that the
-lost light calculation is done.  The coefficients have stabilized when neither
+lost-light calculation is done.  The coefficients have stabilized when neither
 changes by more than 0.01/mm, whatever the value of \texttt{-e}.  When
 \texttt{-S 0} is used, the lost-light model is not active and \texttt{-M}
 has no practical effect.  The command-line parser accepts values from
@@ -3302,7 +3306,7 @@ has no practical effect.  The command-line parser accepts values from
 
 This option is your friend.\footnote{\texttt{-M 0} is your bonus for reading this far and
 this deeply in the manual.} You'll almost always want to turn off the Monte Carlo
-lost light iterations because the program will run \textit{much, much} faster.  
+lost-light iterations because the program will run \textit{much, much} faster.  
 Use\footnote{\texttt{sample\_E.rxt} is found in \texttt{tests/rxt/2\_sphere/}.}
 \begin{verbatim}
                 prompt> iad -M 0 tests/rxt/2_sphere/sample_E.rxt
@@ -3310,13 +3314,13 @@ Use\footnote{\texttt{sample\_E.rxt} is found in \texttt{tests/rxt/2\_sphere/}.}
 until your data file converts and you are reasonably certain that the data is 
 worth spending more time on.  
 
-For example
-if the two sphere data in \texttt{sample\_E.rxt} is used then
+For example,
+if the two-sphere data in \texttt{sample\_E.rxt} is used, then
 \begin{verbatim}
                 prompt> iad tests/rxt/2_sphere/sample_E.rxt
 \end{verbatim}
 takes 1.8 seconds on my computer.  This calculation does at least two Monte
-Carlo iterations for each of the three data points.  Now if the Monte Carlo is completely omitted (0 iterations)
+Carlo iterations for each of the three data points.  Now, if the Monte Carlo is completely omitted (0 iterations),
 \begin{verbatim}
                 prompt> iad -M 0 tests/rxt/2_sphere/sample_E.rxt
 \end{verbatim}
@@ -3354,20 +3358,20 @@ way to do these integrals accurately.  \iadprog{} uses a combination of
 Radau and Gaussian quadrature to achieve good results.
 
 The default number of quadrature points or angles is 8.
-For a variety of reasons, the number of quadrature points should be a
-multiple of 4.  Four quadrature points is more-or-less equivalent to the
-$\delta-P_3$ approximation.  The default value of 8 is accurate for highly
-anisotropic phase functions and runs quickly.
+For a variety of reasons, the number of quadrature points must be a
+multiple of 4.  Four quadrature points are more or less equivalent to the
+$\delta$-$P_3$ approximation.  The default value of 8 is accurate for highly
+anisotropic phase functions and runs quickly.  For example,
 \begin{verbatim}
                 prompt> iad -M 0 -q 4 tests/rxt/2_sphere/sample_E.rxt
 \end{verbatim}
-takes only 0.02 seconds.  While
+takes only 0.02 seconds, while
 \begin{verbatim}
                 prompt> iad -M 0 -q 16 tests/rxt/2_sphere/sample_E.rxt
 \end{verbatim}
 takes 0.3 seconds.
 When the incidence angle is oblique, as specified with \texttt{-i}, the
-quadrature order should be a multiple of 12.
+quadrature order must be a multiple of 12.
 
 \subsubsection{Restricting the Wavelength Range}
 
@@ -3417,7 +3421,7 @@ better to let the program choose this automatically.
 
 \subsection{Constraining the Optical Properties}
 
-Command line constraints allow you to add information to the inversion 
+Command-line constraints allow you to add information to the inversion 
 process.
 
 \begin{center}
@@ -3433,7 +3437,7 @@ process.
 
 A value that you give is never changed.  These are the rules when there are too few or too many values:
 \begin{itemize}
-\item If $g$ cannot be found then it is assumed to be zero.
+\item If $g$ cannot be found, then it is assumed to be zero.
 \item With nothing but $M_R$, or $M_R$ and $g$, the sample is assumed to be infinitely thick.  In all other cases the real
       thickness is used (\texttt{-d}, 1\,mm if not given).
 \item $M_T$ is not enough by itself or with only $g$, because a thin sample that absorbs strongly and a thick one that only scatters can
@@ -3446,7 +3450,7 @@ A value that you give is never changed.  These are the rules when there are too 
       \texttt{x} unless everything matches.  Measurements must match within about 0.1\%, so use a larger tolerance if
       your values are rounded or noisy.  For example, \texttt{-e 0.0001} accepts 1\%.
 \end{itemize}
-The marks are explained in section \ref{marks}.
+The marks are explained in section~\ref{marks}.
 
 \subsubsection{Constraining the Scattering Anisotropy}
 
@@ -3463,8 +3467,8 @@ produces
 \begin{verbatim}
      1  0.3000  0.3000  0.1000  0.1000  0.6730  3.0108  0.0000   *
 \end{verbatim}
-or $\mu_a=0.67$/mm, $\mu_s'=3.01$/mm, and $g=0$.  Alternatively, if the
-value of $g$ is specified then the resulting optical properties are 
+or $\mu_a=0.67$/mm, $\mu_s'=3.01$/mm, and $g=0$.  If the
+value of $g$ is specified, then the optical properties are different.  For example,
 \begin{verbatim}
                 prompt> iad -r 0.3 -t 0.1 -g 0.9
 \end{verbatim}
@@ -3472,7 +3476,7 @@ produces
 \begin{verbatim}
      1  0.3000  0.3000  0.1000  0.1000  0.5522  3.1600  0.9000   *
 \end{verbatim}
-or $\mu_a=0.55$/mm, $\mu_s'=3.16$/mm, and $g=0.9$.  Interestingly in this
+or $\mu_a=0.55$/mm, $\mu_s'=3.16$/mm, and $g=0.9$.  Interestingly, in this
 example, the reduced scattering coefficient changes by only 5\%, but the
 absorption changes by about 20\%!
 
@@ -3488,7 +3492,7 @@ $\mu_s'=\mu_s(1-g)$.  The value must be non-negative.
 \end{verbatim}
 If you also specify \texttt{-g}, then this is the same as \texttt{-F} with $\mu_s=\mu_s'/(1-g)$.
 If there are not enough measurements to find $g$, as in the first example, then $g=0$ and $\mu_s=\mu_s'$.
-In the last two examples $g$ is found while $\mu_s'$ is held constant.
+In the last two examples, $g$ is found while $\mu_s'$ is held constant.
 
 Be careful with a value of $g$ that is found this way, because samples with the same $\mu_a$ and $\mu_s'$ reflect
 and transmit nearly the same amount.  For a 1\,mm sample with $n=1.4$, $\mu_a=0.4$/mm, and
@@ -3536,16 +3540,16 @@ non-negative.
 
 Sometimes you know what the absorption coefficient is and it is
 handy to specify it directly.  The value is in mm$^{-1}$ and must be
-non-negative.  Oddly the constraint that I use most
-is the no absorption condition:
+non-negative.  Oddly, the constraint that I use most
+is the no-absorption condition:
 \begin{verbatim}
                 prompt> iad -A 0 -r 0.3
                 prompt> iad -A 0 -g 0.9 -r 0.3
                 prompt> iad -A 0 -t 0.3
                 prompt> iad -A 0 -g 0.9 -t 0.3
  \end{verbatim}
-This is absurdly handy when dealing with white things like Intralipid
-and teflon and titanium dioxide samples.
+This is absurdly handy when dealing with white things like Intralipid,
+Teflon, and titanium dioxide samples.
 
 \subsubsection{Constraining the Scattering Coefficient}
 \label{Fscat}
@@ -3655,7 +3659,7 @@ configuration selected by \texttt{-X}.
 The \texttt{-i \#} option allows you to specify the angle of incidence in
 degrees.  This is most often used when all of the unscattered reflected light
 is deliberately collected by using oblique incidence.  When \texttt{-i} is
-used, the quadrature order should be a multiple of 12.
+used, the quadrature order must be a multiple of 12.
 
 \subsubsection{The Wavelength}
 The \texttt{-L \#} option explicitly specifies the wavelength for a
@@ -3678,7 +3682,7 @@ The same value is applied to both slides; the slide configuration selected by
 The \texttt{-G \#} option specifies how many slides are present and where a
 single slide is located.  Use \texttt{-G 0} for no slides and \texttt{-G 2} for
 identical slides on both sides.  With only one slide there are four possibilities, shown in
-figure~\ref{slidefig}.
+Figure~\ref{slidefig}.
 
 \begin{figure}[!ht]
 \centering
@@ -3725,7 +3729,8 @@ The sample is under the sphere when $M_R$ is measured and on top of it when $M_T
 \end{itemize}
 Two spheres used at the same time share one sample, so it cannot be turned over.  Then only \texttt{t} or \texttt{b} makes sense.
 \iadprog{} does not check this.
-  This option is normally paired with
+
+This option is normally paired with
 \texttt{-N}, and often with \texttt{-D} and \texttt{-E}, to provide the slide
 index, thickness, and absorption.
 
@@ -3738,7 +3743,7 @@ The \texttt{-D \#} option allows you to specify the thickness of
 the glass slides.  This number must be non-negative.  The default is 1.0\,mm, but there are no
 slides unless their index is given too.  A thickness of zero also means no slides.  This thickness is used
 only in the Monte Carlo simulations to figure out how much light is lost
-out the edges of the integrating sphere measurements.  The units should be
+out the edges of the sample.  The units should be
 millimeters.
 
 \subsubsection{The Number of Spheres}
@@ -3804,8 +3809,8 @@ wall reflectivity, so the command-line program treats \texttt{-w} or \texttt{-W}
 The \texttt{-1 '\# \# \# \# \#'} option allows you to specify the properties
 of the reflection sphere. The five numbers (four diameters and the wall reflectance)
 must be surrounded by quotes.  The 
-five numbers must appear in this order (sphere diameter, sample port diameter,
-entrance port diameter, detector port diameter, and sphere wall reflectance).
+five numbers must appear in this order: sphere diameter, sample port diameter,
+entrance port diameter, detector port diameter, and sphere wall reflectance.
 The units should be millimeters.  \texttt{-1} also initializes the transmission-sphere geometry to the same
 values.  Use \texttt{-2} when the transmission sphere is different.
 
@@ -3813,8 +3818,8 @@ values.  Use \texttt{-2} when the transmission sphere is different.
 The \texttt{-2 '\# \# \# \# \#'} option allows you to specify the properties
 of the transmission sphere. The five numbers (four diameters and the wall reflectance)
 must be surrounded by quotes.  The 
-five numbers must appear in this order (sphere diameter, sample port diameter,
-third port diameter, detector port diameter, and sphere wall reflectance).
+five numbers must appear in this order: sphere diameter, sample port diameter,
+third port diameter, detector port diameter, and sphere wall reflectance.
 The units should be millimeters.
 \clearpage
 
@@ -3834,7 +3839,7 @@ The units should be millimeters.
 
 The \texttt{-o filename} option allows you to specify the name of the output
 file.  The default operation is to take the name of the input file and append
-\texttt{.txt} to the name (or if the file ends with \texttt{.rxt} then
+\texttt{.txt} to the name (or if the file ends with \texttt{.rxt}, then
 the \texttt{.rxt} is replaced by \texttt{.txt}).  The \texttt{-o} option may
 appear after a single input filename, but it cannot be used when one command
 processes multiple \texttt{.rxt} files.  For example,
@@ -3842,7 +3847,7 @@ processes multiple \texttt{.rxt} files.  For example,
                 prompt> iad -o foobar tests/rxt/2_sphere/sample_E.rxt
 \end{verbatim}
 will put the optical properties for the data in \texttt{sample\_E.rxt}
- into the file \texttt{foobar}.
+into the file \texttt{foobar}.
 
 \subsubsection{Controlling Verbosity}
 
@@ -3867,7 +3872,7 @@ an \texttt{.rxt} file into optical properties.  For example, the three rows in
 \begin{verbatim}
                 prompt> iad -V 1 tests/rxt/2_sphere/sample_E.rxt
 \end{verbatim}
-produce this on the screen
+produce this on the screen:
 \begin{verbatim}
 1234*5678*9012*
 \end{verbatim}
@@ -3878,9 +3883,9 @@ is taking place.  When
 \begin{verbatim}
                 prompt> iad -V 0 tests/rxt/2_sphere/sample_E.rxt
 \end{verbatim}
-is used, then nothing is displayed on the screen until the program finishes.
+is used, nothing is displayed on the screen until the program finishes.
 
-\texttt{-V 2} is the default.  It is just like \texttt{-V 1} except it
+\texttt{-V 2} is the default.  It is just like \texttt{-V 1} except that it
 explains the marks after processing the file if any row failed.
 
 \subsubsection{Showing Intermediate Calculations}
@@ -4119,7 +4124,7 @@ and the weight of each.  One of the angles is always the angle of incidence.  Th
 each calculation, so only the first one is needed.
 
 \clearpage
-\section{Trouble-shooting}
+\section{Troubleshooting}
 \label{trouble}
 
 The mark at the end of a row says what went wrong, and section~\ref{marks} lists what to check first.  This section
@@ -4246,7 +4251,7 @@ The diameter of your detector (as used by the program) should be the size of
 the non-white portion of the collection system.
 
 \item
-Align your light source and sphere for  transmission measurements
+Align your light source and sphere for transmission measurements
 (right side of Figure~\ref{spherert}).  Measure your beam size.  You will
 need to make sure that you use the same beam size when making the
 reflection measurements later.
@@ -4395,7 +4400,7 @@ the phase function $p(\hat{s},\hat{s}')$ [sr$^{-1}$].
 \noindent
 The reciprocal of the absorption or of the scattering coefficient ($1/\mu_a$ or
 $1/\mu_s$) is the average distance that light will travel before being absorbed or
-scattered respectively.  The phase function describes the fraction of light
+scattered, respectively.  The phase function describes the fraction of light
 scattered from the direction $\hat{s}$ into the direction $\hat{s}'$.  The
 phase
 function is normalized so that its integral over all directions is one,
@@ -4408,9 +4413,9 @@ phase function is characterized by its average cosine
 $$
 g=\int_{4\pi} p(\hat{s}, \hat{s}') (\hat{s} \cdot \hat{s}') \, d\omega'.
 $$
-The average cosine of the phase function $g$, is usually called the
-anisotropy coefficient.  The anisotropy coefficient varies between
-isotropic scattering ($g=0$) and complete forward scattering ($g=1$). 
+The average cosine of the phase function, $g$, is usually called the
+anisotropy coefficient.  The anisotropy coefficient varies from complete backward
+scattering ($g=-1$), through isotropic scattering ($g=0$), to complete forward scattering ($g=1$).
 Notice that these two integrals are independent of the
 choice of $\hat{s}$.  This means that the scattering profile is
 independent of the incoming light direction.  Not surprisingly, a single
@@ -4418,18 +4423,18 @@ anisotropy coefficient is inadequate to describe tissues that have
 special directions along which light scatters better or worse.  For example,
 light scatters preferentially along the oriented collagen fibers in tendon.  
 
-The default phase function used by this program is the Henyey-Greenstein
+The default phase function used by this program is the Henyey-Greenstein function,
 $$
-p(\cos\theta) = {1\over4\pi}{1-g^2\over[1 + g^2 - 2g\cos\theta]^{3/2}}
+p(\cos\theta) = {1\over4\pi}{1-g^2\over[1 + g^2 - 2g\cos\theta]^{3/2}}.
 $$
 Other phase functions can be used, but currently this is the only phase
 function implemented.
 
 Often the anisotropy
-coefficient is not known.  In this case the reduced scattering coefficient
+coefficient is not known.  In this case, the reduced scattering coefficient
 is useful.  It comes from similarity relations that 
 reduce the number of necessary parameters
-from three down to just two.  
+from three down to just two,
 $$
 \mu_s' = (1-g)\mu_s
 $$
@@ -4439,13 +4444,13 @@ $$
 
 Light propagation is characterized by three parameters: the albedo, the
 optical depth or thickness, and the phase function.  The albedo $a$ is a
-dimensionless parameter defined as the ratio of scattering coefficient to
-the sum of scattering and absorption coefficients
+dimensionless parameter defined as the ratio of the scattering coefficient to
+the sum of the scattering and absorption coefficients,
 $$
-a = {\mu_s \over \mu_s+\mu_a}
+a = {\mu_s \over \mu_s+\mu_a}.
 $$
 The optical depth $b$ is the product of the tissue thickness and the
-sum of the scattering and absorption coefficients
+sum of the scattering and absorption coefficients,
 $$
 b=\delta (\mu_s+\mu_a).
 $$
@@ -4462,7 +4467,7 @@ a' = {a(1-g)  \over 1 - ag} \qquad \qquad b'=(1 - ag)b.
 $$
 The inverse relations are
 $$
-a = {a'\over 1-g+a'g} \qquad \qquad b = b'+ {a'b'g\over1-g}.
+a = {a'\over 1-g+a'g} \qquad \qquad b = b'+ {a'b'g\over1-g},
 $$
 and
 $$
@@ -4477,7 +4482,7 @@ $$
 \addcontentsline{toc}{section}{Appendix 4: Beam and sample size}
 
 This appendix is included to show how significant the light loss problem can 
-be.  It is excerpted from Niek Van Wieringen's report {\it The limitations of the
+be.  It is excerpted from Niek Van Wieringen's report \textit{The limitations of the
 determination of optical properties of tissue with a double integrating sphere
 set-up} (1990).  This describes an experiment of some relevance to the issue of
 selecting a beam size and an integrating sphere port size.  It has a few
@@ -4487,10 +4492,10 @@ the original data is gone so it can't be fixed.
 \subsection*{Introduction}
 
 One problem associated with making measurements of the optical properties of
-materials, is light lost out the sides of the sample holder.  Lost light
+materials is light lost out the sides of the sample holder.  Lost light
 leads to erroneously high absorption coefficients because all
 lost light is attributed to absorption by the sample.  
-The total amount of light collected is the sum of:
+The total amount of light collected is the sum of
 \begin{itemize}
 \item
 the light specularly reflected out of the reflectance sphere,
@@ -4512,15 +4517,15 @@ indicate the diameter of the hole in the integrating sphere.}
 \end{figure}
 
 \noindent
-As light is scattered by the sample some may leave the holder
+As light is scattered by the sample, some may leave the holder
 laterally (Figure~\ref{lightloss}).  The amount of light lost will
-depend on the thickness $\delta$ of the sample, the diameter of sphere $d$,
+depend on the thickness $\delta$ of the sample, the diameter of the sphere $d$,
 the diameter of the sample port $d_s$, and the diameter of the beam $d_b$.
 
 Reflectance and transmittance measurements with a double integrating sphere set-up
 were used to find the total collected light for non-absorbing samples with
 various physical thicknesses $\delta$, scattering coefficients $\mu_s$, and optical
-thicknesses $\mu_s \delta$.  All experiments were done with a 1\,mm  HeNe laser
+thicknesses $\mu_s \delta$.  All experiments were done with a 1\,mm HeNe laser
 and various concentrations of Intralipid-10\% to create sample optical
 thicknesses that varied from zero to about 55. 
 
@@ -4528,20 +4533,20 @@ thicknesses that varied from zero to about 55.
 
 The straightforward way of figuring out the total light collected would be
 to add the normalized outputs from the reflectance, diffuse transmittance,
-and unscattered detectors.  The problem is a simple normalization process
+and unscattered detectors.  The problem is that a simple normalization process
 ignores light losses caused by (1) the absorption 
 by the sphere walls and (2) light exiting out ports.
 These effects should
 be taken into account when using the formulas for a double integrating sphere
 apparatus.  This is what Niek did, but he used the formula for a single
 integrating sphere to correct his numbers.  He also used a slightly
-incorrect form of this equation and therefore his results will be
+incorrect form of this equation, and therefore his results will be
 slightly off (I would guess no more than 5\%).  Rather than repeat
 an incorrect derivation, I'll just skip to the results.
 
-The total light collected was measured for different combinations of the 
-sample port size, different sample thicknesses, and different Intralipid
-concentrations. The results of these experiments are shown in Figure~\ref{graph}.
+The total light collected was measured for different combinations of
+sample port size, sample thickness, and Intralipid
+concentration.  The results of these experiments are shown in Figure~\ref{graph}.
 
 \begin{figure}[b!]
 \centering
@@ -4558,13 +4563,13 @@ The total light collected has roughly the same dependence on the optical
 thickness for the three smaller port configurations (Figure~\ref{graph}).  
 \begin{enumerate}
     \item 
-    When the optical thickness is zero, then there is no scattering and no light is
+    When the optical thickness is zero, there is no scattering and no light is
     lost.  (The total amount of light does not equal 100\% because the specular
     reflectance from the sample was not collected.)
 
     \item
     As the optical thickness increases, more and more light is scattered.  More
-    and more light leave out the edges of the sample until a maximum loss is
+    and more light leaves out the edges of the sample until a maximum loss is
     reached.
 
     \item 
@@ -4586,25 +4591,25 @@ collected light is always less than when the sample thickness is 0.5~mm.  The
 relative radial path lengths are nearly a factor of four greater in the 2~mm 
 case, and photons will encounter four times more scattering events before they
 might be lost.  
-When the sphere aperture is doubled in size $d_s=19\,$mm, then the total light
+When the sphere aperture is nearly doubled in size ($d_s=19\,$mm), then the total light
 collected is increased for all optical thicknesses.  
 
-Summarizing, it appears that: 
+Summarizing, it appears that
 \begin{itemize}
 \item
 the overall collection efficiency is determined primarily by the ratio of the
-radial optical distance to the sample optical thickness,
+radial optical distance to the sample optical thickness, and
 \item
 the limiting value for the total light collected as the optical thickness
 becomes large is primarily determined by the size of the hole in
 the sphere.
 \end{itemize}
 The second point bears closer examination.  In short, the argument is
-because the radial optical distance is always larger than
-optical depth and therefore as the optical depth becomes large it may be expected
-that no light can escape via the sides of the sample holder. 
+that the radial optical distance is always larger than the
+optical depth.  Therefore, as the optical depth becomes large, it may be expected
+that no light can escape via the sides of the sample holder.
 
-However, \textit{light does escape} and one mechanism%
+However, \textit{light does escape}, and one mechanism%
 \footnote{A second mechanism might be caused by the diffuse light in the integrating sphere.  Unlike the
 relatively small incident beam, all the light in the integrating sphere
 is diffuse and uniformly impinges on the entire exposed sample surface.
@@ -4612,13 +4617,13 @@ The diffuse light that hits near the edge of the port has a roughly
 50\% chance of being lost.  If this lossy rim area is assumed to be 
 roughly one mean free path wide, then the area is given by
 $$
-\mbox{lossy rim area} = {\pi d_s \over \mu_s'}
+\mbox{lossy rim area} = {\pi d_s \over \mu_s'}.
 $$
 The loss will be relative to the total sample area $\pi d_s^2/4$, and
 consequently we would expect the light losses due to this effect to 
 drop as
 $$
-{ \pi d_s / \mu_s' \over \pi d_s^2/4} = {4\over \mu_s' d_s} = {1\over \delta \mu_s'} {4 \delta \over d_s}
+{ \pi d_s / \mu_s' \over \pi d_s^2/4} = {4\over \mu_s' d_s} = {1\over \delta \mu_s'} {4 \delta \over d_s}.
 $$
 This means that the losses should continue to decrease with increasing
 optical thicknesses.  This was not observed.}
@@ -4629,21 +4634,21 @@ passes this boundary makes angles of at most 59.7$^\circ$ with the
 normal of the slide (represented by the cone inside the glass slide). 
 At the glass-air boundary, light incident at angles larger than the
 critical angle $\theta_c=40.49^\circ$ will be reflected totally and 
-otherwise partially.  Also at the glass-liquid boundary light will be
-reflected.  If light has been reflected inside the glass slide, a
-couple of times it will have travelled some distance in the radial
-direction.  For small test apertures the possibility arises that light
+otherwise partially.  Also, at the glass-liquid boundary, light will be
+reflected.  If light has been reflected inside the glass slide a
+couple of times, it will have traveled some distance in the radial
+direction.  For small test apertures, the possibility arises that light
 is conducted sideways and escapes.  
 
 \begin{figure}[tp]
 \includegraphics[scale=0.945]{glass_slide.pdf}
 \caption{A glass slide with light incident from all possible angles from
-the water side.  Since there is no critical angle for the water-glass transition
+the water side.  Since there is no critical angle for the water-glass transition,
 most light will not be reflected by this boundary.  However, total internal
-reflectance will occur in the glass slide for all light incident at angles 
+reflection will occur in the glass slide for all light incident at angles 
 greater than 40.5$^\circ$.  This corresponds to angles in the water of greater
-than 48.8$^\circ$.  Thus any light incident from the water at angles larger
-than this stand a chance of ``walking'' down the inside of the glass slide.}
+than 48.8$^\circ$.  Thus, any light incident from the water at angles larger
+than this stands a chance of ``walking'' down the inside of the glass slide.}
 \label{glass_slide}
 \end{figure}
 
@@ -4658,39 +4663,39 @@ with glass				&$12\pm2\,$mm &83.5\%			  &90.7\%		 \\
 \caption{The fraction of light collected using a perspex plate with
 and without a glass slide in front.  The spot radius is the size of
 the glow ball on the perspex.  Both experiments used the same beam
-diameter of 1$\,$mm .}
+diameter of 1\,mm.}
 \label{perspex}
 \end{table}
 
 This possibility is tested with the following experiment.  A thick piece of
 white perspex, strongly scattering and weakly absorbing, is placed in front of
-the test aperture of a single sphere set up and percentage of light reflected
-is measured.  This measurement is repeated, this time however with a glass
+the test aperture of a single-sphere setup, and the percentage of light reflected
+is measured.  This measurement is repeated, this time, however, with a glass
 slide against the perspex (`glued' together with a very thin layer of water in
-order to minimize  specular reflectance).  The experiment is done for two
-different sample port diameters.  The percentage
-light that is reflected, is shown in table \ref{perspex}.
+order to minimize specular reflectance).  The experiment is done for two
+different sample port diameters.  The percentage of
+light that is reflected is shown in Table~\ref{perspex}.
 
 The values with and without glass slides cannot and should not be directly compared.%
 \footnote{More light will be transmitted through the sample without glass
 slides because there are fewer boundaries that can lead to reflected light.}
-However, the results for different sample apertures are comparable and
-more light is lost when a glass slide is present.  The  glass slide `conducts'
+However, the results for different sample apertures are comparable, and
+more light is lost when a glass slide is present.  The glass slide `conducts'
 light to the sides of the sample holder.  
 
 This is substantiated by another simple experiment that consists of measuring
 the diameter of the glow ball of scattered light in the perspex plate.  When a
-glass slide is present the glow ball is more than twice the diameter measured
-with the perspex alone (table \ref{perspex}).  A similar effect
-also appears when Intralipid is used instead of the perspex plate.  Thus more
+glass slide is present, the glow ball is more than twice the diameter measured
+with the perspex alone (Table~\ref{perspex}).  A similar effect
+also appears when Intralipid is used instead of the perspex plate.  Thus, more
 light can be recovered by using a larger sample aperture.  This effect is
 present in Figure~\ref{graph}, where the largest sphere aperture gathered
 the most light. However, for this combination the total percentage of collected
-light exceeds 100\% .  This of course is physically
+light exceeds 100\%.  This, of course, is physically
 impossible, but it has to be taken into account that an approximation is used
 to determine the percentage of reflected and diffusely transmitted light. 
-Still, this approximation is used in all four combinations and therefore a
-relation to one remains useful.
+Still, this approximation is used in all four combinations, so
+comparing them remains useful.
 
 
 \clearpage
@@ -4699,25 +4704,25 @@ relation to one remains useful.
 
 \subsection*{Introduction}
 This memo\footnote{Vasan Venugopalan
-at Wellman helped revise this subsection.  So he shares the blame and the glory.}
- is intended to describe how reflectance and transmittance experiments might be 
-made with the Beckman UV 5270.   Particular attention is paid to the idiosyncrasies and
+at Wellman helped revise this section, so he shares the blame and the glory.}
+is intended to describe how reflectance and transmittance experiments might be 
+made with the Beckman UV 5270.  Particular attention is paid to the idiosyncrasies and
 limitations of the Beckman.
 
-First things first.  The wavelength is not what it might seem and
+First things first.  The wavelength is not what it might seem, and
 it should be understood that the number displayed by the Beckman is
 not the number recorded by the PC attached to the Beckman.  For simplicity
-we \footnote{Steve Jacques and I spent a week taking data with the 
+we\footnote{Steve Jacques and I spent a week taking data with the 
 Beckman back in 1986.  Steve found the A/D converter and I hacked a BASIC
 program together that week just to get data.  This is pretty much the
-system that you have now.} choose not to use the digital signal generated by the Beckman, but
-rather just took the analog signal out of the back and ran it through
+system that you have now.} chose not to use the digital signal generated by the Beckman but
+instead just took the analog signal out of the back and ran it through
 an A/D board.  The output from the A/D board is recorded by the computer.
 
-The measurements need to be divided into four wavelength regions. The UV (250--400~nm),
+The measurements need to be divided into four wavelength regions: the UV (250--400~nm),
 the visible (400--800~nm), the near-infrared (800--1300~nm), and the less-near-infrared
-(1300--2500~nm).  Each will be discussed in turn and skin will be assumed as the
-sample. However, before we do this some remarks which are applicable regardless of
+(1300--2500~nm).  Each will be discussed in turn, and skin will be assumed as the
+sample. However, before we do this, some remarks that are applicable regardless of
 wavelength should be mentioned.
 
 \subsection*{General}
@@ -4725,42 +4730,42 @@ wavelength should be mentioned.
 \begin{itemize}
 
 \item
-The Beckman should be turned on into the warm-up mode and left there for about 10--15
+The Beckman should be turned to the warm-up mode and left there for about 10--15
 minutes before turning it on completely. The tungsten lamp is used exclusively except
-in the UV when the deuterium lamp is needed for extra photo ummph.
+in the UV, when the deuterium lamp is needed for extra photo oomph.
 
 \item
 For reflectance measurements, the skin sample is placed against a quartz or glass plate
-and water was used to match the refractive index of the skin with this plate. Oil was
-not used\footnote{Why the worry about oil and water, well if you are interested in
-hydration effects then it could be an issue.  Really, I only considered oil because
-it has been used on psoriatic lesions to reduce backscattering from the flakey 
-outer layers}. Before performing all measurements a 0\% and 99\% reflectance scan must be done. Also
-when doing this scan the 0\% and 100\% knobs must be adjusted so that the Beckman never
+and water is used to match the refractive index of the skin with this plate. Oil was
+not used.\footnote{Why the worry about oil and water?  Well, if you are interested in
+hydration effects, then it could be an issue.  Really, I only considered oil because
+it has been used on psoriatic lesions to reduce backscattering from the flaky
+outer layers.}  Before performing all measurements, a 0\% and 99\% reflectance scan must be done. Also,
+when doing this scan, the 0\% and 100\% knobs must be adjusted so that the Beckman never
 reads below 0\% or above 100\% for either of these scans over the whole wavelength
 region.  Note that the Spectralon reflectance standards should never be put in contact
-with oil as it renders them defective (they absorb oil, but are hydrophobic). 
-When doing the reference scans no matching fluid
+with oil, as it renders them defective (they absorb oil, but are hydrophobic). 
+When doing the reference scans, no matching fluid
 or glass/quartz plate is used.
 
 \item
-When performing the transmittance measurements, the sample is placed between two quartz or glass plates. This sample is placed in front of the sample beam which enters
-the sphere. In this case a BaSO$_4$ plate is placed in both the sample and reference
+When performing the transmittance measurements, the sample is placed between two quartz or glass plates. This sample is placed in front of the sample beam, which enters
+the sphere. In this case, a BaSO$_4$ plate is placed in both the sample and reference
 ports. The 0\% and 100\% transmittance measurements are performed by placing either an opaque
-or no sample in the path of the beam. When doing these scans the 0\% and 100\% knobs
+or no sample in the path of the beam. When doing these scans, the 0\% and 100\% knobs
 must be adjusted so that the Beckman never reads below 0\% or above 100\% for either of
 these scans over the whole wavelength region. For the tissue samples, water must also be
-included to keep the tissue sample hydrated. However when testing epidermis and dermis
+included to keep the tissue sample hydrated. However, when testing epidermis and dermis,
 make sure that the amount of water added does not artificially increase the thickness
-of the sample. Of course for the transmittance measurements the thickness of the sample
+of the sample. Of course, for the transmittance measurements, the thickness of the sample
 must be measured. This is done by measuring the thickness of the quartz/glass plates
 used with and without the sample inserted in between.  You need to make several 
 measurements in different places because most samples are not very uniform in thickness.
 
 \item
 These reference scans should be performed three additional times (e.g., once just before
-lunch, once after lunch and definitely once just before shutting the machine down for the
-day.) It is also advisable to scan the 10\% or 20\% standards at this time if they are
+lunch, once after lunch, and definitely once just before shutting the machine down for the
+day). It is also advisable to scan the 10\% or 20\% standards at this time if they are
 to be used for the day's measurements. The times when this is necessary will become
 clearer as you read the rest of this memo.
 
@@ -4776,19 +4781,19 @@ There are a few problems associated with this region.
 First, the Beckman illuminates with only a single wavelength and detects all light
 falling on the detector in the integrating sphere.  This means that if light is
 absorbed and then generates fluorescence, much more light will be detected for that
-wavelength than should be.  This was pointed out by Rox, in his (in)famous skin optics 
+wavelength than should be.  This was pointed out by Rox in his (in)famous skin optics 
 paper \cite{anderson81b}. Rox used a solar-blind photomultiplier tube (Hamamatsu R456)
-to prevent detecting visible fluorescence. Thus the same photomultiplier should be used
+to prevent detecting visible fluorescence. Thus, the same photomultiplier should be used
 when making the measurements in the wavelength region 250--300~nm. (It should be in one
-of the drawers in the Beckman room.) Ideally these measurements should also be made
+of the drawers in the Beckman room.) Ideally, these measurements should also be made
 with some sort of fluorimeter with the excitation and emission monochromators scanning
 at the identical speed and wavelength.
 
 \item
 The reflected and transmitted light can be very small (especially for darker skin
 types).  The measurements are correspondingly noisy.  We used a 20\% reflectance
-plate as the reference target and adjust the 0\% and 100\% dials on the Beckman to
-effectively utilize the full range of the machine. As a result 0--100\% will then
+plate as the reference target and adjusted the 0\% and 100\% dials on the Beckman to
+effectively utilize the full range of the machine. As a result, 0--100\% will then
 correspond to a reflectance between 0 and 20\%.  This improves the generated signal
 significantly.  It might be that the electronics in the Beckman just don't work so
 well for very small voltages.
@@ -4806,7 +4811,7 @@ the dial below the wavelength indicator to get some idea of how large the bandpa
 is during a typical scan.  You might be surprised.
 
 \item
-Of course this is where you need to use the deuterium lamp.
+Of course, this is where you need to use the deuterium lamp.
 \end{itemize}
 
 \subsection*{The Visible and Near Infrared (400--1300~nm)}
@@ -4814,31 +4819,31 @@ Of course this is where you need to use the deuterium lamp.
 \begin{itemize}
 \item
 There is quite a lot of light in this region.  The detector begins to fail at around
-800~nm\ (or was it 700~nm?).  Anyway the  spectrophotometer must be adjusted for
-infra-red operation.  This  means that the machine must be turned off, and the setting
+800~nm (or was it 700~nm?).  Anyway, the spectrophotometer must be adjusted for
+infrared operation.  This means that the machine must be turned off, and the setting
 on the sphere accessory (the lever on the back of the spectrophotometer behind the
-sphere) switched to IR mono sphere as well as some dinky little switch near the
+sphere) switched to IR mono sphere, as well as some dinky little switch near the
 wavelength indicator.
 
 \item
-Once the machine is working in the infrared, you should be aware  that the
+Once the machine is working in the infrared, you should be aware that the
 wavelengths now change four times as fast as in the visible. The bandpass indicator
 is likewise increased in magnitude.
 
 \item
-Also once we are in the infrared you must specify the higher wavelength  as the
+Also, once we are in the infrared, you must specify the higher wavelength as the
 starting wavelength $\lambda_s$.  To stop at $\lambda_e$, the ending wavelength must be set to
 $$
 \lambda_\mathit{set}=\lambda_s-{\lambda_s-\lambda_e\over4}
 $$
 because the
 computer has no idea that the Beckman is operating in the infrared. For
-example if you want to scan from 800~nm to 2500~nm, You set the dial to 2500~nm and
+example, if you want to scan from 800~nm to 2500~nm, you set the dial to 2500~nm and
 specify the starting wavelength as 2500~nm and the ending wavelength as 2075~nm.
 
 \item
 The scan speed is automatically increased by a factor of 4 once we switch into the
-IR. Thus scan speed should be reduced by depressing the 1/4~nm/s switch from the 4/16~nm/s switch to keep the scan speed at 4~nm/s in the IR.
+IR. Thus, the scan speed should be reduced by depressing the 1/4~nm/s switch instead of the 4/16~nm/s switch to keep the scan speed at 4~nm/s in the IR.
 
 \end{itemize}
 
@@ -4848,18 +4853,18 @@ IR. Thus scan speed should be reduced by depressing the 1/4~nm/s switch from the
 \item
 The reflectance of skin is very poor in this region.  The strong
 absorption by water in skin is comparable to or exceeds the scattering
-coefficient.  Anyway there is not a whole lot of signal.
+coefficient.  Anyway, there is not a whole lot of signal.
 
 \item
-The solution once again is to replace the reference plate with a 
-10 or 20\% Spectralon standard.  The experiments proceed as for the
+The solution, once again, is to replace the reference plate with a 
+10\% or 20\% Spectralon standard.  The experiments proceed as for the
 ultraviolet.  The absorption by glass is still pretty small and
 quartz need not be used.
 
 \item
 The 0\% reflectance measurements are a problem.  It turns out that the back
 of the sphere door reflects significant amounts of light in this wavelength
-range.  I remove the door completely and turn off the room lights and 
+range.  I remove the door completely and turn off the room lights, and
 sneak off during these calibration scans.  All the scans are done in a 
 dark room.  
 
