@@ -51,8 +51,9 @@ $$
           \int_{\nu_{\rm crit}}^{\nu_{\rm cone}}A(\nu,\nu') B(\nu',\nu'')\,d\nu' +
              \int_{\nu_{\rm cone}}^1 A(\nu,\nu') B(\nu',\nu'')\,d\nu' .\cr}
 $$
-Radau quadrature is chosen for the integration range from $\nu_{\hbox{cone}}$ to
-1.  The other two use Gaussian quadrature.  
+Gaussian quadrature is used from 0 to $\nu_{\hbox{crit}}$ because neither end is
+needed.  All the other ranges use Radau quadrature, which includes the upper end, so
+that $\nu_{\hbox{cone}}$ and 1 are both quadrature points.
 
 @<Prototype for |RT_Cone|@>=
 void RT_Cone(int n,     

@@ -384,7 +384,7 @@ void Between(int n,
 @ Star matrix multiplication $A \star B$ is defined to directly correspond to an 
 integration, i.e.
 $$
-A\star B = \int_0^1A(\mu_,\mu')B(\mu',\mu'')\, 2\mu d\mu
+A\star B = \int_0^1A(\mu,\mu')B(\mu',\mu'')\, 2\mu'\, d\mu'
 $$
 then
 $$

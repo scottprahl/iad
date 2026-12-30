@@ -282,8 +282,9 @@ perpendicular angles are included.
         return;
     }
 
-@ Now we need to include three angles, the critical angle, the cone
-angle, and perpendicular.  Now the important angles are the ones in
+@ Now there are three ranges of angles, separated by the critical angle and
+the cone angle.  The cone angle and perpendicular must be quadrature points, but
+the critical angle is only a boundary.  Now the important angles are the ones in
 the slab.  So we calculate the cosine of the critical angle in the
 slab and cosine of the cone angle in the slab.
 
@@ -292,7 +293,7 @@ slab and therefore the cosine of the critical angle will always be
 less than the cosine of the cone angle.  Thus we will integrate from
 zero to the cosine of the critical angle (using Gaussian quadrature
 to avoid either endpoint) then from the critical angle to the cone
-angle (using Radau quadrature so that the cosine angle will be
+angle (using Radau quadrature so that the cone angle will be
 included) and finally from the cone angle to 1 (again using Radau
 quadrature so that 1 will be included).
 
