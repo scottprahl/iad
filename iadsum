@@ -40,6 +40,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import urllib.parse
 import html
 import warnings
@@ -152,10 +153,14 @@ def plot_results(results, item, bp, ylabel, figure_ext='.svg'):
         figure_ext: Figure extension for the saved plot.
 
     Returns:
-        Basename of the saved figure.
+        Basename of the saved figure, or an empty string when nothing was measured.
     """
-    plt.figure(figsize=(8, 4.5))
     the_column = item.position
+    results = {key: r for key, r in results.items() if not np.isnan(r[the_column]).all()}
+    if not results:
+        return ''
+
+    plt.figure(figsize=(8, 4.5))
     out_filename = bp + item.value.replace('.svg', figure_ext)
 
     for key in sorted(results.keys()):
@@ -459,6 +464,54 @@ def latex_escape(text):
     return ''.join(replacements.get(char, char) for char in str(text))
 
 
+# characters that LaTeX can show with a formula
+LATEX_CHARACTERS = {
+    'α': '\\alpha', 'β': '\\beta', 'γ': '\\gamma', 'δ': '\\delta', 'ε': '\\epsilon',
+    'ζ': '\\zeta', 'η': '\\eta', 'θ': '\\theta', 'ι': '\\iota', 'κ': '\\kappa', 'λ': '\\lambda',
+    'μ': '\\mu', 'ν': '\\nu', 'ξ': '\\xi', 'π': '\\pi', 'ρ': '\\rho', 'σ': '\\sigma',
+    'τ': '\\tau', 'υ': '\\upsilon', 'φ': '\\phi', 'χ': '\\chi', 'ψ': '\\psi', 'ω': '\\omega',
+    'Γ': '\\Gamma', 'Δ': '\\Delta', 'Θ': '\\Theta', 'Λ': '\\Lambda', 'Ξ': '\\Xi', 'Π': '\\Pi',
+    'Σ': '\\Sigma', 'Υ': '\\Upsilon', 'Φ': '\\Phi', 'Ψ': '\\Psi', 'Ω': '\\Omega', '−': '-',
+    '′': '{}^\\prime', '≤': '\\le', '≥': '\\ge', '≈': '\\approx', '≠': '\\ne', '→': '\\to',
+    '∞': '\\infty', '√': '\\surd', '⁻': '{}^{-}', '⁰': '{}^0', '¹': '{}^1', '²': '{}^2',
+    '³': '{}^3', '⁴': '{}^4', '₀': '{}_0', '₁': '{}_1', '₂': '{}_2', '±': '\\pm',
+    '×': '\\times', '·': '\\cdot', 'µ': '\\mu', '°': '{}^\\circ',
+}
+
+# typewriter fonts have other characters in place of these
+LATEX_PUNCTUATION = {
+    '–': '-', '—': '--', '‘': r'\textquotesingle{}', '’': r'\textquotesingle{}',
+    '“': r'{\char34}', '”': r'{\char34}',
+}
+
+
+def latex_character_declarations(text):
+    """Tell LaTeX how to show the characters that it does not know.
+
+    Args:
+        text: All text from the user that is in the report.
+
+    Returns:
+        LaTeX declarations.  Unknown letters lose their accents, and any other
+        unknown character becomes a question mark.
+    """
+    lines = []
+    for char in sorted(set(text)):
+        known = ord(char) < 256 and char not in 'ÐÞðþ«»' or char in '…†‡•™'
+        if known and char not in LATEX_CHARACTERS:
+            continue
+        if char in LATEX_CHARACTERS:
+            shown = r'\ensuremath{%s}' % LATEX_CHARACTERS[char]
+        elif char in LATEX_PUNCTUATION:
+            shown = LATEX_PUNCTUATION[char]
+        else:
+            plain = unicodedata.normalize('NFKD', char).encode('ascii', 'ignore').decode()
+            unseen = unicodedata.category(char) in ('Mn', 'Cf')
+            shown = latex_escape(plain) or ('' if unseen else '?')
+        lines.append(r'\DeclareUnicodeCharacter{%04X}{%s}' % (ord(char), shown))
+    return '\n'.join(lines) + '\n' if lines else ''
+
+
 def latex_path(filename):
     """Return a LaTeX-safe path argument.
 
@@ -506,6 +559,8 @@ def write_pdf_summary(pdf_path, summary_command, version_links,
         file.write(r'\usepackage{fancyvrb}' + '\n')
         file.write(r'\usepackage{titlesec}' + '\n')
         file.write(r'\usepackage[colorlinks=true,urlcolor=blue]{hyperref}' + '\n')
+        file.write(latex_character_declarations(
+            ''.join([summary_command, *commands, *(display_path for display_path, _ in links)])))
         file.write(r'\setlength{\parindent}{0pt}' + '\n')
         file.write(r'\setlength{\parskip}{0.8em}' + '\n')
         file.write(r'\titlespacing*{\section}{0pt}{0.6em}{0.2em}' + '\n')
@@ -601,7 +656,7 @@ def _read_rxt_columns(input_filename):
 
     labels = ''
     rows = []
-    for line in text.splitlines():
+    for line in re.split(r'[\r\n]+', text):  # and not at other control characters
         if not labels:
             candidate = re.sub(r'[\s-]', '', line.split('#', 1)[0])
             if candidate.isalpha():
@@ -810,6 +865,30 @@ def txt_for_report(report_path):
         return txts[0]
     return None
 
+def measured_quantities(output_filename, mr, mt):
+    """Return whether ``M_R`` and ``M_T`` were measured.
+
+    A measurement that was not made is zero in the output.
+
+    Args:
+        output_filename: Path to the generated ``.txt`` output file.
+        mr: Measured reflectance values.
+        mt: Measured transmittance values.
+
+    Returns:
+        A ``(has_r, has_t)`` tuple of booleans.
+    """
+    has_r, has_t = bool(np.any(mr)), bool(np.any(mt))
+    with Path(output_filename).open('r', encoding='utf-8') as file:
+        for line in file:
+            match = re.match(r'# \d+ input columns with LABELS:((?: +\S(?= ))+)', line)
+            if match:
+                labels = match.group(1).split()
+                return has_r or 'r' in labels, has_t or 't' in labels
+            if line.startswith('# Just M_R was measured'):
+                return has_r or not has_t, has_t
+    return True, True
+
 def read_txt(txt_path):
     """Read an ``iad`` output file and derive additional optical properties.
 
@@ -819,6 +898,7 @@ def read_txt(txt_path):
     Returns:
         List ordered as ``lam, mr, cr, mt, ct, mua, musp, g, mus, b, a,
         success``. ``success`` is a boolean mask derived from the status column.
+        Quantities that were not measured are NaN.
     """
     result = np.loadtxt(txt_path, skiprows=44, usecols=range(8), delimiter='\t')
     lam, mr, cr, mt, ct, mua, musp, g = result.T
@@ -835,6 +915,12 @@ def read_txt(txt_path):
     status = np.loadtxt(txt_path, usecols=[8], dtype=str, converters=converters)
     status = np.atleast_1d(status)
     success = status == '*'
+
+    has_r, has_t = measured_quantities(txt_path, mr, mt)
+    if not has_r:
+        mr = np.full_like(mr, np.nan)
+    if not has_t:
+        mt = np.full_like(mt, np.nan)
 
     d = get_thickness(txt_path)
     mus = musp/(1-g)
@@ -932,6 +1018,7 @@ def main():
          ('Scattering Anisotropy', g_graph)],
         [('Single Scattering Albedo', a_graph), ('Optical Thickness', b_graph)],
     ]
+    graph_groups[0] = [(header, graph) for header, graph in graph_groups[0] if graph]
     graph_items = [item for group in graph_groups for item in group]
 
     commands, links, engine, version = summary_metadata(abs_txts, report_links)

@@ -1565,7 +1565,7 @@ def _read_rxt_columns(input_filename):
 
     labels = ''
     rows = []
-    for line in text.splitlines():
+    for line in re.split(r'[\r\n]+', text):  # and not at other control characters
         if not labels:
             candidate = re.sub(r'[\s-]', '', line.split('#', 1)[0])
             if candidate.isalpha():

@@ -315,6 +315,7 @@ Python helpers
 *   ``iadplus`` works with a negative ``-g``, with ``--dir .``, and with files that have
     Greek letters or are not UTF-8
 *   ``iadplus`` returns an error code when it cannot make a report, and refuses ``-o`` and ``-v``
+*   ``iadsum`` leaves out quantities that were not measured, and accepts report names with Greek letters
 *   HTML reports show formulas instead of LaTeX
 *   correct the DOI of ``iad``
 
