@@ -317,6 +317,12 @@ Python helpers
 *   ``iadplus`` returns an error code when it cannot make a report, and refuses ``-o`` and ``-v``
 *   ``iadsum`` leaves out quantities that were not measured, and accepts report names with Greek letters
 *   HTML reports show formulas instead of LaTeX
+*   reports by ``iadplus`` start with how many rows were fitted, and what to check for the others
+*   ``iadplus`` writes all results to a ``.csv`` file, including the scattering coefficient, albedo, and
+    optical thickness
+*   ``iadplus`` repeats the analysis when another version of ``iad`` is installed
+*   HTML reports by ``iadplus`` are a single file that includes the graphs
+*   long lines fit on the page in PDF reports, and graphs of constant values do not show rounding errors
 *   correct the DOI of ``iad``
 
 v3.16.3 (15 May 2024)
