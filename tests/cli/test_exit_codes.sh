@@ -27,6 +27,9 @@ stops "$IAD_EXECUTABLE" -r 0.3 -c 2
 stops "$IAD_EXECUTABLE" -r 0.3 -C 2
 stops "$IAD_EXECUTABLE" -r 0.3 -f 2
 stops "$IAD_EXECUTABLE" -r 0.3 -i 30 -q 8
+works "$IAD_EXECUTABLE" -z -a 0.5 -b 1 -i 89
+stops "$IAD_EXECUTABLE" -z -a 0.5 -b 1 -i 90
+stops "$IAD_EXECUTABLE" -z -a 0.5 -b 1 -i -5
 stops "$IAD_EXECUTABLE" -r 0.3 -X -S 2 -1 "$SPHERE" -2 "$SPHERE"
 stops "$IAD_EXECUTABLE" -r 0.3 -X -S 1 -1 "203.2 0 12.7 1 0.97" -2 "$SPHERE"
 stops "$IAD_EXECUTABLE" -r 0.3 -X -S 1 -f 0.1 -1 "$SPHERE" -2 "$SPHERE"
@@ -37,4 +40,13 @@ if [ -x "$AD_EXECUTABLE" ]; then
     works "$AD_EXECUTABLE" -a 0.5 -b 1
     stops "$AD_EXECUTABLE" -Z
     stops "$AD_EXECUTABLE" -a
+    works "$AD_EXECUTABLE" -a 0.5 -b 1 -i 89
+    stops "$AD_EXECUTABLE" -a 0.5 -b 1 -i 90
+    stops "$AD_EXECUTABLE" -a 0.5 -b 1 -i 91
+fi
+
+MC_LOST_EXECUTABLE=${MC_LOST_EXECUTABLE:-"$ROOT_DIR/mc_lost"}
+if [ -x "$MC_LOST_EXECUTABLE" ]; then
+    works "$MC_LOST_EXECUTABLE" -a 0.5 -b 1 -p 100 -i 89
+    stops "$MC_LOST_EXECUTABLE" -a 0.5 -b 1 -p 100 -i 90
 fi

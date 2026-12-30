@@ -2464,7 +2464,7 @@ all the examples in this manual have one that names each column.
 \texttt{D} & d\_slide & thickness of the slides [mm] & \texttt{-D}\\
 \texttt{E} & b\_slide & optical absorption depth of the slides & \texttt{-E}\\
 \texttt{B} & beam diam & diameter of the illumination beam [mm] & \texttt{-B}\\
-\texttt{i} & incid angle & angle of incidence [degrees, 0--90] & \texttt{-i}\\
+\texttt{i} & incid angle & angle of incidence [degrees, 0 to $<$90] & \texttt{-i}\\
 \texttt{c} & unscat R & unscattered fraction of $M_R$ & \texttt{-c}\\
 \texttt{C} & unscat T & unscattered fraction of $M_T$ & \texttt{-C}\\
 \texttt{f} & wall first & fraction of light hitting the wall first & \texttt{-f}\\
@@ -3122,7 +3122,7 @@ The Python program \texttt{iadp} has the same options.
                  \texttt{-H 3}.\\[1mm]
                  This is an expert option that changes the gain expressions used
                  for the sphere corrections.
-    \item[-i \#] Specify the incident angle in degrees.\\[1mm]
+    \item[-i \#] Specify the incident angle in degrees.  It must be less than 90.\\[1mm]
                  This is primarily used when the unscattered reflected light is
                  collected because the beam is intentionally oblique.  If an oblique
                  angle is specified, then the quadrature order should be a multiple

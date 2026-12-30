@@ -32,7 +32,7 @@ EOF
 expect_error cut "'7.8e-' is not a number" 1
 
 announce "values that an option would refuse"
-for bad in "S 3" "M 51" "H 4" "q 10" "f 1.1" "g -2" "j -1" "i 91"; do
+for bad in "S 3" "M 51" "H 4" "q 10" "f 1.1" "g -2" "j -1" "i 90" "i 91"; do
     letter=${bad% *}
     data_file limit <<EOF
 L r t $letter

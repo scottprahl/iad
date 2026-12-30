@@ -395,8 +395,8 @@ static int check_column(FILE *fp, char c, double x)
             rule = "be 0, 1, 2, or 3";
         break;
     case 'i':
-        if (x < 0 || x > 90)
-            rule = "be between 0 and 90 degrees";
+        if (x < 0 || x >= 90)
+            rule = "be at least 0 and less than 90 degrees";
         break;
     case 'M':
         if (x < 0 || x > 50 || x != floor(x))

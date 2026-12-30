@@ -150,10 +150,11 @@ of the bottom slide.  The slides are assumed to have no absorption.
 
             case 'i':
                 x = my_strtod(optarg);
-                if (x<0 || x>90) 
-                    fprintf(stderr, "Incident angle must be between 0 and 90 degrees\n");
-                else
-                    g_incident_cosine = cos(x*M_PI/180.0);
+                if (x<0 || x>=90) {
+                    fprintf(stderr, "Incident angle must be at least 0 and less than 90 degrees\n");
+                    exit(EXIT_FAILURE);
+                }
+                g_incident_cosine = cos(x*M_PI/180.0);
                 break;
 
             case 'o':

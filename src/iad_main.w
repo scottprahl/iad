@@ -460,10 +460,10 @@ that this strips any quotes from the command line.
 
             case 'i':
                 cl_cos_angle = my_strtod(optarg);
-                if (cl_cos_angle<0 || cl_cos_angle>90) {
+                if (cl_cos_angle<0 || cl_cos_angle>=90) {
                     fprintf(stderr, "Error in the command line\n");
                     fprintf(stderr, "    incident angle '-i %s'\n", optarg);
-                    fprintf(stderr, "    must be between 0 and 90 degrees\n");
+                    fprintf(stderr, "    must be at least 0 and less than 90 degrees\n");
                     exit(EXIT_FAILURE);
                 }
                 cl_cos_angle = cos(cl_cos_angle*M_PI/180.0);

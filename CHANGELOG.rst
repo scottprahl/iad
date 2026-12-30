@@ -111,6 +111,9 @@ These change the optical properties found from sphere measurements.
 Impossible measurements
 ~~~~~~~~~~~~~~~~~~~~~~~
 *   ``iad`` and ``iadp`` test ``M_R``, ``M_T``, and ``M_U`` in the same way and in the same order
+*   light at exactly 90 degrees (``-i 90``) is refused by ``iad``, ``ad``, ``mc_lost``, and ``iadp``.
+    The results were impossible, for example a reflection of -5.7
+*   ``ad`` stops when the angle is wrong.  It used to continue as if the angle was zero
 *   a measurement that is ``nan`` is refused on the command line and marked ``?`` in a data file
 *   mark ``M_U`` ``U`` when it is more than a clear sample transmits, or when ``M_T`` is zero
 *   mark ``M_T`` above 1, and ``M_R`` less than the surfaces reflect, for two spheres too.

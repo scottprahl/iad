@@ -15,7 +15,7 @@
 #include "version.h"
 
 /*10:*/
-#line 243 "../src/ad_main.w"
+#line 244 "../src/ad_main.w"
 
 
 static void print_version(void)
@@ -32,7 +32,7 @@ fprintf(stdout,"FOR A PARTICULAR PURPOSE.\n");
 #line 32 "../src/ad_main.w"
 
 /*11:*/
-#line 255 "../src/ad_main.w"
+#line 256 "../src/ad_main.w"
 
 static void print_usage(void)
 {
@@ -79,7 +79,7 @@ fprintf(stdout,"Report bugs to <scott.prahl@oit.edu>\n\n");
 #line 33 "../src/ad_main.w"
 
 /*12:*/
-#line 298 "../src/ad_main.w"
+#line 299 "../src/ad_main.w"
 
 static char*strdup_together(char*s,char*t)
 {
@@ -106,7 +106,7 @@ return both;
 #line 34 "../src/ad_main.w"
 
 /*13:*/
-#line 323 "../src/ad_main.w"
+#line 324 "../src/ad_main.w"
 
 
 static double my_strtod(const char*str)
@@ -138,7 +138,7 @@ return val;
 #line 35 "../src/ad_main.w"
 
 /*14:*/
-#line 351 "../src/ad_main.w"
+#line 352 "../src/ad_main.w"
 
 static void validate_slab(struct AD_slab_type slab,int nstreams,int machine)
 {
@@ -241,9 +241,10 @@ break;
 
 case'i':
 x= my_strtod(optarg);
-if(x<0||x> 90)
-fprintf(stderr,"Incident angle must be between 0 and 90 degrees\n");
-else
+if(x<0||x>=90){
+fprintf(stderr,"Incident angle must be at least 0 and less than 90 degrees\n");
+exit(EXIT_FAILURE);
+}
 g_incident_cosine= cos(x*M_PI/180.0);
 break;
 
@@ -306,7 +307,7 @@ argv+= optind;
 
 if(argc>=1){
 /*8:*/
-#line 214 "../src/ad_main.w"
+#line 215 "../src/ad_main.w"
 
 if(argc> 1){
 fprintf(stderr,"Only a single file can be processed at a time\n");
@@ -329,7 +330,7 @@ g_out_name= strdup_together(argv[0],".rt");
 #line 50 "../src/ad_main.w"
 
 /*9:*/
-#line 234 "../src/ad_main.w"
+#line 235 "../src/ad_main.w"
 
 
 if(g_out_name!=NULL){

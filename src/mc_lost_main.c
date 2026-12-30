@@ -169,8 +169,8 @@ int main(int argc, char **argv)
 
         case 'i':
             x = strtod(optarg, NULL);
-            if (x < 0 || x > 90) {
-                fprintf(stderr, "Incident angle must be between 0 and 90 degrees\n");
+            if (x < 0 || x >= 90) {
+                fprintf(stderr, "Incident angle must be at least 0 and less than 90 degrees\n");
                 exit(EXIT_FAILURE);
             }
             else
